@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import { NeedWizard } from "@/components/needs/NeedWizard";
+import { NeedChoices } from "@/components/needs/NeedChoices";
 
 export const metadata: Metadata = {
   title: "ماذا تحتاج؟",
-  description: "قطعة غيار أو فني أو مشروع كامل: أجب عن سؤال أو سؤالين، وسنوجّهك إلى الخدمة المناسبة.",
+  description: "قطعة غيار، أو إصلاح وصيانة وتركيب، أو مناقصة لمشروع كامل: اختر ما تحتاجه للمصعد وابدأ طلبك بضغطة واحدة.",
 };
 
 export default function NeedPage() {
-  return <NeedWizard />;
+  return <NeedChoices />;
 }

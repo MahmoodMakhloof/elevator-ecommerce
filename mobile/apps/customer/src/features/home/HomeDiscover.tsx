@@ -136,7 +136,9 @@ function CategoriesBlock() {
               accessibilityLabel={name}
               style={styles.category}
             >
-              <ProductImage uri={assetUrl(c.image)} size={64} contentFit="cover" />
+              <View style={styles.catPhoto}>
+                <ProductImage uri={assetUrl(c.image)} iconSize={28} />
+              </View>
               <Text variant="small" center numberOfLines={2} style={styles.catName}>
                 {name}
               </Text>
@@ -235,6 +237,7 @@ const styles = StyleSheet.create({
   rail: { gap: 12, paddingBottom: 8 },
   catGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   category: { flexBasis: '30%', flexGrow: 1, padding: 8, paddingVertical: 12, gap: 8, alignItems: 'center' },
+  catPhoto: { width: 64, height: 64 },
   catName: { fontWeight: '600' },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, paddingStart: 8, paddingEnd: 16, minHeight: 48 },
   featuredCell: { width: FEATURED_WIDTH, height: ITEM_CARD_HEIGHT },

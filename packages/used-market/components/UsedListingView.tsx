@@ -144,7 +144,7 @@ export function UsedListingView({ id, initial }: { id: string; initial?: Listing
   ];
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 px-4 py-8">
+    <div className="mx-auto max-w-4xl space-y-4 px-4 pb-8 pt-2 md:space-y-6 md:py-8">
       <nav className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground">
         <BackToUsed side={l.isMine ? "sell" : "buy"} />
         <span aria-hidden>/</span>
@@ -152,13 +152,13 @@ export function UsedListingView({ id, initial }: { id: string; initial?: Listing
           {l.reference}
         </span>
       </nav>
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="grid gap-4 md:grid-cols-2 md:gap-6">
         <div className="space-y-3">
           {l.images[img] ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={assetUrl(l.images[img])} alt={l.title} className="aspect-square w-full rounded-lg bg-surface-sunken object-contain" />
+            <img src={assetUrl(l.images[img])} alt={l.title} className="aspect-[4/3] w-full rounded-lg bg-photo object-contain shadow-1 md:aspect-square" />
           ) : (
-            <UsedThumb src={null} alt={l.title} className="aspect-square w-full" />
+            <UsedThumb src={null} alt={l.title} className="aspect-[4/3] w-full md:aspect-square" />
           )}
           {l.images.length > 1 ? (
             <div className="flex flex-wrap gap-2">

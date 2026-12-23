@@ -8,9 +8,9 @@ import { Stack, router, type Href } from 'expo-router';
 import {
   Badge,
   Card,
-  Chip,
   EmptyState,
   ErrorState,
+  Icon,
   ListSkeleton,
   SegmentedTabs,
   Text,
@@ -19,15 +19,19 @@ import {
   localizedName,
   tendersApi,
   useApi,
+  useCountries,
   useI18n,
+  useTheme,
 } from '@montra/core';
-import { ServiceBadges, ServicePicker, TenderStatusBadge } from '../../../src/features/tenders/kit';
+import { ServiceLine, ServicePicker, TenderStatusBadge } from '../../../src/features/tenders/kit';
 import { TeaserTrust } from '../../../src/features/services/ContractKit';
 
 type Tab = 'open' | 'mine';
 
 export default function BidderTendersScreen() {
   const { t, locale } = useI18n();
+  const theme = useTheme();
+  const { data: countries } = useCountries(true);
   const [tab, setTab] = useState<Tab>('open');
   const [service, setService] = useState<tendersApi.TenderService | null>(null);
   const elig = useApi(() => tendersApi.eligibility(), []);
@@ -38,28 +42,34 @@ export default function BidderTendersScreen() {
   const mine = useApi(() => tendersApi.participations(), []);
   const current = tab === 'open' ? open : mine;
 
+  const place = (item: tendersApi.TenderTeaser) => {
+    if (item.region) return localizedName(item.region, locale);
+    const country = countries?.find((c) => c.code === item.countryCode);
+    return country ? localizedName(country, locale) : null;
+  };
+
   const row = (item: tendersApi.TenderTeaser, extra?: string) => (
-    <Card onPress={() => router.push({ pathname: '/provider/tenders/[id]', params: { id: item.id } } as Href)} accessibilityLabel={item.title}>
+    <Card onPress={() => router.push({ pathname: '/provider/tenders/[id]', params: { id: item.id } } as Href)} accessibilityLabel={item.title} style={styles.card}>
       <View style={styles.head}>
-        <Text variant="bodyStrong" style={styles.flex} numberOfLines={1}>{item.title}</Text>
+        <Text variant="bodyStrong" style={styles.title} numberOfLines={2}>{item.title}</Text>
         <TenderStatusBadge status={item.status} />
       </View>
-      <ServiceBadges services={item.services} />
-      <Text variant="caption" tone="muted">
-        {t('bids.list.meta', {
-          ref: item.reference,
-          place: [localizedName(item.region ?? null, locale), item.countryCode].filter(Boolean).join(' · '),
-          lines: item.linesCount,
-          files: item.filesCount,
-        })}
-      </Text>
-      <Text variant="caption">
-        {`${t('bids.list.deadlineAt', { date: formatDate(item.deadline, locale, true) })} · ${
-          item.entryFee ? t('bids.list.entryFee', { fee: formatMoney(item.entryFee, item.currency, item.currencyDecimals, locale) }) : t('bids.list.entryFree')
-        }`}
+      <ServiceLine services={item.services} />
+      <Text variant="small" tone="muted" style={styles.detail}>
+        {[place(item), t('bids.list.lines', { count: item.linesCount }), item.filesCount ? t('bids.list.files', { count: item.filesCount }) : null].filter(Boolean).join(' · ')}
       </Text>
       <TeaserTrust teaser={item} />
-      {extra ? <Badge label={extra} tone="electric" /> : null}
+      <View style={[styles.foot, { borderTopColor: theme.colors.divider }]}>
+        <Icon name="time-outline" size={16} color={theme.colors.textMuted} />
+        <Text variant="small" style={[styles.detail, styles.flex]}>{t('bids.list.deadlineAt', { date: formatDate(item.deadline, locale, true) })}</Text>
+        {extra ? (
+          <Badge label={extra} tone="electric" />
+        ) : (
+          <Text variant="small" tone={item.entryFee ? 'default' : 'success'} style={styles.detail}>
+            {item.entryFee ? t('bids.list.entryFee', { fee: formatMoney(item.entryFee, item.currency, item.currencyDecimals, locale) }) : t('bids.list.entryFree')}
+          </Text>
+        )}
+      </View>
     </Card>
   );
 
@@ -70,7 +80,6 @@ export default function BidderTendersScreen() {
     <>
       <Stack.Screen options={{ title: t('bids.screens.list') }} />
       <View style={styles.top}>
-        <Text variant="caption" tone="muted">{t('bids.list.intro')}</Text>
         {!elig.data?.eligible ? <Text tone="warning">{t('bids.list.notEligible')}</Text> : null}
         <SegmentedTabs<Tab>
           options={[
@@ -101,6 +110,7 @@ export default function BidderTendersScreen() {
           keyExtractor={(x) => x.id}
           refreshing={open.refreshing}
           onRefresh={open.refresh}
+          ListFooterComponent={<Text variant="caption" tone="muted">{t('bids.list.intro')}</Text>}
           ListEmptyComponent={elig.data?.eligible ? <EmptyState icon="hammer-outline" title={t('bids.list.empty')} /> : null}
           renderItem={({ item }) => row(item, item.myStatus === 'JOINED' ? t('bids.list.joined') : undefined)}
         />
@@ -131,9 +141,12 @@ export default function BidderTendersScreen() {
 }
 
 const styles = StyleSheet.create({
-  top: { padding: 16, gap: 10 },
+  top: { padding: 16, gap: 12 },
   list: { padding: 16, paddingTop: 0, gap: 12 },
-  head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  card: { gap: 6 },
+  head: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  title: { flex: 1, fontSize: 15, lineHeight: 22 },
+  detail: { fontSize: 13 },
+  foot: { flexDirection: 'row', alignItems: 'center', gap: 6, borderTopWidth: 1, paddingTop: 10, marginTop: 4 },
   flex: { flex: 1 },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
 });

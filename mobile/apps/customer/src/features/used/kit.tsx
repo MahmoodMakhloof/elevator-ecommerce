@@ -11,12 +11,11 @@ import {
   Button,
   Card,
   Chip,
-  Divider,
   Icon,
   Input,
-  ListItem,
   Modal,
   Price,
+  SegmentedTabs,
   Stars,
   Text,
   apiErrorMessage,
@@ -113,11 +112,11 @@ export function SellerLine({ seller, onPress }: { seller: usedApi.Seller | null;
   );
 }
 
-/** The listing photo (square, radius 8) or the part icon on the sunken surface — never a grey box with text. */
+/** The listing photo (square, radius 12) or the part icon on the sunken surface — never a grey box with text. */
 function UsedThumb({ uri, size = 88 }: { uri: string | undefined; size?: number }) {
   const { t } = useI18n();
   const theme = useTheme();
-  const box = { width: size, height: size, borderRadius: theme.radius.sm, backgroundColor: theme.colors.muted };
+  const box = { width: size, height: size, borderRadius: theme.radius.md, backgroundColor: theme.colors.muted };
   if (uri) return <Image source={{ uri: assetUrl(uri) ?? uri }} style={box} resizeMode="cover" accessibilityIgnoresInvertColors />;
   return (
     <View style={[box, styles.center]} accessible accessibilityLabel={t('used.card.noPhoto')}>
@@ -126,81 +125,73 @@ function UsedThumb({ uri, size = 88 }: { uri: string | undefined; size?: number 
   );
 }
 
-/** «مستعمل — تعمل ومجرّبة» (surplus stock is new, so it keeps its own label). */
-export function ConditionBadge({ condition }: { condition: usedApi.UsedCondition | null }) {
-  const { t } = useI18n();
-  if (!condition) return null;
-  const label = t(`used.condition.${condition}`);
-  return <Badge label={condition === 'NEW_SURPLUS' ? label : t('used.card.usedCondition', { condition: label })} />;
-}
-
 /** Price LTR with Latin digits (the Price component), «قابل للتفاوض» beside it. */
-export function UsedPrice({ item }: { item: { priceMode: usedApi.PriceMode; price: number | null; currency: string; currencyDecimals: number } }) {
+export function UsedPrice({ item, big }: { big?: boolean; item: { priceMode: usedApi.PriceMode; price: number | null; currency: string; currencyDecimals: number } }) {
   const { t } = useI18n();
   if (item.price == null) return <Text variant="caption" tone="muted">{t('used.priceMode.ON_REQUEST')}</Text>;
   return (
     <View style={styles.priceRow}>
-      <Price amount={item.price} currency={item.currency} decimals={item.currencyDecimals} variant="bodyStrong" currencyStyle={styles.currency} />
+      <Price amount={item.price} currency={item.currency} decimals={item.currencyDecimals} variant={big ? 'title' : 'bodyStrong'} style={big ? styles.bigPrice : styles.price} currencyStyle={styles.currency} />
       {item.priceMode === 'NEGOTIABLE' ? <Text variant="caption" tone="muted">{t('used.priceMode.NEGOTIABLE')}</Text> : null}
     </View>
   );
 }
 
-/** Seller name + one trust signal: «بائع موثّق», else the rating, else the seller kind. */
+/** The seller on one line: the name with the verified mark, and the rating (else what they are). */
 export function SellerTrust({ seller }: { seller: usedApi.Seller | null }) {
   const { t } = useI18n();
   const theme = useTheme();
   if (!seller) return null;
+  const rating = seller.ratingCount ? `${seller.rating.toFixed(1)} (${seller.ratingCount})` : null;
   return (
-    <View style={styles.rowWrap}>
-      <Text variant="caption" tone="muted" numberOfLines={1} style={styles.shrink}>{seller.name}</Text>
-      {seller.verified ? (
-        <Badge label={t('used.card.verifiedSeller')} tone="success" icon="checkmark-circle" />
-      ) : seller.ratingCount ? (
-        <View style={styles.rating} accessible accessibilityLabel={t('used.listing.ratings', { rating: seller.rating.toFixed(1), count: seller.ratingCount })}>
-          <Icon name="star" size={14} color={theme.colors.star} />
-          <Text variant="caption" tabular style={styles.ltr}>{`${seller.rating.toFixed(1)} (${seller.ratingCount})`}</Text>
+    <View
+      style={styles.trust}
+      accessible
+      accessibilityLabel={[seller.name, seller.verified ? t('used.card.verifiedSeller') : t(`used.sellerKind.${seller.kind}`), rating ? t('used.listing.ratings', { rating: seller.rating.toFixed(1), count: seller.ratingCount }) : null]
+        .filter(Boolean)
+        .join(', ')}
+    >
+      <Text variant="small" numberOfLines={1} style={[styles.about, styles.shrink, { color: theme.colors.text }]}>{seller.name}</Text>
+      {seller.verified ? <Icon name="verified-outline" size={16} color={theme.colors.action} /> : null}
+      {rating ? (
+        <View style={styles.rating}>
+          <Icon name="star" size={12} color={theme.colors.star} />
+          <Text variant="small" tone="muted" tabular style={[styles.about, styles.ltr]}>{rating}</Text>
         </View>
-      ) : (
-        <Badge label={t(`used.sellerKind.${seller.kind}`)} />
+      ) : seller.verified ? null : (
+        <Text variant="small" tone="muted" style={styles.about}>{t(`used.sellerKind.${seller.kind}`)}</Text>
       )}
     </View>
   );
 }
 
 /**
- * The one listing card of سوق المستعمل: photo, title, price (LTR, Latin digits),
- * condition chip, location, seller trust. `sellerView` swaps the seller line for
- * the seller's own numbers (views, contacts, buyers who confirmed).
+ * The one listing card of سوق المستعمل: the photo, the title, the price (LTR, Latin digits),
+ * then its condition and place on one line and the seller under them. `sellerView` swaps the
+ * seller line for the seller's own numbers (views, contacts, buyers who confirmed).
  */
 export function ListingCard({ item, showStatus, sellerView }: { item: usedApi.Listing; showStatus?: boolean; sellerView?: boolean }) {
   const { t, locale } = useI18n();
-  const theme = useTheme();
-  const place = [localizeCity(item.city, locale), item.region ? (locale === 'ar' ? item.region.nameAr : item.region.nameEn) : null, item.country ? (locale === 'ar' ? item.country.nameAr : item.country.nameEn) : null]
-    .filter(Boolean)
-    .join(' · ');
+  const place = localizeCity(item.city, locale) || (item.region ? (locale === 'ar' ? item.region.nameAr : item.region.nameEn) : null) || (item.country ? (locale === 'ar' ? item.country.nameAr : item.country.nameEn) : null);
+  const about = [item.condition ? t(`used.condition.${item.condition}`) : null, place].filter(Boolean).join(' · ');
   return (
-    <Card onPress={() => router.push({ pathname: '/used/[id]', params: { id: item.id } } as Href)} accessibilityLabel={item.title}>
+    <Card padded={false} onPress={() => router.push({ pathname: '/used/[id]', params: { id: item.id } } as Href)} accessibilityLabel={item.title} style={styles.listing}>
       <View style={styles.cardRow}>
-        <UsedThumb uri={item.images[0]} />
+        <UsedThumb uri={item.images[0]} size={96} />
         <View style={styles.flex}>
-          <Text variant="bodyStrong" numberOfLines={2}>{item.title}</Text>
+          <Text variant="bodyStrong" numberOfLines={2} style={styles.title}>{item.title}</Text>
           <UsedPrice item={item} />
-          <View style={styles.rowWrap}>
-            {showStatus ? <UsedStatusBadge status={item.status} /> : null}
-            <ConditionBadge condition={item.condition} />
-            {item.safetyCritical ? <Badge label={t('used.listing.safetyTitle')} tone="warning" icon="shield-checkmark-outline" /> : null}
-            {item.featured ? <Badge label={t('used.listing.featured')} tone="electric" /> : null}
-          </View>
-          {place ? (
-            <View style={styles.rating}>
-              <Icon name="location-outline" size={14} color={theme.colors.textMuted} />
-              <Text variant="caption" tone="muted" numberOfLines={1} style={styles.shrink}>{place}</Text>
+          {about ? <Text variant="small" tone="muted" numberOfLines={1} style={styles.about}>{about}</Text> : null}
+          {showStatus || item.safetyCritical || item.featured ? (
+            <View style={styles.rowWrap}>
+              {showStatus ? <UsedStatusBadge status={item.status} /> : null}
+              {item.safetyCritical ? <Badge label={t('used.listing.safetyTitle')} tone="warning" icon="shield-checkmark-outline" /> : null}
+              {item.featured ? <Badge label={t('used.listing.featured')} tone="electric" /> : null}
             </View>
           ) : null}
           {sellerView ? (
             <View style={styles.rowWrap}>
-              <Text variant="caption" tone="muted" tabular>
+              <Text variant="small" tone="muted" tabular style={styles.about}>
                 {t('used.sell.views', { count: item.viewsCount ?? 0 })} · {t('used.sell.leads', { count: item.revealsCount ?? 0 })}
               </Text>
               {item.confirmedBuyers ? <Badge label={t('used.deal.confirmedBuyers', { count: item.confirmedBuyers })} tone="success" /> : null}
@@ -216,51 +207,41 @@ export function ListingCard({ item, showStatus, sellerView }: { item: usedApi.Li
 
 export type UsedSide = 'buy' | 'sell';
 
-/** The two equal paths of the used-market home: «اشترِ مستعملًا» / «بِع قطعتك» (a tab list). */
+/** The two equal paths of the used-market home: «اشترِ مستعملًا» / «بِع قطعتك». */
 export function UsedSideSwitch({ value, onChange }: { value: UsedSide; onChange: (s: UsedSide) => void }) {
   const { t } = useI18n();
-  const theme = useTheme();
-  const c = theme.colors;
-  const sides: Array<{ key: UsedSide; icon: 'bag-handle-outline' | 'pricetag-outline'; title: string; hint: string }> = [
-    { key: 'buy', icon: 'bag-handle-outline', title: t('used.hub.buy'), hint: t('used.hub.buyHint') },
-    { key: 'sell', icon: 'pricetag-outline', title: t('used.hub.sell'), hint: t('used.hub.sellHint') },
-  ];
   return (
-    <View accessibilityRole="tablist" style={styles.sides}>
-      {sides.map((s) => {
-        const active = value === s.key;
-        return (
-          <Pressable
-            key={s.key}
-            onPress={() => onChange(s.key)}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: active }}
-            accessibilityLabel={`${s.title}. ${s.hint}`}
-            style={({ pressed }) => [
-              styles.side,
-              { borderRadius: theme.radius.lg, borderColor: active ? c.action : c.border, backgroundColor: active ? c.actionSoft : c.card },
-              pressed && styles.pressed,
-            ]}
-          >
-            <Icon name={s.icon} size={24} color={active ? c.actionText : c.textMuted} />
-            <Text variant="bodyStrong" style={{ color: active ? c.actionText : c.text }}>{s.title}</Text>
-            <Text variant="caption" tone="muted" numberOfLines={2}>{s.hint}</Text>
-          </Pressable>
-        );
-      })}
-    </View>
+    <SegmentedTabs
+      value={value}
+      onChange={onChange}
+      options={[
+        { key: 'buy', label: t('used.hub.buy') },
+        { key: 'sell', label: t('used.hub.sell') },
+      ]}
+    />
   );
 }
 
-/** A short list of the side's own screens (one card, rows inside). */
-export function UsedLinks({ links }: { links: Array<{ key: string; icon: IconName; title: string; subtitle?: string; onPress: () => void }> }) {
+/** The side's own screens in one strip (the Home's quick row): icon and a short name each. */
+export function UsedLinks({ links }: { links: Array<{ key: string; icon: IconName; title: string; hint?: string; onPress: () => void }> }) {
+  const theme = useTheme();
+  const c = theme.colors;
   return (
-    <Card padded={false}>
+    <Card padded={false} style={styles.strip}>
       {links.map((l, i) => (
-        <View key={l.key}>
-          {i ? <Divider /> : null}
-          <ListItem leading={l.icon} title={l.title} subtitle={l.subtitle} onPress={l.onPress} />
-        </View>
+        <Pressable
+          key={l.key}
+          onPress={l.onPress}
+          accessibilityRole="button"
+          accessibilityLabel={l.title}
+          accessibilityHint={l.hint}
+          style={({ pressed }) => [styles.quick, i > 0 && { borderStartWidth: 1, borderStartColor: c.divider }, pressed && { backgroundColor: c.background }]}
+        >
+          <Icon name={l.icon} size={18} color={c.actionText} />
+          <Text variant="label" numberOfLines={1} style={styles.quickText}>
+            {l.title}
+          </Text>
+        </Pressable>
       ))}
     </Card>
   );
@@ -517,9 +498,15 @@ const styles = StyleSheet.create({
   rating: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   shrink: { flexShrink: 1 },
   ltr: { writingDirection: 'ltr' },
-  sides: { flexDirection: 'row', gap: 12 },
-  side: { flex: 1, minHeight: 112, padding: 16, gap: 4, borderWidth: 2 },
-  pressed: { opacity: 0.85 },
+  listing: { padding: 12 },
+  title: { fontSize: 15, lineHeight: 22 },
+  price: { fontSize: 16, fontWeight: '700' },
+  bigPrice: { fontWeight: '800' },
+  about: { fontSize: 13 },
+  trust: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  strip: { flexDirection: 'row' },
+  quick: { flex: 1, minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 8 },
+  quickText: { fontSize: 13, flexShrink: 1 },
   list: { gap: 10 },
   notice: { padding: 12, gap: 4 },
 });

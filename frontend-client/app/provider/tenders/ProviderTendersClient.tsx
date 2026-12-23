@@ -18,7 +18,7 @@ import { TeaserTrust } from "@/lib/tenders/trust";
 
 /** Companies (and traders, for supply): open tenders as teasers, and the ones I joined. */
 export function ProviderTendersClient() {
-  const { L, ar, name, left, money } = useTenders();
+  const { L, ar, name, left, money, n } = useTenders();
   const f = useFlows();
   const router = useRouter();
   const { user, sessionState } = useAuthStore();
@@ -59,8 +59,7 @@ export function ProviderTendersClient() {
           </span>
           <ServiceChips services={t.services} />
           <span className="text-[13px] text-muted-foreground">
-            {[name(t.region ?? null), t.countryCode].filter(Boolean).join("، ")} ·{" "}
-            {L(`${t.linesCount} بند · ${t.filesCount} ملف`, `${t.linesCount} lines · ${t.filesCount} files`)} ·{" "}
+            {[name(t.region ?? null) || n.country(t.countryCode), n.lines(t.linesCount), t.filesCount ? n.files(t.filesCount) : null].filter(Boolean).join(" · ")} ·{" "}
             {L("رسوم الدخول", "Entry fee")}: {t.entryFee ? <bdi dir="ltr" className="tabular">{money(t.entryFee, t.currency, t.currencyDecimals)}</bdi> : L("مجانًا", "free")}
           </span>
           <TeaserTrust scale={t.scale} companiesJoined={t.companiesJoined} customer={t.customer} currency={t.currency} />

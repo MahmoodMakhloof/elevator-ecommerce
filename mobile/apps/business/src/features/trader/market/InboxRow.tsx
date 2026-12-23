@@ -1,99 +1,75 @@
 import { memo } from 'react';
-import { Price, formatMoney, joinList, placeLabel, relativeTime, useI18n, type InboxItem } from '@montra/core';
-import { DenseRow, type RowTone } from '../../business/dense/DenseRow';
+import { Price, formatMoney, joinList, relativeTime, useI18n, useSession, type InboxItem } from '@montra/core';
+import { InboxCardRow } from '../../business/InboxCardRow';
+import { shortPlace } from '../../business/inboxPlace';
 import { whoLabel } from '../../business/inboxView';
 
 /**
- * One quote request in «طلبات عرض سعر» (v2 InboxRow pattern, as in «الصندوق»):
- * photo, title, time, place · quantity, then what is asked of the trader and who
- * is asking (verified type + how many requests they made on Montra, as RequesterBadge
- * on the detail). The amber side bar marks requests the trader has not opened yet;
- * my price (or the confirmed deal amount) sits at the end, in Price.
+ * One quote request in «طلبات عرض سعر», the same row as in «الصندوق»: photo, title (bold until
+ * opened), then what matters now — the competition so far, my offer's state, or how it ended —
+ * with place · quantity · who · when after it. «سعّر» answers a waiting request; my price (or
+ * the confirmed deal's amount) takes its place once it is sent.
  * Memoised: the list re-renders on every 30 s poll.
  */
-export const InboxRow = memo(function InboxRow({ item, onPress }: { item: InboxItem; onPress: (id: string) => void }) {
+export const InboxRow = memo(function InboxRow({ item, first, last, onPress }: { item: InboxItem; first: boolean; last: boolean; onPress: (id: string) => void }) {
   const { t, locale } = useI18n();
+  const home = useSession((x) => x.user?.countryCode);
   const decimals = item.country.currencyDecimals;
   const offer = item.myOffer;
   const active = offer?.status === 'ACTIVE' ? offer : null;
-  // Ended requests (tabs closed/history) show why instead of «سعّر الآن».
+  // Ended requests (tabs closed/history) show why instead of «سعّر».
   const ended = item.status && item.status !== 'OPEN' ? item.status : null;
   const deal = offer?.deal ?? null;
+  const waiting = !ended && !offer;
 
-  let tag: string;
-  let tone: RowTone;
+  let ask: string;
+  let good = false;
   if (deal?.status === 'CONFIRMED') {
-    tag = t('trader.market.dealConfirmed');
-    tone = 'done';
-  } else if (deal?.status === 'LOST') {
-    tag = t('trader.market.dealLost');
-    tone = 'closed';
-  } else if (ended) {
-    tag = t(`trader.market.status${ended}`);
-    tone = 'closed';
-  } else if (active) {
-    tag = active.contacted ? t('trader.market.contacted') : t('business.inbox.tags.offerSent');
-    tone = active.contacted ? 'done' : 'active';
-  } else if (offer?.status === 'WITHDRAWN') {
-    tag = t('trader.market.offerWithdrawn');
-    tone = 'closed';
-  } else if (offer?.status === 'EXPIRED') {
-    tag = t('trader.market.offerExpired');
-    tone = 'closed';
-  } else {
-    tag = t('business.inbox.tags.price');
-    tone = 'new';
-  }
+    ask = t('trader.market.dealConfirmed');
+    good = true;
+  } else if (deal?.status === 'LOST') ask = t('trader.market.dealLost');
+  else if (ended) ask = t(`trader.market.status${ended}`);
+  else if (active) {
+    ask = active.contacted ? t('trader.market.contacted') : t('business.inbox.tags.offerSent');
+    good = !!active.contacted;
+  } else if (offer?.status === 'WITHDRAWN') ask = t('trader.market.offerWithdrawn');
+  else if (offer?.status === 'EXPIRED') ask = t('trader.market.offerExpired');
+  else ask = item.offersCount > 0 ? t('trader.market.offers', { count: item.offersCount }) : t('trader.market.noOffersYet');
 
   const lines = item.lineCount ?? 1;
-  const meta = [
-    placeLabel(item, locale),
-    lines > 1 ? t('business.inbox.lines', { count: lines }) : t('business.inbox.pieces', { count: item.quantity }),
+  const when = relativeTime(item.createdAt, t);
+  const facts = [
+    shortPlace(item, home, locale),
+    lines > 1 ? t('business.inbox.lines', { count: lines }) : item.quantity > 1 ? t('business.inbox.pieces', { count: item.quantity }) : null,
     lines <= 1 ? item.brand : null,
     // v11: «ضمن طلب من N قطع» (several parts sent together by one customer).
     item.batchId && (item.batchSize ?? 0) > 1 ? t('trader.batch.chip', { count: item.batchSize ?? 0 }) : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
+    whoLabel(item.requester?.proType, t),
+    when,
+  ].filter((x): x is string => !!x);
 
-  // Second muted line: who is asking (history) and the competition so far.
-  const note = joinList([
-    t('trader.requester.requestsCount', { count: item.requester?.requestsCount ?? 0 }),
-    active || ended ? null : item.offersCount > 0 ? t('trader.market.offers', { count: item.offersCount }) : t('trader.market.noOffersYet'),
-  ]);
-  const verified = item.requester?.proType === 'TECHNICIAN' || item.requester?.proType === 'COMPANY';
-  const priceText =
+  const price =
     deal?.status === 'CONFIRMED' && deal.amount != null
-      ? formatMoney(deal.amount, deal.currency ?? offer!.currency, decimals, locale)
+      ? { amount: deal.amount, currency: deal.currency ?? offer!.currency }
       : active
-        ? formatMoney(active.minPrice, active.currency, decimals, locale)
+        ? { amount: active.minPrice, currency: active.currency }
         : null;
-  const when = relativeTime(item.createdAt, t);
-  const who = whoLabel(item.requester?.proType, t);
-
-  const trailing =
-    deal?.status === 'CONFIRMED' && deal.amount != null ? (
-      <Price amount={deal.amount} currency={deal.currency ?? offer!.currency} decimals={decimals} variant="label" currencyStyle={{ fontSize: 12 }} />
-    ) : active ? (
-      <Price amount={active.minPrice} currency={active.currency} decimals={decimals} variant="label" currencyStyle={{ fontSize: 12 }} />
-    ) : undefined;
 
   return (
-    <DenseRow
+    <InboxCardRow
       title={item.title}
-      when={when}
-      meta={meta}
-      note={note}
-      tag={tag}
-      tone={tone}
-      who={who}
-      whoVerified={verified}
-      fresh={!item.seen && !ended && !offer}
+      ask={ask}
+      askTone={good ? 'success' : 'default'}
+      detail={facts.join(' · ')}
+      fresh={!item.seen && waiting}
       image={item.images?.[0] ?? null}
       icon={item.images === null ? 'mic-outline' : 'cube-outline'}
-      trailing={trailing}
+      action={waiting ? t('business.inbox.actions.price') : null}
+      trailing={price ? <Price amount={price.amount} currency={price.currency} decimals={decimals} variant="label" currencyStyle={{ fontSize: 12 }} /> : undefined}
+      first={first}
+      last={last}
       onPress={() => onPress(item.id)}
-      accessibilityLabel={joinList([t('trader.market.openRequestA11y', { title: item.title }), when, meta, tag, who, note, priceText])}
+      accessibilityLabel={joinList([t('trader.market.openRequestA11y', { title: item.title }), ask, ...facts, price ? formatMoney(price.amount, price.currency, decimals, locale) : null])}
       accessibilityHint={!item.seen ? t('trader.market.unseenA11y') : undefined}
     />
   );

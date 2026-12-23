@@ -25,6 +25,7 @@
   --text-subtle: 217.7 15.8% 43.3%;
   --divider: 220 21.4% 94.5%;
   --well: 217.5 22.2% 92.9%;
+  --photo: 0 0% 100%;
   --radio-ring: 216 17.4% 66.3%;
   --background: 225 20% 96.1%;
   --foreground: 219.6 68.1% 13.5%;
@@ -99,6 +100,7 @@
   --text-subtle: 216 18% 62%;
   --divider: 220 40% 16%;
   --well: 220 40% 18%;
+  --photo: 0 0% 100%;
   --radio-ring: 216 18% 50%;
   --background: 221 62% 8%;
   --foreground: 213 40% 94%;

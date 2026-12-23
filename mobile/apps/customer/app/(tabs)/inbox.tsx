@@ -108,7 +108,7 @@ export default function InboxScreen() {
   const help = (
     <Card padded={false}>
       <ListItem
-        leading="sparkles-outline"
+        leading="chatbubble-ellipses-outline"
         title={t('nav.inbox.assistant')}
         subtitle={t('nav.inbox.assistantHint')}
         onPress={() => router.push('/project/assistant')}

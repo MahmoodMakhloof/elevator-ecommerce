@@ -14,18 +14,13 @@ import { AcceptContract, JobCloseActions, OfferContractTerms } from "@/component
 import { useV10 } from "@/lib/i18n/v10";
 import { supportHref } from "@/lib/support-ref";
 import { toast } from "sonner";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import { BackButton } from "@/components/v2/AppBar";
-import { Avatar } from "@/components/v2/Avatar";
 import { FloorIndicator } from "@/components/v2/FloorIndicator";
 import { Img } from "@/components/v2/Img";
 import { Price } from "@/components/v2/Price";
-import { Rating } from "@/components/v2/Rating";
 import { Sheet } from "@/components/v2/Sheet";
-import { StatusBadge } from "@/components/v2/StatusBadge";
 import { ErrorState, OfflineBanner, SignInState } from "@/components/v2/StateView";
 import { useFlows } from "@/lib/i18n/flows";
-import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { apiError, useMarket } from "@/components/market/shared";
 import { servicesApi, type Contact, type JobDetail, type JobOffer } from "../../_lib/api";
@@ -36,6 +31,7 @@ import { ContactDialog, RateBox, ReportDialog } from "../../_ui/bits";
 import { JobStatusBadge } from "../MyJobsClient";
 import { DealBox } from "../../_ui/trust";
 import { InstantStepper } from "../../_ui/instant";
+import { JobOfferCard } from "../../_ui/JobOfferCard";
 import { WorkGallery } from "../../_ui/works";
 import { contractsApi } from "../../_lib/contracts";
 import { assetUrl } from "@/lib/used/asset";
@@ -46,7 +42,7 @@ export function JobDetailClient() {
   const { id } = useParams<{ id: string }>();
   const rate = useSearchParams().get("rate");
   const router = useRouter();
-  const { L, ar, name, place, ago } = useMarket();
+  const { L, name, place, ago } = useMarket();
   const f = useFlows();
   const v10 = useV10();
   const [openId, setOpenId] = useState<string | null>(null);
@@ -95,7 +91,6 @@ export function JobDetailClient() {
   }
   if (!job) return <JobSkeleton />;
   const d = job.country.currencyDecimals;
-  const Chevron = ar ? ChevronLeft : ChevronRight;
   const selected = openId ? job.offers.find((o) => o.id === openId) ?? null : null;
   // «فني فوري»: an INSTANT job has its own live stepper until it falls back to offers.
   if (job.instant && job.instant.state !== "FELL_BACK") {
@@ -165,7 +160,6 @@ export function JobDetailClient() {
 
         <section className="flex flex-col gap-3" aria-labelledby="offers-h">
           <h2 id="offers-h" className="m-0 text-base font-bold">{L("العروض", "Offers")}</h2>
-          {job.offers.length > 0 ? <ProviderDisclaimer /> : null}
           {job.offers.length === 0 && job.status === "OPEN" ? (
             // v7 motion: the request reaching nearby providers; the real reach (providersNotified) when we have it.
             <div className="flex flex-col items-center gap-2 rounded-lg bg-card px-4 py-6 text-center shadow-1">
@@ -177,46 +171,25 @@ export function JobDetailClient() {
             <p className="m-0 rounded-lg bg-card p-4 text-sm text-muted-foreground shadow-1">{L("لم تصل عروض.", "No offers arrived.")}</p>
           ) : (
             <div ref={offersRef} className="contents">
-              <ul className="m-0 flex list-none flex-col divide-y divide-divider rounded-lg bg-card p-0 shadow-1">
-                {job.offers.map((o) => (
+              <ul className="m-0 flex list-none flex-col gap-3 p-0">
+                {job.offers.map((o, i) => (
                   <li key={o.id} data-flip={o.id}>
-                    <button
-                      type="button"
-                      data-testid="job-offer-row"
-                      onClick={() => setOpenId(o.id)}
-                      className={cn(
-                        "focus-ring flex min-h-[72px] w-full items-center gap-3 rounded-lg px-4 py-3 text-start transition-colors duration-200 hover:bg-muted",
-                        rate === o.id && "bg-action-soft/60",
-                      )}
-                    >
-                      <Avatar name={o.provider.displayName} src={o.provider.logo} shape="round" size="sm" />
-                      <span className="flex min-w-0 flex-1 flex-col gap-1">
-                        <span className="truncate text-[15px] font-medium">{o.provider.displayName}</span>
-                        <span className="flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
-                          {o.provider.ratingCount > 0 && <Rating value={o.provider.rating} count={o.provider.ratingCount} />}
-                          <span>{L(...KIND_LABEL[o.provider.kind])}</span>
-                          {o.contacted && <StatusBadge tone="verified">{L("تواصلت", "Contacted")}</StatusBadge>}
-                        </span>
-                      </span>
-                      <span className="flex shrink-0 flex-col items-end gap-1">
-                        {o.visitFee != null ? (
-                          Number(o.visitFee) > 0 ? (
-                            <Price amount={o.visitFee} currency={o.currency} decimals={d} size="sm" />
-                          ) : (
-                            <span className="text-[13px] font-medium text-success">{L("معاينة مجانية", "Free visit")}</span>
-                          )
-                        ) : o.estimateMin != null ? (
-                          <Price amount={o.estimateMin} currency={o.currency} decimals={d} size="sm" />
-                        ) : null}
-                        {o.visitFee != null && <span className="text-xs text-muted-foreground">{L("رسوم المعاينة", "Visit fee")}</span>}
-                      </span>
-                      <Chevron aria-hidden className="size-5 shrink-0 text-text-faint" strokeWidth={1.75} />
-                    </button>
+                    <JobOfferCard
+                      offer={o}
+                      decimals={d}
+                      lead={i === 0 && job.offers.length > 1 && !rate}
+                      primary={i === 0 && job.status === "OPEN" && !job.offers.some((x) => x.contacted)}
+                      marked={rate === o.id}
+                      busy={busy === o.id}
+                      onOpen={() => setOpenId(o.id)}
+                      onContact={() => void onContact(o)}
+                    />
                   </li>
                 ))}
               </ul>
             </div>
           )}
+          {job.offers.length > 0 ? <ProviderDisclaimer /> : null}
         </section>
 
         <section className="flex flex-col gap-3 rounded-lg bg-card p-4 shadow-1">

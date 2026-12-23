@@ -99,6 +99,10 @@ export const business = {
     roleTrader: 'Parts trader',
     roleFactory: 'Cabin manufacturer',
     filterLabel: 'Request type',
+    new: 'New',
+    alsoWaiting: 'Also waiting for your price',
+    nothingToPrice: 'You priced every request. This is what waits for you now.',
+    moreItems: { one: 'and 1 more item', other: 'and {count} more items' },
     freshA11y: 'New, not opened yet',
     historyTitle: 'Full history',
     orderTitle: 'Store order #{number}',
@@ -154,7 +158,7 @@ export const business = {
       INVOICE: 'Dues invoice',
     },
     actions: {
-      price: 'Send a price',
+      price: 'Price',
       accept: 'Accept or decline',
       ship: 'Ship',
       confirmDelivery: 'Confirm delivery',
@@ -172,20 +176,11 @@ export const business = {
       INVOICE: 'Statement & invoices',
     },
   },
+  /** The next start step, one line at the top of the inbox. */
   start: {
-    title: 'Getting started',
-    progress: '{done} of {total}',
-    done: 'Done',
-    steps: {
-      profile: { title: 'Complete your profile', hint: 'Add your name and link your sign-in number' },
-      product: {
-        title: 'Add your first product',
-        hint: 'Add a product with its price so orders can reach you',
-        titleFactory: 'Price your first catalog option',
-        hintFactory: 'Designs that use unpriced options are never offered to you',
-      },
-      notifications: { title: 'Turn on notifications', hint: 'So you hear about a new request the moment it arrives' },
-    },
+    profile: { line: 'Complete your name and sign-in phone', lineFactory: 'Complete your name and sign-in phone', action: 'Complete' },
+    product: { line: 'Add your first priced product to receive requests', lineFactory: 'Price your first catalogue item to receive designs', action: 'Start' },
+    notifications: { line: 'Turn on notifications to price before others', lineFactory: 'Turn on notifications to answer before the deadline', action: 'Turn on' },
   },
   team: {
     emptyHint: 'No members yet. Invite your sales or accounts staff by mobile number.',

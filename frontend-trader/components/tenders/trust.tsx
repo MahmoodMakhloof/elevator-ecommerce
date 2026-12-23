@@ -42,16 +42,16 @@ const PROGRESS: Record<TenderProgress, [string, string]> = {
 };
 
 export function TeaserTrust({ scale, companiesJoined, customer, currency }: { scale?: TenderScale; companiesJoined?: number; customer?: CustomerRecord | null; currency?: string }) {
-  const { L } = useTenders();
+  const { L, n } = useTenders();
   const parts: string[] = [];
   if (scale?.buildingType) parts.push(L(...BUILDING[scale.buildingType]));
-  if (scale?.floors) parts.push(L(`${scale.floors} دور`, `${scale.floors} floors`));
-  if (scale?.elevatorsCount) parts.push(L(`${scale.elevatorsCount} مصعد`, `${scale.elevatorsCount} elevators`));
-  if (scale?.valueBand) parts.push(`${L(...BAND[scale.valueBand])}${currency ? ` ${currency}` : ""}`);
+  if (scale?.floors) parts.push(n.floors(scale.floors));
+  if (scale?.elevatorsCount) parts.push(n.elevators(scale.elevatorsCount));
+  if (scale?.valueBand) parts.push(`${L(...BAND[scale.valueBand])}${currency ? ` ${n.currency(currency)}` : ""}`.replace(/ /g, "\u00a0"));
   return (
     <div className="space-y-1 text-sm">
       {parts.length > 0 && <p className="flex items-center gap-1"><Building2 className="size-4 text-muted-foreground" />{parts.join(" · ")}</p>}
-      {companiesJoined != null && <p className="flex items-center gap-1 text-muted-foreground"><Users className="size-4" />{L(`${companiesJoined} مشارك انضم`, `${companiesJoined} bidders joined`)}</p>}
+      {companiesJoined != null && <p className="flex items-center gap-1 text-muted-foreground"><Users className="size-4" />{n.joined(companiesJoined)}</p>}
       {customer && (
         <p className="text-muted-foreground">
           {L("العميل", "Customer")}:{" "}

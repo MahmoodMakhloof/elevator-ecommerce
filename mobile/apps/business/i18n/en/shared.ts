@@ -79,6 +79,8 @@ export const shared = {
   },
 
   account: {
+    sections: { business: 'Your business', account: 'Your account', help: 'Help' },
+    tourHint: { trader: 'Short scenes: quotes, tenders, orders and your team', factory: 'Short scenes: cabin making and your team' },
     company: 'Company',
     traderMode: 'Trader account',
     factoryMode: 'Cabin factory',
@@ -430,9 +432,8 @@ export const shared = {
   },
   assistant: {
     title: 'Montra assistant',
+    short: 'Assistant',
     open: 'Open the Montra assistant',
-    askPlaceholder: "Ask Montra's assistant, e.g. summarize today's requests",
-    ask: 'Ask',
     you: 'You',
     welcomeTitle: 'How can I help your business?',
     welcome: 'I read and summarize incoming requests, prepare a price offer with your prices that you send after confirming, and follow shop and cabin orders.',

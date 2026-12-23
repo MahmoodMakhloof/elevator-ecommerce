@@ -1,8 +1,9 @@
 /**
  * OWNER: agent "customer-store".
  * expo-image with memory+disk caching, so scrolling back up a long catalogue
- * never re-downloads pictures on a metered connection. Falls back to a
- * neutral icon when the product has no photo.
+ * never re-downloads pictures on a metered connection. The photo sits on white
+ * (the catalogue's photos do), with a hairline when it is a thumbnail (`size`).
+ * Falls back to a neutral icon when the product has no photo.
  */
 
 import { View, type StyleProp, type ViewStyle } from 'react-native';
@@ -24,8 +25,10 @@ export function ProductImage({ uri, size, style, contentFit = 'contain', accessi
   const box: ViewStyle = {
     width: size ?? '100%',
     height: size ?? '100%',
-    borderRadius: theme.radius.md,
-    backgroundColor: theme.colors.muted,
+    borderRadius: size && size <= 80 ? theme.radius.sm : theme.radius.md,
+    borderWidth: size && uri ? 1 : 0,
+    borderColor: theme.colors.border,
+    backgroundColor: uri ? theme.colors.photo : theme.colors.muted,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',

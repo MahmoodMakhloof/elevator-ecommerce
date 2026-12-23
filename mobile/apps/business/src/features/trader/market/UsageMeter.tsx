@@ -3,11 +3,11 @@
  * the profit switch is on (phase ≠ OPEN): GET /trader/market/plan. Tapping it
  * opens the plan / subscription screen.
  */
-import { Pressable, View } from 'react-native';
+import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { Text, formatDate, marketApi, useApi, useI18n, useTheme } from '@montra/core';
 
-export function UsageMeter() {
+export function UsageMeter({ style }: { style?: StyleProp<ViewStyle> }) {
   const { t, locale } = useI18n();
   const theme = useTheme();
   const { data } = useApi((signal) => marketApi.traderPlan(), []);
@@ -19,7 +19,7 @@ export function UsageMeter() {
     <Pressable
       onPress={() => router.push('/trader/market-plan' as Href)}
       accessibilityRole="button"
-      style={{ gap: 6, padding: theme.spacing.md, borderRadius: theme.radius.md, backgroundColor: out ? theme.colors.warningSoft : theme.colors.muted }}
+      style={[{ gap: 6, padding: theme.spacing.md, borderRadius: theme.radius.md, backgroundColor: out ? theme.colors.warningSoft : theme.colors.muted }, style]}
     >
       <Text variant="label" tone={out ? 'warning' : 'default'}>
         {u.limited

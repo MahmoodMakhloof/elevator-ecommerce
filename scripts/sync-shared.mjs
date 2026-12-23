@@ -36,6 +36,10 @@ const MANIFEST = [
     targets: [{ to: "frontend-client/lib/used" }, { to: "frontend-trader/lib/used" }],
   },
   {
+    src: "packages/tenders/counts.ts",
+    targets: [{ to: "frontend-client/lib/tenders/counts.ts" }, { to: "frontend-trader/lib/tenders/counts.ts" }],
+  },
+  {
     src: "packages/monitoring/monitoring.ts",
     targets: [
       { to: "frontend-client/lib/monitoring.ts", vars: { APP: "client" } },

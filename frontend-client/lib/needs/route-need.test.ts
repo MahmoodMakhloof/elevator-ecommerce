@@ -1,26 +1,41 @@
 import { describe, expect, it } from "vitest";
-import { NEED_ROUTES, nextNeedStep } from "./route-need";
+import { parseOfferPrefill } from "../services/offer-request";
+import { NEED_GROUPS, NEED_ROUTES, needAnswers, needDestination, needHref } from "./route-need";
 
-describe("nextNeedStep", () => {
-  it("asks the first question when nothing is answered", () => {
-    expect(nextNeedStep(null, null)).toEqual({ type: "ask", step: "KIND" });
+describe("«ماذا تحتاج؟» on one page", () => {
+  it("shows every choice, once", () => {
+    const all = NEED_GROUPS.flatMap((g) => g.choices);
+    expect(all).toEqual(["PARTS", "REPAIR", "MAINTENANCE", "INSTALLATION", "MODERNIZATION", "PROJECT"]);
+    expect(new Set(all).size).toBe(all.length);
   });
 
-  it("routes parts straight to the open market (no second question)", () => {
-    expect(nextNeedStep("PARTS", null)).toEqual({ type: "route", destination: "PARTS" });
-    expect(nextNeedStep("PARTS", "PROJECT")).toEqual({ type: "route", destination: "PARTS" });
+  it("sends parts to the open market and a project to a tender", () => {
+    expect(needHref("PARTS")).toBe("/market");
+    expect(needHref("PROJECT")).toBe("/tenders/new");
   });
 
-  it("asks the scope question for work", () => {
-    expect(nextNeedStep("WORK", null)).toEqual({ type: "ask", step: "SCOPE" });
+  it("opens the technician request with the service the form knows", () => {
+    for (const choice of ["REPAIR", "MAINTENANCE", "INSTALLATION", "MODERNIZATION"] as const) {
+      const url = new URL(needHref(choice), "https://montralift.com");
+      expect(url.pathname).toBe("/technicians/request");
+      expect(parseOfferPrefill(url.searchParams).service).toBe(choice.toLowerCase());
+    }
   });
 
-  it("routes a single job to «اطلب فني» and a project to a tender", () => {
-    expect(nextNeedStep("WORK", "SINGLE")).toEqual({ type: "route", destination: "TECHNICIAN" });
-    expect(nextNeedStep("WORK", "PROJECT")).toEqual({ type: "route", destination: "TENDER" });
+  it("still answers both analytics questions with one tap", () => {
+    expect(needAnswers("PARTS")).toEqual([{ step: "KIND", answer: "PARTS" }]);
+    expect(needAnswers("MAINTENANCE")).toEqual([
+      { step: "KIND", answer: "WORK" },
+      { step: "SCOPE", answer: "SINGLE" },
+    ]);
+    expect(needAnswers("PROJECT")).toEqual([
+      { step: "KIND", answer: "WORK" },
+      { step: "SCOPE", answer: "PROJECT" },
+    ]);
   });
 
   it("points every destination at an existing create flow", () => {
     expect(NEED_ROUTES).toEqual({ PARTS: "/market", TECHNICIAN: "/technicians/request", TENDER: "/tenders/new" });
+    expect(needDestination("MODERNIZATION")).toBe("TECHNICIAN");
   });
 });

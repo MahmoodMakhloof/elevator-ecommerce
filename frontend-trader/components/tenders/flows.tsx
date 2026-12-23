@@ -12,6 +12,8 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Clock } from "lucide-react";
 import { FloorIndicator } from "@/components/portal/floor-indicator";
+import { useI18n } from "@/lib/i18n";
+import { tenderCounts } from "@/lib/tenders/counts";
 import type { TenderStatus } from "@/lib/tenders/types";
 
 export const TENDER_FLOORS: Array<[string, string]> = [
@@ -53,12 +55,13 @@ function useCountdown(iso: string) {
 }
 
 function Countdown({ deadline, L }: { deadline: string; L: (a: string, e: string) => string }) {
+  const { locale } = useI18n();
   const cd = useCountdown(deadline);
   if (cd.done) return <span className="text-on-ink-muted">{L("أُغلق باب العروض", "Bidding has closed")}</span>;
   return (
     <span className="inline-flex items-baseline gap-1">
       <span className="text-on-ink-muted">{L("يُغلق بعد", "Closes in")}</span>
-      {cd.days > 0 && <span className="font-medium">{L(`${cd.days} يوم و`, `${cd.days} d +`)}</span>}
+      {cd.days > 0 && <span className="font-medium">{tenderCounts(locale === "ar").daysAnd(cd.days)}</span>}
       <bdi dir="ltr" className="font-bold tabular">
         {cd.text}
       </bdi>

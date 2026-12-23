@@ -19,6 +19,7 @@ import { tFmt } from "@/lib/utils";
 import { ProPriceBadge } from "@/components/product/ProPriceBadge";
 import { cartLinePro, cartProSavings, cartProType } from "@/lib/catalog/pro-price";
 import { CartNotice, type CartNoticeRow } from "@/components/cart/CartNotice";
+import { PayBar } from "@/components/cart/PayBar";
 import { StoreAvailabilityBanner } from "@/components/store/StoreAvailabilityBanner";
 import { useStoreAvailability } from "@/lib/store/store-availability";
 import { useStoreCurrency } from "@/lib/store/store-currency";
@@ -277,6 +278,10 @@ export default function CartPage() {
               <Trash2 className="h-5 w-5" strokeWidth={1.75} />
             </button>
           </div>
+          {/* One piece costs what the line costs: the unit price shows from two up. */}
+          {!inB && cartItem.quantity > 1 ? (
+            <p className="-mt-1 text-[13px] text-muted-foreground">{copy.cart.each(copy.money(cartItem.price))}</p>
+          ) : null}
 
           {issue && (
             <p className="flex flex-wrap items-center gap-x-2 text-[13px] text-destructive">
@@ -366,9 +371,6 @@ export default function CartPage() {
                 {change ? (
                   <span className="text-[13px] font-medium text-warning">{copy.cart.was(copy.money(change.from))}</span>
                 ) : null}
-                {cartItem.quantity > 1 && (
-                  <span className="text-[13px] text-muted-foreground">{copy.cart.each(copy.money(cartItem.price))}</span>
-                )}
               </div>
             )}
           </div>
@@ -498,7 +500,7 @@ export default function CartPage() {
                 <Button
                   size="cta"
                   variant="electric"
-                  className="mt-5 w-full"
+                  className="mt-5 w-full max-xl:hidden"
                   onClick={handleCheckout}
                   disabled={buy.length === 0 || hasStockIssues || checkingStock}
                 >
@@ -546,6 +548,15 @@ export default function CartPage() {
           <LoyaltyCard variant="strip" />
         </div>
       </div>
+
+      {buy.length > 0 && store.available ? (
+        <PayBar label={t.cart.subtotal} amount={total} currency={currency} className="xl:hidden">
+          <Button size="cta" variant="electric" className="w-full" onClick={handleCheckout} disabled={hasStockIssues || checkingStock}>
+            {checkingStock ? <Loader2 className="h-5 w-5 animate-spin motion-reduce:animate-none" /> : null}
+            {checkingStock ? t.cart.checkingStock : t.cart.proceedToCheckout}
+          </Button>
+        </PayBar>
+      ) : null}
     </div>
   );
 }

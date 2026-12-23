@@ -65,7 +65,7 @@ const SECTION_ICONS: Record<(typeof SECTIONS)[number]["key"], LucideIcon> = {
  *
  * Desktop (lg+, 2026-12 redesign): one sticky white bar — logo · for guests the
  * site's big doors (الخدمات menu, الأدوات، الكتالوج، المستعمل، للشركاء), for a
- * signed-in user the app's tabs (الرئيسية، طلباتي، الإشعارات) + الخدمات ·
+ * signed-in user the app's tabs (الرئيسية، طلباتي، الرسائل) + الخدمات ·
  * search · language · theme · cart · «اطلب عرض سعر» (guests) or حسابي.
  * The old utility strip is gone: contact lives in the footer and the help button.
  *

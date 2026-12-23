@@ -83,6 +83,7 @@ export const market: typeof Ar = {
   requestColumn: "Request",
   receivedColumn: "Received",
   priceNow: "Price now",
+  priceShort: "Price",
   offerSent: "Offer sent",
   who: { TECHNICIAN: "PRO technician", COMPANY: "Company", CUSTOMER: "Customer" },
   sendOffer: "Send offer",

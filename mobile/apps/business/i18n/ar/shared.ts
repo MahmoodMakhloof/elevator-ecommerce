@@ -84,6 +84,8 @@ export const shared = {
   },
 
   account: {
+    sections: { business: 'نشاطك', account: 'حسابك', help: 'المساعدة' },
+    tourHint: { trader: 'لقطات قصيرة: عرض السعر والمناقصة والطلب والفريق', factory: 'لقطات قصيرة: تصنيع الكبائن والفريق' },
     company: 'الشركة',
     traderMode: 'حساب تاجر',
     factoryMode: 'مصنع كبائن',
@@ -435,9 +437,8 @@ export const shared = {
   },
   assistant: {
     title: 'مساعد مونترا',
+    short: 'المساعد',
     open: 'افتح مساعد مونترا',
-    askPlaceholder: 'اسأل مساعد مونترا، مثل: لخّص طلبات اليوم',
-    ask: 'اسأل',
     you: 'أنت',
     welcomeTitle: 'كيف أساعدك في عملك؟',
     welcome: 'أقرأ لك الطلبات الواردة وألخّصها، وأجهّز عرض سعر بأسعارك ترسله بعد تأكيدك، وأتابع طلبات المتجر والكبائن.',

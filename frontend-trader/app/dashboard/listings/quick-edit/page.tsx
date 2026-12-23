@@ -302,6 +302,17 @@ function QuickEdit() {
     }
   };
 
+  // «أضف من كتالوج مونترا» on an empty «منتجاتي» comes with ?add=catalog: the picker opens by itself, once.
+  const autoPicker = React.useRef(false);
+  React.useEffect(() => {
+    if (loading || loadError || autoPicker.current) return;
+    autoPicker.current = true;
+    if (new URLSearchParams(window.location.search).get("add") !== "catalog") return;
+    window.history.replaceState(null, "", window.location.pathname);
+    void openPicker();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, loadError]);
+
   const handleAdd = (categoryIds: string[] | null) => {
     const before = rows.length;
     const next = addCatalog(rows, catalog ?? [], categoryIds);
@@ -586,7 +597,7 @@ function QuickEdit() {
   );
 
   let body: React.ReactNode;
-  if (loading) body = <LoadingState variant="table" />;
+  if (loading || (catalogLoading && rows.length === 0)) body = <LoadingState variant="table" />;
   else if (loadError) body = <ErrorState title={q.loadFailed} error={loadError} onRetry={load} />;
   else if (rows.length === 0)
     body = (

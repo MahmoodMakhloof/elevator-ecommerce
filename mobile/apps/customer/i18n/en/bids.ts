@@ -74,7 +74,8 @@ export const bids = {
     empty: "No open tenders right now.",
     emptyMine: "You have not joined a tender yet.",
     notEligible: "Tenders are open to verified installation/maintenance companies with a services profile, and to verified parts traders for supply tenders.",
-    meta: "{ref} · {place} · {lines} lines · {files} files",
+    lines: { zero: 'no lines', one: '1 line', other: '{count} lines' },
+    files: { zero: 'no files', one: '1 file', other: '{count} files' },
     entryFee: "Entry fee: {fee}",
     entryFree: "Free entry",
     deadlineAt: "Deadline {date}",
@@ -85,7 +86,7 @@ export const bids = {
     noBid: "No bid yet",
   },
   bidder: {
-    teaser: "This tender has {lines} lines and {files} files. Pay the entry fee to see the full description and files and to bid.",
+    teaser: "This tender has {lines} and {files}. Pay the entry fee to see the full description and files and to bid.",
     entryFee: "Tender entry fee",
     joined: "You joined the tender",
     receiptReview: "Your receipt is under review.",

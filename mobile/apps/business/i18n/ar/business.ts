@@ -100,6 +100,10 @@ export const business = {
     roleFactory: 'مصنع كبائن',
     filterLabel: 'نوع الطلب',
     freshA11y: 'جديد، لم تفتحه بعد',
+    new: 'جديد',
+    alsoWaiting: 'بانتظار سعرك أيضًا',
+    nothingToPrice: 'سعّرت كل الطلبات. هذا ما ينتظرك الآن.',
+    moreItems: { one: 'وصنف آخر', two: 'وصنفان آخران', few: 'و{count} أصناف أخرى', many: 'و{count} صنفًا آخر', other: 'و{count} صنف آخر' },
     historyTitle: 'السجل الكامل',
     orderTitle: 'طلب متجر #{number}',
     cabinTitle: 'كابينة #{number}',
@@ -172,20 +176,11 @@ export const business = {
       INVOICE: 'كشف الحساب والفواتير',
     },
   },
+  /** The next start step, one line at the top of the inbox. */
   start: {
-    title: 'خطوات البداية',
-    progress: '{done} من {total}',
-    done: 'تم',
-    steps: {
-      profile: { title: 'أكمل ملفك', hint: 'اكتب اسمك واربط رقم الدخول' },
-      product: {
-        title: 'أضف أول منتج',
-        hint: 'أضف منتجًا بسعره لكي تصلك الطلبات',
-        titleFactory: 'سعّر أول بند في الكتالوج',
-        hintFactory: 'التصميمات التي تستخدم بنودًا بلا سعر لا تُعرض عليك',
-      },
-      notifications: { title: 'فعّل الإشعارات', hint: 'لكي تعرف بالطلب الجديد فور وصوله' },
-    },
+    profile: { line: 'أكمل اسمك ورقم الدخول', lineFactory: 'أكمل اسمك ورقم الدخول', action: 'أكمل' },
+    product: { line: 'أضف أول منتج بسعره لتصلك الطلبات', lineFactory: 'سعّر أول بند في الكتالوج لتصلك التصميمات', action: 'ابدأ' },
+    notifications: { line: 'فعّل الإشعارات لتسعّر قبل غيرك', lineFactory: 'فعّل الإشعارات لترد قبل انتهاء المهلة', action: 'تفعيل' },
   },
   team: {
     emptyHint: 'لم تضف أعضاء بعد. ادعُ موظف المبيعات أو الحسابات برقم جواله.',

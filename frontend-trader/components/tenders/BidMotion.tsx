@@ -13,6 +13,8 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import { Trophy } from "lucide-react";
+import { useI18n } from "@/lib/i18n";
+import { tenderCounts } from "@/lib/tenders/counts";
 import { cn } from "@/lib/utils";
 
 const CSS = `
@@ -75,6 +77,7 @@ export function SealedBid({
   /** Formats the submitted time in the page's locale (Latin digits). */
   time: (iso: string) => string;
 }) {
+  const { locale } = useI18n();
   const cd = useCountdown(deadline);
   return (
     <div className={cn("flex flex-col items-center gap-2 rounded-lg bg-card p-5 text-center shadow-1", justSealed && "bm-play")}>
@@ -87,7 +90,7 @@ export function SealedBid({
         </p>
         <p className="m-0 mt-1 text-[13px] text-muted-foreground">
           {L("يُفتح مع باقي العطاءات بعد", "Opens with the other bids in")}{" "}
-          {cd.days > 0 ? L(`${cd.days} يوم و`, `${cd.days} d + `) : null}
+          {cd.days > 0 ? `${tenderCounts(locale === "ar").daysAnd(cd.days)} ` : null}
           <bdi dir="ltr" className="font-semibold tabular-nums text-foreground">{cd.text}</bdi>
         </p>
         <p className="m-0 mt-1 text-xs text-muted-foreground">

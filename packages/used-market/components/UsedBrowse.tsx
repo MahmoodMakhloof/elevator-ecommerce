@@ -14,7 +14,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { usedApi, usedError, type GeoCountry } from "@/lib/used/api";
 import { usedRoutes, useUsedSession } from "@/lib/used/adapter";
 import type { Listing, ListingStatus, Page, UsedCondition } from "@/lib/used/types";
-import { Search } from "lucide-react";
+import { Search, SlidersHorizontal } from "lucide-react";
 import { CONDITIONS, Chip, ListingCard, ListingSkeleton, Pager, UsedEmpty, UsedError, UsedHeader, UsedLinks, UsedSideSwitch, btn, input, useUsedCategories, useUsedCopy, type UsedSide } from "./kit";
 
 export function UsedBrowse({ hero }: { hero?: ReactNode } = {}) {
@@ -23,19 +23,22 @@ export function UsedBrowse({ hero }: { hero?: ReactNode } = {}) {
   const router = useRouter();
   const pathname = usePathname();
   const side: UsedSide = params.get("side") === "sell" ? "sell" : "buy";
+  const intro = c.L("معدات وقطع مستعملة وفائض مخزون من البائعين مباشرة. مونترا ليست طرفًا في البيع.", "Used equipment, parts and surplus stock straight from sellers. Montra is not a party to the sale.");
   const setSide = (s: UsedSide) => router.replace(s === "sell" ? `${pathname}?side=sell` : pathname, { scroll: false });
   return (
-    <div className="mx-auto max-w-5xl space-y-6 px-4 py-8">
+    <div className="mx-auto max-w-5xl space-y-4 px-4 py-4 md:space-y-6 md:py-8">
       <div className={hero ? "grid items-center gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,360px)]" : undefined}>
         <UsedHeader
           title={c.L("سوق المستعمل", "Used market")}
-          subtitle={c.L("معدات وقطع مستعملة وفائض مخزون من البائعين مباشرة. مونترا ليست طرفًا في البيع.", "Used equipment, parts and surplus stock straight from sellers. Montra is not a party to the sale.")}
+          subtitle={<span className="max-md:hidden">{intro}</span>}
         />
         {/* Optional visual beside the title (the storefront passes its motion scene). */}
         {hero}
       </div>
       <UsedSideSwitch value={side} onChange={setSide} />
       {side === "buy" ? <BuySide /> : <SellSide />}
+      {/* Phones: under the listings, so they start on the first screen. */}
+      <p className="text-[13px] text-muted-foreground md:hidden">{intro}</p>
     </div>
   );
 }
@@ -61,6 +64,10 @@ function BuySide() {
   useEffect(() => {
     usedApi.countries().then(setCountries).catch(() => undefined);
   }, []);
+
+  /** Phones: the filters open on demand (always in view from sm). */
+  const [showFilters, setShowFilters] = useState(false);
+  const filtersOn = [condition, countryCode, minPrice, maxPrice, sort !== "newest"].filter(Boolean).length;
 
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -94,14 +101,6 @@ function BuySide() {
 
   return (
     <div className="space-y-4">
-      <UsedLinks
-        links={[
-          { href: usedRoutes.favorites, icon: "heart", title: c.L("المحفوظة", "Saved"), onClick: gated },
-          { href: `${usedRoutes.wanted}?tab=mine`, icon: "megaphone", title: c.L("مطلوب", "Wanted"), subtitle: c.L("اطلب قطعة لا تجدها", "Ask for a part you cannot find"), onClick: gated },
-          { href: usedRoutes.contacts, icon: "chats", title: c.L("بائعون تواصلت معهم", "Sellers you contacted"), onClick: gated },
-        ]}
-      />
-
       <form
         className="flex gap-2"
         onSubmit={(e) => {
@@ -110,10 +109,23 @@ function BuySide() {
           reset();
         }}
       >
-        <input className={input} type="search" value={q} onChange={(e) => setQ(e.target.value)} aria-label={c.L("ابحث في سوق المستعمل", "Search the used market")} placeholder={c.L("ابحث: ماكينة، كنترول، باب…", "Search: machine, controller, door…")} />
-        <button type="submit" className={`${btn.outline} h-12`}>
-          <Search aria-hidden strokeWidth={1.75} />
+        <div className="relative flex-1">
+          <Search aria-hidden className="pointer-events-none absolute start-4 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" strokeWidth={1.75} />
+          <input className={`${input} ps-12`} type="search" value={q} onChange={(e) => setQ(e.target.value)} aria-label={c.L("ابحث في سوق المستعمل", "Search the used market")} placeholder={c.L("ابحث: ماكينة، كنترول، باب…", "Search: machine, controller, door…")} />
+        </div>
+        <button type="submit" className={`${btn.outline} h-12 max-sm:hidden`}>
           {c.L("ابحث", "Search")}
+        </button>
+        <button
+          type="button"
+          className={`${btn.outline} h-12 px-4 sm:hidden ${filtersOn ? "border-action! bg-action-soft text-action-text" : ""}`}
+          aria-expanded={showFilters}
+          aria-controls="used-filters"
+          aria-label={filtersOn ? c.L(`تصفية (${filtersOn})`, `Filters (${filtersOn})`) : c.L("تصفية", "Filters")}
+          onClick={() => setShowFilters((v) => !v)}
+        >
+          <SlidersHorizontal aria-hidden strokeWidth={1.75} />
+          {filtersOn ? <span className="tabular-nums">{filtersOn}</span> : null}
         </button>
       </form>
 
@@ -126,7 +138,7 @@ function BuySide() {
         ))}
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-5">
+      <div id="used-filters" className={`grid grid-cols-2 gap-3 sm:grid-cols-5 ${showFilters ? "" : "max-sm:hidden"}`}>
         <select className={input} value={condition} onChange={(e) => { setCondition(e.target.value as UsedCondition | ""); reset(); }} aria-label={c.L("الحالة", "Condition")}>
           <option value="">{c.L("كل الحالات", "Any condition")}</option>
           {CONDITIONS.map((x) => (
@@ -147,6 +159,14 @@ function BuySide() {
           <option value="priceDesc">{c.L("الأعلى سعرًا", "Highest price")}</option>
         </select>
       </div>
+
+      <UsedLinks
+        links={[
+          { href: usedRoutes.favorites, icon: "heart", title: c.L("المحفوظة", "Saved"), onClick: gated },
+          { href: `${usedRoutes.wanted}?tab=mine`, icon: "megaphone", title: c.L("مطلوب", "Wanted"), hint: c.L("اطلب قطعة لا تجدها", "Ask for a part you cannot find"), onClick: gated },
+          { href: usedRoutes.contacts, icon: "chats", title: c.L("البائعون", "Sellers"), hint: c.L("بائعون تواصلت معهم", "Sellers you contacted"), onClick: gated },
+        ]}
+      />
 
       {error ? <UsedError message={error} onRetry={() => setAttempt((n) => n + 1)} /> : null}
       {!data && !error ? <ListingSkeleton /> : null}
@@ -196,8 +216,8 @@ function SellSide() {
     <div className="space-y-4">
       <UsedLinks
         links={[
-          { href: usedRoutes.mine, icon: "tags", title: c.L("إعلاناتي", "My listings"), subtitle: total ? c.L(`عدد الإعلانات: ${total}`, `${total} listings`) : undefined, onClick: gated },
-          { href: `${usedRoutes.wanted}?tab=matching`, icon: "megaphone", title: c.L("طلبات المشترين", "Buyer requests"), subtitle: c.L("ردّ بقطعة تملكها", "Reply with a part you have"), onClick: gated },
+          { href: usedRoutes.mine, icon: "tags", title: total ? c.L(`إعلاناتي ${total}`, `My listings ${total}`) : c.L("إعلاناتي", "My listings"), onClick: gated },
+          { href: `${usedRoutes.wanted}?tab=matching`, icon: "megaphone", title: c.L("طلبات المشترين", "Buyer requests"), hint: c.L("ردّ بقطعة تملكها", "Reply with a part you have"), onClick: gated },
         ]}
       />
       {error ? <UsedError message={error} onRetry={() => setAttempt((n) => n + 1)} /> : null}

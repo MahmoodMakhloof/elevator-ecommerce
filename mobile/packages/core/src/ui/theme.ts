@@ -35,6 +35,8 @@ export interface ColorTokens {
   accentText: string;
   /** Sunken fills: skeletons, segmented-control track, pressed rows (= divider tone). */
   muted: string;
+  /** Behind product photos, white in both themes: the catalogue's photos are on white. */
+  photo: string;
   border: string;
   borderStrong: string;
   success: string;
@@ -100,6 +102,7 @@ export const lightColors: ColorTokens = {
   accent: '#E7F0FB',
   accentText: '#0A5FC2',
   muted: '#EEF0F4',
+  photo: '#FFFFFF',
   border: '#E1E4EB',
   borderStrong: '#C9D1DE',
   success: '#14652F',
@@ -150,6 +153,7 @@ export const darkColors: ColorTokens = {
   accent: '#13294A',
   accentText: '#86B6F4',
   muted: '#172440',
+  photo: '#FFFFFF',
   border: '#22314D',
   borderStrong: '#33456A',
   success: '#5BC985',

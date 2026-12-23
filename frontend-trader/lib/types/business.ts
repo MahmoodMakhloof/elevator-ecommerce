@@ -19,6 +19,8 @@ export interface InboxItem {
   deadline: string | null;
   /** Portal-relative detail path. */
   link: string;
+  /** Store orders: the first line and how many lines there are (absent on an older API). */
+  preview?: { name: string; nameAr: string | null; image: string | null; quantity: number; lines: number } | null;
 }
 
 export interface BusinessInboxPage {

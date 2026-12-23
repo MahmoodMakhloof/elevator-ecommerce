@@ -2,26 +2,31 @@
 // (no test runner is installed in mobile/; this uses node:test, Node >= 22.6).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { NEED_ROUTES, nextNeedStep } from './route-need.ts';
+import { NEED_GROUPS, NEED_ROUTES, needAnswers, needDestination, needHref } from './route-need.ts';
 
-test('asks the first question when nothing is answered', () => {
-  assert.deepEqual(nextNeedStep(null, null), { type: 'ask', step: 'KIND' });
+test('every choice is on the one screen, once', () => {
+  const all = NEED_GROUPS.flatMap((g) => g.choices);
+  assert.deepEqual(all, ['PARTS', 'REPAIR', 'MAINTENANCE', 'INSTALLATION', 'MODERNIZATION', 'PROJECT']);
+  assert.equal(new Set(all).size, all.length);
 });
 
-test('routes parts straight to the open market', () => {
-  assert.deepEqual(nextNeedStep('PARTS', null), { type: 'route', destination: 'PARTS' });
-  assert.deepEqual(nextNeedStep('PARTS', 'PROJECT'), { type: 'route', destination: 'PARTS' });
+test('parts go to the open market, a project to a tender', () => {
+  assert.deepEqual(needHref('PARTS'), { pathname: '/request/new' });
+  assert.deepEqual(needHref('PROJECT'), { pathname: '/tender/new' });
 });
 
-test('asks the scope question for work', () => {
-  assert.deepEqual(nextNeedStep('WORK', null), { type: 'ask', step: 'SCOPE' });
+test('a service opens the technician request with that service picked', () => {
+  assert.deepEqual(needHref('REPAIR'), { pathname: '/technicians/request', params: { service: 'repair' } });
+  assert.deepEqual(needHref('INSTALLATION'), { pathname: '/technicians/request', params: { service: 'installation' } });
 });
 
-test('routes a single job to the technician flow and a project to a tender', () => {
-  assert.deepEqual(nextNeedStep('WORK', 'SINGLE'), { type: 'route', destination: 'TECHNICIAN' });
-  assert.deepEqual(nextNeedStep('WORK', 'PROJECT'), { type: 'route', destination: 'TENDER' });
+test('one tap still answers both analytics questions', () => {
+  assert.deepEqual(needAnswers('PARTS'), [{ step: 'KIND', answer: 'PARTS' }]);
+  assert.deepEqual(needAnswers('MAINTENANCE'), [{ step: 'KIND', answer: 'WORK' }, { step: 'SCOPE', answer: 'SINGLE' }]);
+  assert.deepEqual(needAnswers('PROJECT'), [{ step: 'KIND', answer: 'WORK' }, { step: 'SCOPE', answer: 'PROJECT' }]);
 });
 
 test('destinations are the existing create screens', () => {
   assert.deepEqual({ ...NEED_ROUTES }, { PARTS: '/request/new', TECHNICIAN: '/technicians/request', TENDER: '/tender/new' });
+  assert.equal(needDestination('MODERNIZATION'), 'TECHNICIAN');
 });

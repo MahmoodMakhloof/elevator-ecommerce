@@ -1,21 +1,23 @@
 /**
  * OWNER: agent "customer-market" — T-Offers: the request's offers to compare.
- * Ink header band with the floors; «N عروض · مرتبة بالسعر» + «ترتيب»; compact
- * offer rows (price on one vertical line, «سعر PRO», distance) that open T-Offer;
- * the spread between the highest and lowest price. Below: «هل اشتريت؟» (T-Deal
- * sheet), alternatives, the request details, and the lifecycle actions. Polls for new offers.
+ * Ink header band with the floors; «3 عروض» with how many traders the request reached and opened,
+ * «جدول المقارنة» beside it (CompareOffers), the sorts as visible chips, then one card per offer
+ * (OfferCard): everything needed to decide, and «تواصل» on each, without opening it. Below:
+ * «وجدت ما أحتاجه، أغلق الطلب», «هل اشتريت؟» (T-Deal sheet), alternatives, the request details, and
+ * the lifecycle actions. Polls for new offers.
  * Params: `id` request id; optional `rate` offer id → open the rating sheet (from push 'rate-offer');
  * optional `deal=1` (push «هل اشتريت؟») → open the deal sheet.
  * Lifecycle (MARKET-CORE): edit details before the first offer, extend once, repost an ended request.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import {
   Badge,
   Button,
   Card,
+  Chip,
   DetailSkeleton,
   errorMessage,
   ErrorState,
@@ -26,7 +28,6 @@ import {
   marketFloors,
   Modal,
   normalizeDigits,
-  Price,
   Rise,
   Screen,
   elevation,
@@ -41,7 +42,6 @@ import {
   useTheme,
   MarketScene,
   Arrive,
-  LowestBadge,
   animateNextLayout,
   useArrivals,
   useReducedMotion,
@@ -49,7 +49,8 @@ import {
 } from '@montra/core';
 import { SignInPrompt } from '../../src/components/SignInPrompt';
 import { ContactSheet } from '../../src/features/market/ContactSheet';
-import { OfferRow, sortOffersBy, type OfferSort } from '../../src/features/market/OfferRow';
+import { OfferCard } from '../../src/features/market/OfferCard';
+import { cheapestOffer, sortOffersBy, type OfferSort } from '../../src/features/market/offerFacts';
 import { ManagedOffers } from '../../src/features/market/ManagedOffers';
 import { DealSheet } from '../../src/features/market/DealSheet';
 import { SupportAboutRow } from '../../src/features/support/ref';
@@ -94,17 +95,27 @@ export default function RequestIdScreen() {
   const rateHandled = useRef(false);
   const [comparing, setComparing] = useState(false);
   const [sort, setSort] = useState<OfferSort>('price');
-  const [sortOpen, setSortOpen] = useState(false);
   const [dealOpen, setDealOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
 
-
   usePolling(refresh, POLL_MS, data?.status === 'OPEN');
 
+  // Back from an offer or its contact (opened straight from the cards): the reveal and the deal
+  // question changed the request; refresh quietly.
+  const focusedOnce = useRef(false);
+  const refreshRef = useRef(refresh);
+  refreshRef.current = refresh;
+  const canLoad = signedIn && !!id;
+  useFocusEffect(
+    useCallback(() => {
+      if (focusedOnce.current && canLoad) void refreshRef.current();
+      focusedOnce.current = true;
+    }, [canLoad]),
+  );
+
   const offers = useMemo(() => sortOffersBy(sortOffers(data?.offers ?? []), sort), [data?.offers, sort]);
-  const cheapestId = useMemo(() => sortOffers(data?.offers ?? []).find((o) => o.status === 'ACTIVE')?.id ?? null, [data?.offers]);
+  const cheapest = useMemo(() => cheapestOffer(sortOffers(data?.offers ?? [])), [data?.offers]);
   const activeCount = offers.filter((o) => o.status === 'ACTIVE').length;
-  const bestId = activeCount > 1 ? cheapestId : null;
   const hasDistance = offers.some((o) => o.distanceKm !== null && o.distanceKm !== undefined);
   // v7 motion (visual only): offers brought by polling slide in; a re-order glides (LayoutAnimation).
   const reduced = useReducedMotion();
@@ -244,38 +255,22 @@ export default function RequestIdScreen() {
   const sheetOffer = flow.sheet ? data.offers.find((o) => o.id === flow.sheet!.offerId) ?? null : null;
 
   const c = theme.colors;
-  const prices = offers
-    .filter((o) => o.status === 'ACTIVE')
-    .map((o) => Number(o.total ?? o.minPrice))
-    .filter((n) => Number.isFinite(n));
-  const spread = prices.length > 1 ? Math.max(...prices) - Math.min(...prices) : 0;
   const dealAnswered = !!data.deal && data.deal.outcome !== 'NOT_YET';
   const showDealRow = !!data.dealCard || !!data.deal;
-  const sorts: OfferSort[] = ['price', 'rating', ...(hasDistance ? (['distance'] as const) : []), 'delivery'];
+  const sorts: OfferSort[] = ['price', 'delivery', 'rating', ...(hasDistance ? (['distance'] as const) : [])];
 
-  // One primary by stage: «هل اشتريت؟» once a trader was contacted and the deal is open;
-  // «قارن العروض» while offers wait to be compared; «أعد النشر» when it expired empty.
+  // One primary by stage: «تواصل مع التاجر» on the first card while offers wait to be compared;
+  // then «هل اشتريت؟» (pinned) once a trader was contacted and the deal is open; «أعد النشر» when it
+  // expired empty.
   const contactedAny = data.offers.some((o) => o.contacted);
-  const multiLine = (data.lineCount ?? 1) > 1;
-  const primaryKind: 'deal' | 'compare' | 'repost' | null =
-    showDealRow && !dealAnswered && (contactedAny || !!data.dealCard) ? 'deal' : !contactedAny && activeCount > 1 ? 'compare' : data.canRepost && offers.length === 0 ? 'repost' : null;
+  const primaryKind: 'deal' | 'repost' | null =
+    showDealRow && !dealAnswered && (contactedAny || !!data.dealCard) ? 'deal' : data.canRepost && offers.length === 0 ? 'repost' : null;
+  const openOffer = (o: PartOffer) => router.push({ pathname: '/request/offer/[offerId]', params: { offerId: o.id, requestId: data.id } });
+  const openContact = (o: PartOffer) => router.push({ pathname: '/request/contact/[offerId]', params: { offerId: o.id, requestId: data.id } });
+  const reached = data.status === 'OPEN' && data.reach && data.reach.sentTo > 0 ? data.reach : null;
   const primary =
     primaryKind === 'deal' ? (
       <Button label={t('market.deal.title')} size="lg" icon="bag-check-outline" fullWidth onPress={() => setDealOpen(true)} />
-    ) : primaryKind === 'compare' ? (
-      <Button
-        label={t('market.lines.compare')}
-        size="lg"
-        icon={multiLine ? 'grid-outline' : 'swap-vertical-outline'}
-        fullWidth
-        onPress={() =>
-          multiLine
-            ? setComparing(true)
-            : cheapestId
-              ? router.push({ pathname: '/request/offer/[offerId]', params: { offerId: cheapestId, requestId: data.id } })
-              : undefined
-        }
-      />
     ) : primaryKind === 'repost' ? (
       <Button label={t('market.detail.repost')} size="lg" icon="refresh" fullWidth loading={acting === 'repost'} disabled={!!acting} onPress={() => void repost()} />
     ) : null;
@@ -286,7 +281,7 @@ export default function RequestIdScreen() {
       refreshing={refreshing}
       onRefresh={() => void refresh()}
       padded={false}
-      footer={primary ? <View style={[styles.footer, { backgroundColor: c.card, borderTopColor: c.divider }]}>{primary}</View> : undefined}
+      footer={primary ?? undefined}
     >
       <FocusedStatusBar style="light" />
       <Stack.Screen
@@ -305,20 +300,37 @@ export default function RequestIdScreen() {
       <View style={styles.body}>
         <View style={styles.listHead}>
           <View style={styles.flex}>
-            <Text variant="label" accessibilityRole="header" tabular>
-              {offers.length ? t('journey.offers.count', { count: activeCount, sort: t(`journey.offers.sort.${sort}`) }) : t('market.detail.offersTitle', { count: 0 })}
+            <Text variant="subheading" accessibilityRole="header" accessibilityLiveRegion="polite" tabular>
+              {data.managed ? t('market.detail.offersTitle', { count: offers.length }) : t('journey.offers.count', { count: activeCount })}
             </Text>
-            {data.status === 'OPEN' ? (
+            {reached ? (
+              <Text variant="small" tabular testID="request-reach">
+                {mt('journey.offers.reach', { count: reached.sentTo, seen: t('journey.offers.seen', { count: reached.seenBy }) })}
+              </Text>
+            ) : data.status === 'OPEN' ? (
               <View style={styles.live} accessibilityLiveRegion="polite">
                 <View style={[styles.dot, { backgroundColor: c.success }]} />
                 <Text variant="small" tone="muted">{t('market.detail.live')}</Text>
               </View>
             ) : null}
           </View>
-          {offers.length > 1 ? (
-            <Button label={t('journey.offers.sortButton')} variant="outline" size="sm" icon="swap-vertical-outline" onPress={() => setSortOpen(true)} />
+          {!data.managed && activeCount > 1 ? (
+            <Pressable onPress={() => setComparing(true)} accessibilityRole="button" style={({ pressed }) => [styles.compare, pressed && { opacity: 0.6 }]}>
+              <Icon name="grid-outline" size={20} color={c.actionText} />
+              <Text variant="label" tone="link" style={styles.compareText}>
+                {t('market.compare.title')}
+              </Text>
+            </Pressable>
           ) : null}
         </View>
+
+        {!data.managed && activeCount > 1 ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.sorts} accessibilityRole="radiogroup" accessibilityLabel={t('journey.offers.sortButton')}>
+            {sorts.map((k) => (
+              <Chip key={k} label={t(`journey.offers.sortBy.${k}`)} selected={sort === k} onPress={() => setSort(k)} />
+            ))}
+          </ScrollView>
+        ) : null}
 
         {offers.length === 0 ? (
           <Card>
@@ -361,36 +373,25 @@ export default function RequestIdScreen() {
         {(data.managed ? [] : offers).map((o, i) => (
           <Rise key={o.id} index={Math.min(i, 6)}>
             <Arrive animate={isNew(o.id)}>
-              <OfferRow
+              <OfferCard
                 offer={o}
                 decimals={data.country.currencyDecimals}
-                best={o.id === bestId}
-                onPress={() => router.push({ pathname: '/request/offer/[offerId]', params: { offerId: o.id, requestId: data.id } })}
+                cheapest={cheapest}
+                lead={i === 0}
+                primary={primaryKind === null && !contactedAny}
+                onOpen={() => openOffer(o)}
+                onContact={() => openContact(o)}
               />
-              {o.id === bestId ? (
-                <View pointerEvents="none" style={styles.lowest}>
-                  <LowestBadge keyId={bestId ?? undefined} />
-                </View>
-              ) : null}
             </Arrive>
           </Rise>
         ))}
 
-        {spread > 0 ? (
-          <View style={[styles.spread, { backgroundColor: c.signalSoft, borderRadius: theme.radius.md }]}>
-            <Text variant="small" style={{ color: c.signalSoftText }}>
-              {t('journey.offers.spreadBefore')}{' '}
-              <Price amount={spread} currency={data.country.currency} decimals={data.country.currencyDecimals} variant="small" style={{ color: c.signalSoftText, fontWeight: '700' }} />
-              {t('journey.offers.spreadAfter')}
-            </Text>
-          </View>
+        {data.status === 'OPEN' && offers.length > 0 ? (
+          <Button label={t('market.detail.close')} variant="ghost" icon="checkmark-circle-outline" fullWidth loading={acting === 'close'} disabled={!!acting} onPress={() => runAction('close')} />
         ) : null}
 
-        {multiLine && activeCount > 1 && primaryKind !== 'compare' ? (
-          <Button label={t('market.lines.compare')} variant="outline" icon="grid-outline" fullWidth onPress={() => setComparing(true)} />
-        ) : null}
-
-        {showDealRow ? (
+        {/* Pinned as the screen's button while it waits for an answer; a row afterwards (to change it). */}
+        {showDealRow && primaryKind !== 'deal' ? (
           <Pressable
             onPress={() => setDealOpen(true)}
             accessibilityRole="button"
@@ -471,7 +472,9 @@ export default function RequestIdScreen() {
 
       {data.status === 'OPEN' ? (
         <View style={[styles.actions, { borderTopColor: theme.colors.border }]}>
-          <Button label={t('market.detail.close')} variant="outline" icon="checkmark-done" fullWidth loading={acting === 'close'} disabled={!!acting} onPress={() => runAction('close')} />
+          {offers.length === 0 ? (
+            <Button label={t('market.detail.close')} variant="outline" icon="checkmark-done" fullWidth loading={acting === 'close'} disabled={!!acting} onPress={() => runAction('close')} />
+          ) : null}
           <Button label={t('market.detail.cancel')} variant="ghost" fullWidth loading={acting === 'cancel'} disabled={!!acting} onPress={() => runAction('cancel')} />
         </View>
       ) : (
@@ -481,26 +484,6 @@ export default function RequestIdScreen() {
       <SupportAboutRow type="PART_REQUEST" id={data.id} label={t('buyer.request.ref', { reference: data.reference })} />
 
       </View>
-
-      <Modal visible={sortOpen} onClose={() => setSortOpen(false)} title={t('journey.offers.sortButton')} scroll={false}>
-        {sorts.map((k) => (
-          <Pressable
-            key={k}
-            onPress={() => {
-              setSort(k);
-              setSortOpen(false);
-            }}
-            accessibilityRole="radio"
-            accessibilityState={{ checked: sort === k }}
-            style={styles.sortRow}
-          >
-            <Text variant="body" style={styles.flex}>
-              {t(`journey.offers.sortBy.${k}`)}
-            </Text>
-            {sort === k ? <Icon name="checkmark" size={20} color={c.action} /> : null}
-          </Pressable>
-        ))}
-      </Modal>
 
       <DealSheet visible={dealOpen} onClose={() => setDealOpen(false)} request={data} onDone={() => void refresh()} />
 
@@ -551,6 +534,10 @@ export default function RequestIdScreen() {
         offers={offers.filter((o) => o.status === 'ACTIVE')}
         lines={data.lines ?? []}
         decimals={data.country.currencyDecimals}
+        onOpen={(o) => {
+          setComparing(false);
+          openOffer(o);
+        }}
       />
 
       <ContactSheet
@@ -567,19 +554,20 @@ export default function RequestIdScreen() {
 }
 
 const styles = StyleSheet.create({
-  footer: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 16, borderTopWidth: StyleSheet.hairlineWidth },
   gap: { gap: 12 },
   flex: { flex: 1 },
   band: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 16 },
   body: { padding: 16, gap: 12 },
   listHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  compare: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 48 },
+  compareText: { fontWeight: '700' },
+  // The sorts run to the screen edges, the chips keep the page's inset.
+  bleed: { marginHorizontal: -16 },
+  sorts: { gap: 8, paddingHorizontal: 16, paddingVertical: 4 },
   waitScene: { alignSelf: 'stretch' },
-  lowest: { position: 'absolute', top: -8, end: 12 },
   empty: { alignItems: 'center', gap: 12 },
-  spread: { padding: 12 },
   dealRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, minHeight: 64 },
   toggle: { flexDirection: 'row', alignItems: 'center', minHeight: 48, borderTopWidth: 1, paddingTop: 8 },
-  sortRow: { flexDirection: 'row', alignItems: 'center', minHeight: 48, gap: 12 },
   live: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   dot: { width: 8, height: 8, borderRadius: 4 },
   actions: { gap: 8, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 16 },

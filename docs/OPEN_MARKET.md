@@ -69,8 +69,11 @@ picking documents there needs `expo-document-picker` (not a dependency), so atta
 - Reads add `total`, `linesSum`, `discount`, `coverage: {priced, of, full}` ("covers N of M lines") and `attachment`.
 
 **Customer.** Offers stay sorted by total (cheapest first); the storefront and the customer app show a coverage badge, the per-line
-table (unit × qty, alternative, supply days, items sum, discount, total) and a **compare table** (lines × traders, cheapest unit price
-per line highlighted, totals with coverage). Reveal, contact and rating are unchanged; the reveal also returns `lineItems` and
+table (unit × qty, alternative, supply days, items sum, discount, total) and a **compare table** (price, delivery, warranty,
+availability and rating per trader, then lines × traders with the cheapest unit price per line highlighted, totals with coverage).
+On a wide screen the storefront opens on this table (one column per trader, cheapest first, «تواصل» at the foot of each) and keeps
+the list as the other view; the choice is remembered in the browser. «أقل سعر» goes to the cheapest **full** offer: a partial one gets it only when
+no offer covers the whole request. Reveal, contact and rating are unchanged; the reveal also returns `lineItems` and
 `attachment` unmasked.
 
 **Masking.** Traders always get line `name`, `unit`, `brand`, `partNumber`, `notes` and the customer's file names masked; the customer
@@ -222,7 +225,7 @@ Expo reports as `DeviceNotRegistered` are deleted.
 |---|---|---|
 | Storefront | `/` (first section), `/market` | Request form: camera/photos, voice note, quick options, delivery country/region. Sign-in (WhatsApp code) only at submit; the draft survives it. |
 | Storefront | `/login` | "With mobile" (WhatsApp code) is the default tab, email the second. |
-| Storefront | `/market/requests`, `/market/requests/:id` | My requests; offers cheapest total first (live refresh), coverage badges, per-line prices, compare table, files, contact dialog (WhatsApp / call), rating. The request form (`/market`) adds «بنود أخرى» and file attachments. |
+| Storefront | `/market/requests`, `/market/requests/:id` | My requests; offers cheapest total first (live refresh; table or list on desktop), coverage badges, per-line prices, compare table, files, contact dialog (WhatsApp / call), rating. The request form (`/market`) adds «بنود أخرى» and file attachments. |
 | Storefront | `/market/rate/:offerId` | Target of the rating WhatsApp template. |
 | Storefront | `/profile/verification` | Apply as a technician or company with document photos. |
 | Trader | `/dashboard/market`, `/dashboard/market/:id` | Inbox (new / offered, live refresh; «البنود (N)»), request with the requester badge, its lines and files; offer form with several prices (single-line) or per-line prices + total + optional file (multi-line). |

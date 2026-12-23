@@ -21,11 +21,12 @@ import {
   Text,
   apiErrorMessage,
   formatDate,
-  localizedName,
   normalizeDigits,
+  placeLabel,
   tendersApi,
   toast,
   useApi,
+  useCountries,
   useI18n,
 } from '@montra/core';
 import { AttachmentsPicker, FeePanel, ServiceBadges, TenderFiles, TenderStatusBadge, useServiceLabel } from '../../src/features/tenders/kit';
@@ -50,6 +51,7 @@ export default function BidderTenderScreen() {
   const { t, locale } = useI18n();
   const serviceLabel = useServiceLabel();
   const { data: d, error, loading, refreshing, refresh, reload, setData } = useApi(() => tendersApi.bidderGet(String(id)), [id]);
+  const { data: countries } = useCountries(true);
   const [form, setForm] = useState<Form>(EMPTY);
   const [busy, setBusy] = useState<string | null>(null);
   const [justSealed, setJustSealed] = useState(false);
@@ -127,7 +129,7 @@ export default function BidderTenderScreen() {
       <TenderHero
         title={tz.title}
         badge={<TenderStatusBadge status={tz.status} />}
-        meta={`${[localizedName(tz.region ?? null, locale), tz.countryCode].filter(Boolean).join(' · ')} · ${t('tenders.list.deadlineAt', { date: formatDate(tz.deadline, locale, true) })}`}
+        meta={`${placeLabel({ region: tz.region, country: countries?.find((x) => x.code === tz.countryCode) }, locale)} · ${t('tenders.list.deadlineAt', { date: formatDate(tz.deadline, locale, true) })}`}
         floor={tenderFloor(tz.status)}
         deadline={tz.status === 'OPEN' ? tz.deadline : null}
       />
@@ -136,7 +138,7 @@ export default function BidderTenderScreen() {
 
       {!d.joined ? (
         <>
-          <Card><Text>{t('tenders.bidder.teaser', { lines: tz.linesCount, files: tz.filesCount })}</Text></Card>
+          <Card><Text>{t('tenders.bidder.teaser', { lines: t('tenders.list.lines', { count: tz.linesCount }), files: t('tenders.list.files', { count: tz.filesCount }) })}</Text></Card>
           {d.canJoin ? (
             <FeePanel
               title={t('tenders.bidder.entryFee')}

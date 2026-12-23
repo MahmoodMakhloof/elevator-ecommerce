@@ -1,15 +1,14 @@
 /**
- * S-Tech — the technician's Home (web RoleHero parity, 2026-12-20): RoleHero (a photo
- * under a navy veil: greeting, «فني موثّق» + PRO, the assistant with a technician's hint;
- * a white card with three live numbers and four shortcuts: job requests, ask for a part,
- * fault codes, store). Then «يحتاج ردك», «شغل قريب منك», «بانتظار إجابتك» (moved under
- * the hero's content, as on the web), and the platform tools once (HomeFeatures without
- * the «technicians» card).
+ * S-Tech — the technician's Home: what earns first. RoleHero (greeting, «فني موثّق» + PRO,
+ * one field for parts and fault codes with «المساعد» beside it, four shortcuts with the
+ * number of waiting jobs on the first), then the offers on my requests (HomeOffers) and
+ * «شغل قريب منك», both on the first screen. Under them «بانتظار إجابتك» and the platform
+ * tools once (HomeFeatures without the «technicians» card).
  */
 
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { Badge, Text, localizedName, useI18n, useSession, useTheme } from '@montra/core';
-import { NeedsReplySection } from './HomeParts';
+import { HomeOffers, entryOfRequest } from './HomeOffers';
 import { RoleHero } from './RoleHero';
 import { AnswersBanner, DraftBanner, VerifyBanner } from './HomeBanners';
 import { HomeFeatures } from './HomeFeatures';
@@ -39,36 +38,27 @@ export function TechHome({ home, hasDraft }: { home: RoleHome; hasDraft: boolean
         title={name ? t(`roleHome.greeting.${greetingKey()}`, { name }) : t(`roleHome.greetingNoName.${greetingKey()}`)}
         badge={
           <>
-            <Text variant="small" style={{ color: c.onInkMuted }} numberOfLines={1}>
+            <Text variant="small" style={[styles.status, { color: c.onInkMuted }]} numberOfLines={1}>
               {city ? `${status} · ${city}` : status}
             </Text>
             {home.verified ? <Badge label={t('onboarding.pro')} tone="onInk" size="sm" /> : null}
           </>
         }
-        stats={
-          home.signedIn
-            ? [
-                { value: home.tech.loading ? undefined : home.tech.data?.nearbyJobs?.items.length ?? 0, label: h('statJobs'), href: jobsHref, hot: true },
-                { value: home.requests.loading ? undefined : Object.values(home.newOffers).reduce((n, x) => n + x, 0), label: h('statNewOffers'), href: '/requests', hot: true },
-                { value: home.requests.loading ? undefined : home.open.length, label: h('statOpen'), href: '/requests' },
-              ]
-            : undefined
-        }
         actions={[
           home.verified || home.pending
-            ? { href: jobsHref, label: h('jobs'), icon: 'construct-outline' }
+            ? { href: jobsHref, label: h('jobs'), icon: 'construct-outline', count: home.tech.data?.nearbyJobs?.items.filter((j) => !j.offered).length }
             : { href: '/settings/verification', label: h('verify'), icon: 'shield-checkmark-outline' },
           { href: '/request/new', label: h('part'), icon: 'camera-outline' },
           { href: '/fault-codes', label: h('faults'), icon: 'hardware-chip-outline' },
           { href: '/shop', label: h('store'), icon: 'storefront-outline' },
         ]}
-        askPlaceholder={h('askTech')}
+        searchPlaceholder={h('searchTech')}
       />
 
       <View style={styles.body}>
         {hasDraft ? <DraftBanner /> : null}
         {home.signedIn ? (
-          <NeedsReplySection loading={home.requests.loading} needsReply={home.needsReply} open={home.open} newOffers={home.newOffers} startIndex={1} />
+          <HomeOffers loading={home.requests.loading || home.tech.loading} entries={home.needsReply.map((r) => entryOfRequest(r, home.newOffers[r.id]))} waiting={home.open[0]} />
         ) : null}
         {!home.verified && !home.pending ? <VerifyBanner /> : null}
         {home.signedIn ? <NearbyJobs tech={home.tech} /> : null}
@@ -81,6 +71,7 @@ export function TechHome({ home, hasDraft }: { home: RoleHome; hasDraft: boolean
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  content: { flexGrow: 1, paddingBottom: 88 },
+  content: { flexGrow: 1, paddingBottom: 28 },
+  status: { fontSize: 14, flexShrink: 1 },
   body: { padding: 16, paddingTop: 20, gap: 24 },
 });

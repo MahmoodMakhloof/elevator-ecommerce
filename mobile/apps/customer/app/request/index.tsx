@@ -43,7 +43,7 @@ export default function MyQuoteRequestsScreen() {
   const headerAction = (
     <Stack.Screen
       options={{
-        title: t('nav.orders.filter.parts'),
+        title: t('nav.orders.partsTitle'),
         headerRight: () => (
           <Pressable onPress={newRequest} hitSlop={8} accessibilityRole="button" accessibilityLabel={t('market.list.newRequest')} style={styles.headerBtn}>
             <Icon name="add-circle" size={28} color={theme.colors.electric} />

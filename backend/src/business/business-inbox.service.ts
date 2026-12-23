@@ -24,6 +24,17 @@ export interface InboxItem {
   deadline: Date | null;
   /** Portal-relative path of the detail page. */
   link: string;
+  /** Store orders only: what was ordered, so the row reads without opening it (null: the item was removed). */
+  preview?: InboxPreview | null;
+}
+
+/** The first line of a store order and how many lines it has. */
+export interface InboxPreview {
+  name: string;
+  nameAr: string | null;
+  image: string | null;
+  quantity: number;
+  lines: number;
 }
 
 export interface InboxQuery {
@@ -84,6 +95,17 @@ const statusesIn = (map: Record<string, InboxBucket>, bucket: InboxBucket) => Ob
 
 export function subOrderBucket(status: string): InboxBucket {
   return SUB_ORDER_BUCKET[status] ?? 'CLOSED';
+}
+
+/** What a store order is about, from its first line; null when the catalogue item no longer exists. */
+export function orderPreview(
+  line: { quantity: number; item: { name: string; nameAr: string | null; images: unknown } | null } | null | undefined,
+  lines: number,
+): InboxPreview | null {
+  if (!line?.item) return null;
+  const { name, nameAr, images } = line.item;
+  const first = Array.isArray(images) ? images[0] : null;
+  return { name, nameAr, image: typeof first === 'string' && first ? first : null, quantity: line.quantity, lines };
 }
 
 export function partRequestBucket(requestStatus: string, offered: boolean): InboxBucket {
@@ -285,7 +307,19 @@ export class BusinessInboxService {
         where,
         orderBy: { createdAt: 'desc' },
         take,
-        select: { id: true, status: true, createdAt: true, order: { select: { orderNumber: true } } },
+        select: {
+          id: true,
+          status: true,
+          createdAt: true,
+          order: { select: { orderNumber: true } },
+          subOrderItems: {
+            take: 1,
+            // Lines written together share a createdAt: the id keeps the pick stable.
+            orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+            select: { orderItem: { select: { quantity: true, item: { select: { name: true, nameAr: true, images: true } } } } },
+          },
+          _count: { select: { subOrderItems: true } },
+        },
       }),
       this.prisma.subOrder.count({ where }),
     ]);
@@ -300,6 +334,7 @@ export class BusinessInboxService {
       createdAt: r.createdAt,
       deadline: null,
       link: `/dashboard/orders/${r.id}`,
+      preview: orderPreview(r.subOrderItems[0]?.orderItem, r._count.subOrderItems),
     }));
     return { items, total };
   }

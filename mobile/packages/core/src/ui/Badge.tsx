@@ -14,7 +14,7 @@ export interface BadgeProps {
   label: string;
   tone?: BadgeTone;
   icon?: IconName;
-  /** `sm` = the compact PRO tag in headers (10–11 px, radius 6). */
+  /** `sm` = the compact PRO tag in headers (12 px, radius 6, no padding above and below). */
   size?: 'sm' | 'md';
   style?: StyleProp<ViewStyle>;
   accessibilityLabel?: string;
@@ -61,14 +61,14 @@ export function Badge({ label, tone = 'neutral', icon, size = 'md', style, acces
           gap: 4,
           backgroundColor: bg,
           borderRadius: sm ? theme.radius.xs : theme.radius.sm,
-          paddingHorizontal: sm ? 6 : 10,
+          paddingHorizontal: sm ? 8 : 10,
           paddingVertical: sm ? 0 : 3,
         },
         style,
       ]}
     >
       {icon ? <Icon name={icon} size={sm ? 11 : 14} color={fg} /> : null}
-      <Text variant="small" numberOfLines={1} style={{ color: fg, fontWeight: bold ? '700' : '600', fontSize: sm ? 10 : 12, lineHeight: sm ? 16 : 18 }}>
+      <Text variant="small" numberOfLines={1} style={{ color: fg, fontWeight: bold ? '700' : '600', fontSize: 12, lineHeight: sm ? 20 : 18 }}>
         {label}
       </Text>
     </View>

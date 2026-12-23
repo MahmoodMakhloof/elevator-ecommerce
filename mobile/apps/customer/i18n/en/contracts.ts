@@ -18,7 +18,8 @@ export const contracts = {
     provider: 'Offer your customers a monthly maintenance contract: they accept in their account, visits are scheduled, you log each visit for them to confirm. Payment stays between you; Montra records the price only.',
   },
   empty: {
-    customer: 'No contracts yet. Request a maintenance technician; they can offer you a monthly contract.',
+    customer: 'No contracts yet',
+    customerHint: 'Request a maintenance company; it can offer you a monthly contract.',
     provider: 'No contracts yet.',
   },
   status: {
@@ -161,9 +162,9 @@ export const contracts = {
     valueBand: 'Approximate project value',
     floors: 'Floors',
     elevators: 'Elevators',
-    floorsN: '{n} floors',
-    elevatorsN: '{n} elevators',
-    joined: '{n} bidders joined',
+    floorsN: { one: '1 floor', other: '{count} floors' },
+    elevatorsN: { one: '1 elevator', other: '{count} elevators' },
+    joined: { zero: 'Nobody joined yet', one: '1 bidder joined', other: '{count} bidders joined' },
     customer: 'Customer: {published} tenders · awarded {awarded} · cancelled {cancelled}',
     awardRate: 'award rate {rate}%',
     reliability: 'rated {avg}/5 by companies ({count})',

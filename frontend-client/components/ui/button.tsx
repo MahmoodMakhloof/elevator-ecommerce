@@ -24,6 +24,9 @@ const buttonVariants = cva(
         // v2 secondary button: 1.5px #C9D1DE on white, ink text.
         outline:
           "border-[1.5px] border-border-strong bg-card text-foreground hover:bg-surface hover:border-action/50",
+        // Light blue tint for a secondary action in a dense card («+») or a header («طلب جديد»).
+        soft:
+          "bg-action-soft text-action-text hover:bg-action hover:text-action-foreground",
         ghost:
           "text-foreground hover:bg-muted",
         link:

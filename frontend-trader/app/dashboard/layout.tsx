@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { Lock, LogOut, Menu, MoreHorizontal, X } from "lucide-react";
+import { Lock, LogOut, Menu, MessageCircle, MoreHorizontal, X } from "lucide-react";
 import { toast } from "react-hot-toast";
 
 import { NotificationAlerts } from "@/components/NotificationAlerts";
@@ -18,6 +18,8 @@ import { NAV_GROUP_ORDER, getNavigation, hasStickyBar, isBlockedForRole, isNavIt
 import { EmptyState } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { useBusinessRole } from "@/lib/business-role";
+import { useAssistantCopy } from "@/lib/chat/copy";
+import { openAssistant } from "@/lib/chat/open";
 import { usePilot } from "@/lib/use-pilot";
 import { interpolate, useI18n } from "@/lib/i18n";
 import type { NavCounts } from "@/lib/nav-counts";
@@ -31,6 +33,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const { isAuthenticated, canAccessDashboard, logout, user, portalRole, memberships, activeBusiness, setActiveBusiness } =
     useAuthStore();
   const { t } = useI18n();
+  const assistant = useAssistantCopy();
   const [mobileOpen, setMobileOpen] = useState(false);
   // Team role (GET /business/me): trims the sidebar like the app's tabs.
   const teamRole = useBusinessRole();
@@ -183,6 +186,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                   onNavigate={() => setMobileOpen(false)}
                 />
                 <div className="border-t border-border p-3">
+                  <div className="mb-2 flex items-center justify-between sm:hidden">
+                    <LanguageSwitcher />
+                    <ThemeToggle />
+                  </div>
                   {businessCard}
                   {userCard}
                 </div>
@@ -193,9 +200,21 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <div className="lg:hidden">{brand}</div>
 
           <div className="ms-auto flex items-center gap-1">
-            <LanguageSwitcher compact className="sm:hidden" />
+            {/* Phones: language and appearance are in the menu; the assistant takes their place. */}
             <LanguageSwitcher className="hidden sm:inline-flex" />
-            <ThemeToggle />
+            <span className="hidden sm:inline-flex">
+              <ThemeToggle />
+            </span>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={openAssistant}
+              aria-label={assistant.open}
+              title={assistant.open}
+              className="text-muted-foreground hover:text-foreground lg:hidden"
+            >
+              <MessageCircle aria-hidden="true" />
+            </Button>
             <NotificationBell />
           </div>
         </header>

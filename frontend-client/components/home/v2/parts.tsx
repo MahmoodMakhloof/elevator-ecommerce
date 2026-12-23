@@ -14,7 +14,7 @@ export function greet(c: V2Copy, fullName: string): string {
   return h < 12 ? c.home.morning(first) : h >= 17 ? c.home.evening(first) : c.home.hello(first);
 }
 
-/** A home section: 16/600 title (+ «الكل»), a skeleton while loading, retry on error. */
+/** A home section: 17/700 title (+ «الكل»), a skeleton while loading, retry on error. */
 export function HomeSection({
   title,
   action,
@@ -36,9 +36,9 @@ export function HomeSection({
   return (
     <section className={cn("flex flex-col gap-3", className)}>
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="m-0 text-base font-semibold">{title}</h2>
+        <h2 className="m-0 text-[17px] font-bold leading-6">{title}</h2>
         {action ? (
-          <Link href={action.href} className="focus-ring -my-3 flex min-h-11 items-center rounded-xs text-[13px] font-semibold text-action-text">
+          <Link href={action.href} className="focus-ring -my-3 flex min-h-11 items-center rounded-xs text-sm font-semibold text-action-text">
             {action.label}
           </Link>
         ) : null}

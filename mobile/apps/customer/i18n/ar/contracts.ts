@@ -18,7 +18,8 @@ export const contracts = {
     provider: 'اعرض على عملائك عقد صيانة شهريًا: يقبله العميل من حسابه، وتُجدول الزيارات تلقائيًا، وتسجّل كل زيارة ليؤكدها. الدفع مباشرةً بينكما ومونترا تسجّل السعر فقط.',
   },
   empty: {
-    customer: 'لا توجد عقود بعد. اطلب فنيًا للصيانة، ويمكنه أن يعرض عليك عقدًا شهريًا.',
+    customer: 'لا توجد عقود بعد',
+    customerHint: 'اطلب شركة صيانة، ويمكنها أن تعرض عليك عقدًا شهريًا.',
     provider: 'لا توجد عقود بعد.',
   },
   status: {
@@ -161,9 +162,9 @@ export const contracts = {
     valueBand: 'قيمة المشروع التقريبية',
     floors: 'عدد الطوابق',
     elevators: 'عدد المصاعد',
-    floorsN: '{n} طابق',
-    elevatorsN: '{n} مصعد',
-    joined: '{n} مشارك انضم',
+    floorsN: { zero: 'بلا طوابق', one: 'طابق واحد', two: 'طابقان', few: '{count} طوابق', many: '{count} طابقًا', other: '{count} طابق' },
+    elevatorsN: { zero: 'بلا مصاعد', one: 'مصعد واحد', two: 'مصعدان', few: '{count} مصاعد', many: '{count} مصعدًا', other: '{count} مصعد' },
+    joined: { zero: 'لم ينضم أحد بعد', one: 'انضم مشارك واحد', two: 'انضم مشاركان', few: 'انضم {count} مشاركين', many: 'انضم {count} مشاركًا', other: 'انضم {count} مشارك' },
     customer: 'العميل: {published} مناقصة · رُسّيت {awarded} · أُلغيت {cancelled}',
     awardRate: 'نسبة الترسية {rate}%',
     reliability: 'تقييم الشركات له {avg}/5 ({count})',

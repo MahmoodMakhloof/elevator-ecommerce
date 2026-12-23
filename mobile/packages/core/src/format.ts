@@ -7,6 +7,7 @@
 import type { Locale } from './i18n/locales';
 import type { TFunction } from './i18n/translate';
 import { listSeparator } from './i18n/list';
+import { directionOf } from './i18n/locales';
 
 /** Minor units where they differ from 2 (used when the API gives no currencyDecimals). */
 const CURRENCY_DECIMALS: Record<string, number> = {
@@ -216,6 +217,15 @@ export function formatDate(date: string | number | Date, locale: Locale, withTim
 export function formatPhone(e164: string | null | undefined): string {
   if (!e164) return '';
   return `⁦${e164}⁩`;
+}
+
+/**
+ * A line that may start with a number or a Latin code («MO-20431 · منذ ساعة», «KAS كارت»): the
+ * text engine takes a line's direction from its first letter, so an invisible mark at the start
+ * keeps the parts in the screen's reading order. Same text for screen readers.
+ */
+export function inReadingOrder(text: string, locale: Locale): string {
+  return text && directionOf(locale) === 'rtl' ? `\u200F${text}` : text;
 }
 
 /**

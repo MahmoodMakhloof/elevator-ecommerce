@@ -6,8 +6,9 @@
  * row of tabs, at the top of each list: quote requests, store orders, technician
  * and company requests, tenders, cabins and maintenance contracts. Plain links:
  * every URL keeps working and the browser back button behaves. Sections closed in
- * the pilot are left out. Scrolls sideways on phones.
+ * the pilot are left out. Scrolls sideways on phones, with the current tab in view.
  */
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePilot } from "@/components/providers/site-config-provider";
 import { isHrefOpen } from "@/lib/pilot";
@@ -29,8 +30,20 @@ export function OrdersSwitch({ active }: { active: OrdersTab }) {
     { key: "contracts", href: "/technicians/contracts", label: ar ? "عقود الصيانة" : "Maintenance contracts" },
   ];
   const shown = items.filter((it) => it.key === active || isHrefOpen(pilot, it.href));
+
+  // The current tab can be the last of six: centre it on phones. Measured on screen, so it works in both directions.
+  const nav = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const row = nav.current;
+    const tab = row?.querySelector('[aria-current="page"]');
+    if (!row || !tab) return;
+    const t = tab.getBoundingClientRect();
+    const r = row.getBoundingClientRect();
+    row.scrollBy({ left: t.left + t.width / 2 - (r.left + r.width / 2) });
+  }, [active, locale, shown.length]);
+
   return (
-    <nav aria-label={ar ? "طلباتي" : "My requests"} className="-mx-4 mb-4 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
+    <nav ref={nav} aria-label={ar ? "طلباتي" : "My requests"} className="-mx-4 mb-4 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
       <ul className="m-0 flex w-max list-none gap-2 p-0">
         {shown.map((it) => {
           const on = it.key === active;

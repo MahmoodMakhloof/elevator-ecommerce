@@ -7,17 +7,17 @@
 
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Button, Card, Chip, Input, Stars, Text, apiErrorMessage, tendersApi, toast, useI18n } from '@montra/core';
+import { Button, Card, Chip, Input, Stars, Text, apiErrorMessage, currencyLabel, tendersApi, toast, useI18n } from '@montra/core';
 
 /** Scale, bidders already in, and the customer's seriousness (bidder views). */
 export function TeaserTrust({ teaser }: { teaser: Pick<tendersApi.TenderTeaser, 'scale' | 'currency' | 'companiesJoined' | 'customer'> }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const s = teaser.scale;
   const parts = [
     s?.buildingType ? t(`contracts.tender.building.${s.buildingType}`) : null,
-    s?.floors ? t('contracts.tender.floorsN', { n: s.floors }) : null,
-    s?.elevatorsCount ? t('contracts.tender.elevatorsN', { n: s.elevatorsCount }) : null,
-    s?.valueBand ? `${t(`contracts.tender.band.${s.valueBand}`)} ${teaser.currency}` : null,
+    s?.floors ? t('contracts.tender.floorsN', { count: s.floors }) : null,
+    s?.elevatorsCount ? t('contracts.tender.elevatorsN', { count: s.elevatorsCount }) : null,
+    s?.valueBand ? `${t(`contracts.tender.band.${s.valueBand}`)} ${currencyLabel(teaser.currency, locale)}` : null,
   ].filter(Boolean);
   const c = teaser.customer;
   return (
@@ -25,7 +25,7 @@ export function TeaserTrust({ teaser }: { teaser: Pick<tendersApi.TenderTeaser, 
       {parts.length ? <Text variant="small">{parts.join(' · ')}</Text> : null}
       {teaser.companiesJoined != null ? (
         <Text variant="small" tone="muted">
-          {t('contracts.tender.joined', { n: teaser.companiesJoined })}
+          {t('contracts.tender.joined', { count: teaser.companiesJoined })}
         </Text>
       ) : null}
       {c ? (

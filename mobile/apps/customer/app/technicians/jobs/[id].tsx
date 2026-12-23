@@ -13,21 +13,16 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import {
   Arrive,
-  Avatar,
   Badge,
   Button,
   Card,
   ErrorState,
   ImageGrid,
   DetailSkeleton,
-  Divider,
   FloorIndicator,
-  Icon,
   Modal,
-  Price,
   Screen,
   SectionHeader,
-  Stars,
   TechsScene,
   Text,
   VoiceNotePlayer,
@@ -44,11 +39,11 @@ import {
   usePolling,
   useJobEvents,
   pollMs,
-  useTheme,
   useSession,
   useArrivals,
 } from '@montra/core';
 import { ContactSheet } from '../../../src/features/services/ContactSheet';
+import { JobOfferCard } from '../../../src/features/services/JobOfferCard';
 import { RateBox } from '../../../src/features/services/RateBox';
 import { ReportSheet } from '../../../src/features/services/ReportSheet';
 import { WorkGallery } from '../../../src/features/services/WorkGallery';
@@ -63,7 +58,6 @@ export default function MyJobScreen() {
   const { id, rate, sent } = useLocalSearchParams<{ id: string; rate?: string; sent?: string }>();
   const reach = Number(sent) > 0 ? Number(sent) : null;
   const { t, locale } = useI18n();
-  const theme = useTheme();
   const signedIn = useSession((s) => s.status === 'signedIn');
   const { data: job, error, loading, refreshing, refresh, reload, setData } = useApi((signal) => servicesApi.getMyJob(String(id), signal), [id], { enabled: signedIn });
   // Instant jobs push `job.updated`; refetch on it, and keep polling as the fallback.
@@ -123,7 +117,6 @@ export default function MyJobScreen() {
 
   const onEnded = (r: { status: servicesApi.ServiceJobStatus }) => setData((prev) => (prev ? { ...prev, status: r.status, canClose: false } : prev));
 
-  const c = theme.colors;
   const sel = openId ? job.offers.find((o) => o.id === openId) ?? null : null;
   const floors = ['request', 'offers', 'contact', 'work', 'rating'].map((k) => t(`flows.floors.job.${k}`));
   // Where the job stands: request → offers → contact → work → rating.
@@ -161,40 +154,22 @@ export default function MyJobScreen() {
           <Text tone="muted" center>{t('services.job.noOffers')}</Text>
         </Card>
       ) : (
-        <Card padded={false}>
+        <View style={styles.offers}>
           {job.offers.map((o, i) => (
             <Arrive key={o.id} animate={isNew(o.id)}>
-              {i > 0 ? <Divider /> : null}
-              <Pressable
-                onPress={() => setOpenId(o.id)}
-                accessibilityRole="button"
-                accessibilityLabel={o.provider.displayName}
-                testID="job-offer-row"
-                style={({ pressed }) => [styles.offerRow, { backgroundColor: pressed ? c.muted : rate === o.id ? c.actionSoft : 'transparent' }]}
-              >
-                <Avatar name={o.provider.displayName} uri={o.provider.logo} size={40} />
-                <View style={styles.flex}>
-                  <Text variant="bodyStrong" numberOfLines={1}>{o.provider.displayName}</Text>
-                  <View style={styles.row}>
-                    {o.provider.ratingCount > 0 ? <Stars rating={o.provider.rating} size={12} /> : null}
-                    <Text variant="caption" tone="muted">{t(`services.kind.${o.provider.kind}`)}</Text>
-                    {o.contacted ? <Badge label={t('services.job.contacted')} tone="verified" size="sm" /> : null}
-                  </View>
-                </View>
-                {o.visitFee != null ? (
-                  Number(o.visitFee) > 0 ? (
-                    <Price amount={o.visitFee} currency={o.currency} decimals={job.country.currencyDecimals} variant="bodyStrong" />
-                  ) : (
-                    <Text variant="caption" tone="success">{t('services.job.freeVisit')}</Text>
-                  )
-                ) : o.estimateMin != null ? (
-                  <Price amount={o.estimateMin} currency={o.currency} decimals={job.country.currencyDecimals} variant="bodyStrong" />
-                ) : null}
-                <Icon name="chevron-forward" size={20} color={c.iconFaint} flipRTL />
-              </Pressable>
+              <JobOfferCard
+                offer={o}
+                decimals={job.country.currencyDecimals}
+                lead={i === 0 && job.offers.length > 1 && !rate}
+                primary={i === 0 && job.status === 'OPEN' && !job.offers.some((x) => x.contacted)}
+                marked={rate === o.id}
+                busy={busy === o.id}
+                onOpen={() => setOpenId(o.id)}
+                onContact={() => void onContact(o)}
+              />
             </Arrive>
           ))}
-        </Card>
+        </View>
       )}
 
       <SectionHeader title={t('flows.common.details')} />
@@ -222,7 +197,7 @@ export default function MyJobScreen() {
         footer={
           sel ? (
             <Button
-              label={sel.contacted ? t('services.job.contacted') : t('services.job.contact')}
+              label={sel.contacted ? t('services.job.contactDetails') : t('services.job.contact')}
               icon="logo-whatsapp"
               size="lg"
               loading={busy === sel.id}
@@ -314,7 +289,7 @@ const styles = StyleSheet.create({
   gapSm: { gap: 4 },
   floors: { marginTop: 8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
-  offerRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 72, paddingHorizontal: 16, paddingVertical: 12 },
+  offers: { gap: 12 },
   flex: { flex: 1 },
   ltr: { writingDirection: 'ltr' },
   start: { alignSelf: 'flex-start' },

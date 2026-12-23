@@ -35,7 +35,7 @@ function Countdown({ deadline }: { deadline: string }) {
   return (
     <View style={styles.inline}>
       <Text variant="caption" tone="onInkMuted">{t('flows.tender.closesIn')}</Text>
-      {cd.days > 0 ? <Text variant="caption" tone="onInk">{t('common.units.days', { count: cd.days })}</Text> : null}
+      {cd.days > 0 ? <Text variant="caption" tone="onInk">{t('common.motion.live.days', { count: cd.days })}</Text> : null}
       <Text variant="bodyStrong" tone="onInk" tabular style={styles.ltr}>
         {cd.text}
       </Text>
@@ -84,10 +84,7 @@ export function TenderHero({
           {bidsCount != null ? (
             <View style={styles.inline}>
               <Icon name="lock-closed-outline" size={16} color={c.onInkMuted} />
-              <Text variant="bodyStrong" tone="onInk" tabular>
-                {String(bidsCount)}
-              </Text>
-              <Text variant="caption" tone="onInkMuted">{t('flows.tender.bids')}</Text>
+              <Text variant="caption" tone="onInk">{t('flows.tender.bids', { count: bidsCount })}</Text>
             </View>
           ) : null}
         </View>

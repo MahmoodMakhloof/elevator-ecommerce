@@ -3,7 +3,7 @@ import * as request from 'supertest';
 import { createTestApp, getPrisma } from '../helpers/app.factory';
 import { createActor, auth, TestActor } from '../helpers/auth.helper';
 import { truncateAll } from '../helpers/db.helper';
-import { createOrder, createTrader } from '../helpers/fixtures';
+import { createItem, createOrder, createTrader } from '../helpers/fixtures';
 import { BusinessTeamService } from '../../src/business/business-team.service';
 
 const P = '/api/v1';
@@ -268,9 +268,15 @@ describe('Business account & team (e2e)', () => {
     let rival: TestActor;
     const ids: Record<string, string> = {};
 
-    const seedPartOrder = async (traderId: string, status: string) => {
+    const seedPartOrder = async (traderId: string, status: string, lines: Array<{ quantity: number; item: Record<string, any> }> = []) => {
       const order = await createOrder(prisma, { userId: customer.id });
-      return prisma.subOrder.create({ data: { orderId: order.id, traderId, status: status as any, total: 100, assignedAt: new Date() } });
+      const sub = await prisma.subOrder.create({ data: { orderId: order.id, traderId, status: status as any, total: 100, assignedAt: new Date() } });
+      for (const [i, l] of lines.entries()) {
+        const item = await createItem(prisma, l.item);
+        const line = await prisma.orderItem.create({ data: { orderId: order.id, itemId: item.id, quantity: l.quantity, price: 100, subtotal: 100 * l.quantity } });
+        await prisma.subOrderItem.create({ data: { subOrderId: sub.id, orderItemId: line.id, createdAt: new Date(Date.now() + i * 1000) } });
+      }
+      return sub;
     };
     let seq = 0;
     const seedRequest = async (traderId: string, opts: { status?: string; offered?: boolean; declined?: boolean } = {}) => {
@@ -360,7 +366,12 @@ describe('Business account & team (e2e)', () => {
       await prisma.traderProfile.update({ where: { id: factory.traderProfileId! }, data: { isSupplier: false } });
 
       // supplier: 2 part orders (one NEW, one DONE), 3 requests (new, offered, declined = hidden), 1 tender
-      ids.poNew = (await seedPartOrder(supplier.traderProfileId!, 'ASSIGNED')).id;
+      ids.poNew = (
+        await seedPartOrder(supplier.traderProfileId!, 'ASSIGNED', [
+          { quantity: 4, item: { name: 'Contactor 32A', nameAr: 'كونتاكتور 32 أمبير', images: ['/uploads/contactor.webp', '/uploads/side.webp'] } },
+          { quantity: 1, item: { name: 'Door curtain' } },
+        ])
+      ).id;
       ids.poDone = (await seedPartOrder(supplier.traderProfileId!, 'DELIVERED')).id;
       ids.reqNew = (await seedRequest(supplier.traderProfileId!)).id;
       ids.reqOffered = (await seedRequest(supplier.traderProfileId!, { offered: true })).id;
@@ -389,13 +400,23 @@ describe('Business account & team (e2e)', () => {
       expect(res.body).toMatchObject({ total: 5, page: 1, limit: 20 });
       expect(kinds(res.body)).toEqual(['PART_ORDER', 'PART_ORDER', 'PART_REQUEST', 'PART_REQUEST', 'TENDER']);
       for (const it of res.body.items) {
-        expect(Object.keys(it).sort()).toEqual(['bucket', 'createdAt', 'deadline', 'id', 'kind', 'link', 'reference', 'sourceId', 'status', 'title']);
+        // Store orders also carry `preview` (below); every other source keeps the common shape.
+        const common = ['bucket', 'createdAt', 'deadline', 'id', 'kind', 'link', 'reference', 'sourceId', 'status', 'title'];
+        expect(Object.keys(it).sort()).toEqual((it.kind === 'PART_ORDER' ? [...common, 'preview'] : common).sort());
         expect(it.id).toBe(`${it.kind}:${it.sourceId}`);
       }
       // newest first
       const times = res.body.items.map((i: any) => new Date(i.createdAt).getTime());
       expect([...times].sort((a, b) => b - a)).toEqual(times);
       expect(res.body.items.find((i: any) => i.sourceId === ids.reqDeclined)).toBeUndefined();
+    });
+
+    it('a store order says what was ordered: its first line, that photo and quantity, how many lines, and no price', async () => {
+      const { items } = (await inbox(supplier, '?kind=PART_ORDER').expect(200)).body;
+      const preview = (id: string) => items.find((i: any) => i.sourceId === id).preview;
+      expect(preview(ids.poNew)).toEqual({ name: 'Contactor 32A', nameAr: 'كونتاكتور 32 أمبير', image: '/uploads/contactor.webp', quantity: 4, lines: 2 });
+      // An order with no lines left keeps its number.
+      expect(preview(ids.poDone)).toBeNull();
     });
 
     it('never leaks customer identity, money or platform margin', async () => {

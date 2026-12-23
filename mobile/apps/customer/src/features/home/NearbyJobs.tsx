@@ -1,10 +1,11 @@
 /**
  * «شغل قريب منك» (S-Tech): «اطلب فني» jobs sent to this technician, nearest
  * first — from GET /home/technician `nearbyJobs` (API v2), or on an older API
- * servicesApi.providerInbox (tab new, the same list as /provider). Each row:
- * category tile, title, «اطلب فني · 2.3 كم · منذ 10 دقائق» (distance when the
- * API sends `distanceKm`), «قدّم عرضًا». Technicians without a provider profile
- * get one row that opens the provider area (set up / verify).
+ * servicesApi.providerInbox (tab new, the same list as /provider; also how the
+ * company Home gets them). Each row: a tile (amber when urgent), the full title,
+ * «عاجل · 2.3 كم · منذ 10 دقائق» (distance when the API sends `distanceKm`),
+ * «قدّم عرضًا». Technicians without a provider profile get one row that opens
+ * the provider area (set up / verify).
  */
 
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -17,6 +18,7 @@ import {
   Text,
   elevation,
   formatNumber,
+  inReadingOrder,
   isServiceProvider,
   relativeTime,
   servicesApi,
@@ -27,6 +29,7 @@ import {
   type TechnicianHome,
   type UseApiResult,
 } from '@montra/core';
+import { SectionTitle } from './HomeParts';
 
 interface Row {
   id: string;
@@ -36,9 +39,10 @@ interface Row {
   distanceKm?: number | null;
 }
 
-export function NearbyJobs({ tech }: { tech: UseApiResult<TechnicianHome | null> }) {
+/** `hideEmpty`: no section at all while no job waits (the company Home, where jobs are one source among others). */
+export function NearbyJobs({ tech, hideEmpty = false }: { tech: UseApiResult<TechnicianHome | null>; hideEmpty?: boolean }) {
   const theme = useTheme();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const c = theme.colors;
   const user = useSession((s) => s.user);
   // The summary answers first; `undefined` data = still loading or the call failed.
@@ -53,20 +57,7 @@ export function NearbyJobs({ tech }: { tech: UseApiResult<TechnicianHome | null>
     ? (summary.nearbyJobs?.items ?? []).filter((j) => !j.offered).slice(0, 3)
     : (legacy.data?.items ?? []);
 
-  const header = (
-    <View style={styles.header}>
-      <Text variant="subheading" accessibilityRole="header">
-        {t('roleHome.tech.nearby')}
-      </Text>
-      {provider ? (
-        <Pressable onPress={() => router.push('/provider')} accessibilityRole="link" style={styles.all}>
-          <Text variant="label" tone="link">
-            {t('roleHome.all')}
-          </Text>
-        </Pressable>
-      ) : null}
-    </View>
-  );
+  const header = <SectionTitle title={t('roleHome.tech.nearby')} action={provider ? { label: t('roleHome.all'), onPress: () => router.push('/provider') } : undefined} />;
 
   if (!provider) {
     return (
@@ -91,6 +82,8 @@ export function NearbyJobs({ tech }: { tech: UseApiResult<TechnicianHome | null>
       </View>
     );
   }
+
+  if (hideEmpty && !items.length) return null;
 
   if (jobs.error) {
     return (
@@ -133,7 +126,6 @@ export function NearbyJobs({ tech }: { tech: UseApiResult<TechnicianHome | null>
         ) : (
           items.map((j, i) => {
             const meta = [
-              t('roleHome.tech.jobKind'),
               j.distanceKm !== null && j.distanceKm !== undefined ? t('roleHome.km', { km: formatNumber(j.distanceKm, 1) }) : null,
               relativeTime(j.createdAt, t),
             ]
@@ -143,14 +135,20 @@ export function NearbyJobs({ tech }: { tech: UseApiResult<TechnicianHome | null>
               <View key={j.id}>
                 {i > 0 ? <Divider /> : null}
                 <View style={styles.row}>
-                  <View style={[styles.tile, { backgroundColor: c.actionSoft, borderRadius: theme.radius.md }]}>
-                    <Icon name={j.urgent ? 'flash-outline' : 'construct-outline'} size={20} color={c.actionText} />
+                  <View style={[styles.tile, { backgroundColor: j.urgent ? c.signalSoft : c.actionSoft, borderRadius: theme.radius.sm }]}>
+                    <Icon name={j.urgent ? 'flash-outline' : 'construct-outline'} size={22} color={j.urgent ? c.signalSoftText : c.actionText} />
                   </View>
-                  <View style={styles.flex}>
-                    <Text variant="label" numberOfLines={1}>
-                      {j.title}
+                  <View style={styles.text}>
+                    <Text variant="bodyStrong" numberOfLines={2} style={styles.title}>
+                      {inReadingOrder(j.title, locale)}
                     </Text>
-                    <Text variant="small" tone="muted" numberOfLines={1} tabular>
+                    <Text variant="small" tone="muted" numberOfLines={1} tabular style={styles.meta}>
+                      {j.urgent ? (
+                        <Text variant="small" style={[styles.meta, styles.urgent, { color: c.signalSoftText }]}>
+                          {t('roleHome.tech.urgent')}
+                        </Text>
+                      ) : null}
+                      {j.urgent && meta ? ' · ' : ''}
                       {meta}
                     </Text>
                   </View>
@@ -159,6 +157,7 @@ export function NearbyJobs({ tech }: { tech: UseApiResult<TechnicianHome | null>
                     variant="actionOutline"
                     size="sm"
                     accessibilityLabel={`${t('roleHome.tech.offer')}: ${j.title}`}
+                    style={styles.button}
                     onPress={() => router.push({ pathname: '/provider/job/[id]', params: { id: j.id } })}
                   />
                 </View>
@@ -173,12 +172,15 @@ export function NearbyJobs({ tech }: { tech: UseApiResult<TechnicianHome | null>
 
 const styles = StyleSheet.create({
   gap: { gap: 12 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  all: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'flex-end' },
   list: {},
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 16, minHeight: 64 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 16, minHeight: 72 },
   setup: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 },
-  tile: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  tile: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   flex: { flex: 1, gap: 4 },
+  text: { flex: 1, minWidth: 0 },
+  title: { fontWeight: '700' },
+  meta: { fontSize: 13 },
+  urgent: { fontWeight: '700' },
+  button: { minHeight: 44, borderRadius: 12 },
   skelGap: { marginTop: 4 },
 });

@@ -7,6 +7,7 @@
 
 import { StyleSheet, View } from 'react-native';
 import { SkeletonBox, useI18n } from '@montra/core';
+import { ITEM_CARD_HEIGHT } from './ItemCard';
 
 export { SkeletonBox } from '@montra/core';
 
@@ -17,9 +18,7 @@ export function ItemGridSkeleton({ rows = 3 }: { rows?: number }) {
     <View style={styles.grid} accessibilityRole="progressbar" accessibilityLabel={t('common.a11y.loading')}>
       {Array.from({ length: rows * 2 }).map((_, i) => (
         <View key={i} style={styles.cell}>
-          <SkeletonBox height={140} />
-          <SkeletonBox height={14} width="85%" />
-          <SkeletonBox height={14} width="50%" />
+          <SkeletonBox height={ITEM_CARD_HEIGHT} />
         </View>
       ))}
     </View>
@@ -29,7 +28,6 @@ export function ItemGridSkeleton({ rows = 3 }: { rows?: number }) {
 export { ListSkeleton } from '@montra/core';
 
 const styles = StyleSheet.create({
-  grid: { flexDirection: 'row', flexWrap: 'wrap', padding: 12, gap: 12 },
-  cell: { width: '47%', flexGrow: 1, gap: 8 },
-  list: { padding: 16, gap: 12 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 16, gap: 12 },
+  cell: { width: '45%', flexGrow: 1 },
 });

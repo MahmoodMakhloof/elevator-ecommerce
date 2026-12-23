@@ -28,17 +28,15 @@ test("quick edit: add a catalog category, price items, warnings for half-filled 
   );
   await loginTraderAs(page, email, NEW_ACCOUNT_PASSWORD);
 
+  // No products yet: the empty page leads to the Montra catalog, on phones too, and the picker opens by itself.
   await page.goto(`${TRADER_URL}/dashboard/listings`);
-  await page.getByRole("link", { name: "عدّل الأسعار والمخزون" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "وضع التعديل السريع" })).toBeVisible();
-
-  // No products yet: add one category from the Montra catalog.
-  await page.getByRole("button", { name: "أضف كتالوج مونترا للتعديل" }).first().click();
+  await page.getByRole("link", { name: "أضف من كتالوج مونترا" }).click();
   const picker = page.getByRole("dialog", { name: "أضف كتالوج مونترا للتعديل" });
   await expect(picker).toBeVisible({ timeout: 30_000 });
   await picker.getByRole("listitem").first().getByRole("checkbox").check();
   await picker.getByRole("button", { name: /^إضافة [0-9٠-٩]+ صنف$/ }).click();
   await expect(picker).toBeHidden();
+  await expect(page.getByRole("heading", { level: 1, name: "وضع التعديل السريع" })).toBeVisible();
 
   const prices = page.locator('[data-qe="price"]');
   const stocks = page.locator('[data-qe="stock"]');

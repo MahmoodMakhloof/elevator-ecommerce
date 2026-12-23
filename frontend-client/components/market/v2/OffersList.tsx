@@ -29,7 +29,10 @@ export function OffersList({
   onOpen,
   sort,
   onSort,
+  compact = false,
 }: {
+  /** The page already says how many offers and the price spread: only the sort stays here. */
+  compact?: boolean;
   offers: PartOffer[];
   decimals: number;
   currency: string;
@@ -43,7 +46,7 @@ export function OffersList({
   const sorted = sortOffers(offers, sort);
   const spread = priceSpread(offers);
   const hasKm = offers.some((o) => offerKm(o) !== null);
-  const sorts: OfferSort[] = hasKm ? ["price", "rating", "distance"] : ["price", "rating"];
+  const sorts: OfferSort[] = ["price", "delivery", "rating", ...(hasKm ? (["distance"] as const) : [])];
   const Chevron = c.ar ? ChevronLeft : ChevronRight;
   const m = useMotionCopy();
   const listRef = useRef<HTMLUListElement>(null);
@@ -53,8 +56,8 @@ export function OffersList({
     <section aria-labelledby="offers-heading" className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-3">
         <h2 id="offers-heading" className="m-0 text-sm font-semibold">
-          <span className="tabular">{c.market.offersCount(active.length)}</span>
-          {active.length > 1 ? ` · ${c.market.sortedBy[sort]}` : ""}
+          <span className={compact ? "sr-only" : "tabular"}>{c.market.offersCount(active.length)}</span>
+          {active.length > 1 ? (compact ? c.market.sortedBy[sort] : ` · ${c.market.sortedBy[sort]}`) : ""}
         </h2>
         {active.length > 1 && (
           // Radix menu: focus moves into it, arrows/typeahead/Escape work, and the
@@ -172,7 +175,7 @@ export function OffersList({
         })}
       </ul>
 
-      {spread !== null && (
+      {spread !== null && !compact && (
         <p className="m-0 mt-1 rounded-md bg-divider px-3 py-3 text-[13px] leading-relaxed text-muted-foreground">
           {c.market.spread(`${formatAmount(spread, decimals)} ${currencyLabel(currency, c.ar)}`)}
         </p>

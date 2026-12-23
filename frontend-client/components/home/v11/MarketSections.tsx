@@ -185,14 +185,36 @@ const WHY: Record<"warranty" | "rewards" | "pro", { href: string; icon: LucideIc
 export function WhySection() {
   const c = useHomeCopy();
   const pilot = usePilot();
+  const Arrow = c.ar ? ChevronLeft : ChevronRight;
   return (
-    <Band labelledBy="why-title" className="bg-card">
-      <SectionHead id="why-title" title={c.why.title} lead={c.why.lead} />
-      <ul className="m-0 grid list-none gap-4 p-0 md:grid-cols-3">
+    <Band labelledBy="why-title" className="bg-background" inner="gap-5 pt-0 lg:gap-8 lg:pt-4">
+      <SectionHead id="why-title" title={c.why.title} lead={c.why.lead} compact />
+      {/* Phones: three rows of one card. */}
+      <ul className="m-0 list-none rounded-lg bg-card p-0 shadow-1 md:hidden">
+        {c.why.items.map(([key, title, , , short], i) => {
+          const { href, icon: Icon } = WHY[key];
+          if (!isHrefOpen(pilot, href)) return null;
+          return (
+            <li key={key} className={cn(i > 0 && "border-t border-divider!")}>
+              <Link href={href} className="focus-ring flex min-h-[72px] items-center gap-3 rounded-lg px-4 py-3">
+                <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-md bg-action-soft text-action-text">
+                  <Icon className="size-[22px]" strokeWidth={1.75} />
+                </span>
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="text-base font-bold leading-[1.6]">{title}</span>
+                  <span className="text-sm leading-[1.6] text-muted-foreground">{short}</span>
+                </span>
+                <Arrow aria-hidden className="size-5 shrink-0 text-text-faint" strokeWidth={1.75} />
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+      <ul className="m-0 hidden list-none gap-4 p-0 md:grid md:grid-cols-3">
         {c.why.items.map(([key, title, body, cta], i) => {
           const { href, icon: Icon } = WHY[key];
           return (
-            <li key={key} data-reveal style={{ ["--i" as string]: i }} className="flex flex-col gap-3 rounded-lg bg-background p-5 lg:p-6">
+            <li key={key} data-reveal style={{ ["--i" as string]: i }} className="flex flex-col gap-3 rounded-lg bg-card p-5 shadow-1 lg:p-6">
               <span aria-hidden className="grid size-12 place-items-center rounded-lg bg-action-soft text-action-text">
                 <Icon className="size-6" strokeWidth={1.5} />
               </span>

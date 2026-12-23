@@ -103,6 +103,7 @@
   --color-text-subtle: hsl(var(--text-subtle));
   --color-divider: hsl(var(--divider));
   --color-well: hsl(var(--well));
+  --color-photo: hsl(var(--photo));
   --color-radio-ring: hsl(var(--radio-ring));
 
   /* v1 names */

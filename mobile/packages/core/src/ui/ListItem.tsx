@@ -54,7 +54,8 @@ export function ListItem({
           </Text>
         ) : null}
       </View>
-      {trailing}
+      {/* Wrapped so a badge (which hugs its row's start) sits level with the title and the chevron. */}
+      {trailing ? <View>{trailing}</View> : null}
       {showChevron ? <Icon name="chevron-forward" size={18} color={c.textMuted} flipRTL /> : null}
     </>
   );
@@ -76,6 +77,7 @@ export function ListItem({
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10 },
-  leading: { width: 32, alignItems: 'center' },
+  // At least an icon's column; an avatar or a tile takes its own width.
+  leading: { minWidth: 32, alignItems: 'center' },
   body: { flex: 1, gap: 2 },
 });

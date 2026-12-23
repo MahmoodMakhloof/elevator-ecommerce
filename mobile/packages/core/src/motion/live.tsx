@@ -101,14 +101,13 @@ export function SealedBox({
         <View>
           <Text variant="caption" tone="muted">{t('common.motion.live.opensIn')}</Text>
           <View style={styles.row}>
-            {cd.days > 0 ? <Text variant="label">{t('common.motion.live.days', { n: String(cd.days) })}</Text> : null}
+            {cd.days > 0 ? <Text variant="label">{t('common.motion.live.days', { count: cd.days })}</Text> : null}
             <Text variant="heading" tabular style={styles.ltr} accessibilityLiveRegion="none">{cd.text}</Text>
           </View>
         </View>
         <View style={styles.row}>
           <Icon name="lock-closed-outline" size={16} color={theme.colors.textMuted} />
-          <Text variant="label" tabular>{String(count)}</Text>
-          <Text variant="caption" tone="muted">{t('common.motion.live.sealedBids')}</Text>
+          <Text variant="caption">{t('common.motion.live.sealedBids', { count })}</Text>
         </View>
       </View>
       {named ? (
@@ -234,7 +233,7 @@ export function SealedBid({ submittedAt, deadline, justSealed, formatTime }: { s
         </View>
         <View style={styles.row}>
           <Text variant="caption" tone="muted">{t('common.motion.live.opensWithOthers')}</Text>
-          {cd.days > 0 ? <Text variant="caption">{t('common.motion.live.days', { n: String(cd.days) })}</Text> : null}
+          {cd.days > 0 ? <Text variant="caption">{t('common.motion.live.days', { count: cd.days })}</Text> : null}
           <Text variant="label" tabular style={styles.ltr}>{cd.text}</Text>
         </View>
         <Text variant="tiny" tone="muted" style={styles.centerText}>{t('common.motion.live.ownerSeesName')}</Text>

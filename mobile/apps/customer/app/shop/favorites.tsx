@@ -5,16 +5,15 @@
  */
 
 import { useEffect } from 'react';
-import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { FlatList, StyleSheet, View } from 'react-native';
 import { router, Stack } from 'expo-router';
-import { EmptyState, ErrorState, Icon, Loading, Screen, storeApi, toast, useApi, useI18n, useSession, useTheme } from '@montra/core';
+import { EmptyState, ErrorState, Loading, Screen, storeApi, useApi, useI18n, useSession } from '@montra/core';
 import { SignInPrompt } from '../../src/components/SignInPrompt';
 import { ItemCard, ITEM_CARD_HEIGHT } from '../../src/features/store/components/ItemCard';
 import { useFavorites } from '../../src/features/store/favorites/favoritesStore';
 
 export default function ShopFavoritesScreen() {
   const { t } = useI18n();
-  const theme = useTheme();
   const userId = useSession((s) => s.user?.id ?? null);
   const { data, error, loading, refreshing, refresh, reload, setData } = useApi((signal) => storeApi.listFavorites(signal), [userId], {
     enabled: !!userId,
@@ -51,15 +50,6 @@ export default function ShopFavoritesScreen() {
     );
   }
 
-  const unsave = async (itemId: string) => {
-    try {
-      await useFavorites.getState().toggle(itemId);
-      setData((rows) => (rows ?? []).filter((r) => (r.itemId ?? r.item?.id) !== itemId));
-    } catch {
-      toast.error(t('store.favorites.failed'));
-    }
-  };
-
   return (
     <Screen padded={false}>
       {header}
@@ -81,16 +71,12 @@ export default function ShopFavoritesScreen() {
         }
         renderItem={({ item: row }: { item: storeApi.FavoriteRow }) => (
           <View style={styles.cell}>
-            <ItemCard item={row.item} />
-            <Pressable
-              onPress={() => void unsave(row.item.id)}
-              accessibilityRole="button"
-              accessibilityLabel={t('store.favorites.remove')}
-              hitSlop={8}
-              style={[styles.heart, { backgroundColor: theme.colors.card, borderRadius: theme.radius.full }]}
-            >
-              <Icon name="heart" size={20} color={theme.colors.danger} />
-            </Pressable>
+            <ItemCard
+              item={row.item}
+              onFavorite={(saved) => {
+                if (!saved) setData((rows) => (rows ?? []).filter((r) => r.id !== row.id));
+              }}
+            />
           </View>
         )}
       />
@@ -102,5 +88,4 @@ const styles = StyleSheet.create({
   list: { padding: 12, gap: 12, flexGrow: 1 },
   columns: { gap: 12 },
   cell: { flex: 1, height: ITEM_CARD_HEIGHT },
-  heart: { position: 'absolute', top: 6, end: 6, width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
 });

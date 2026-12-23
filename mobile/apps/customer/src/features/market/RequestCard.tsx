@@ -1,4 +1,4 @@
-/** A request row: first photo, title, status, place, age, offers and best price in the request's currency. */
+/** A request row: first photo, the full name, place, age, offers and best price in the request's currency, and the status when it is over. */
 
 import { StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
@@ -8,6 +8,7 @@ import {
   Text,
   assetUrl,
   formatMoney,
+  inReadingOrder,
   placeLabel,
   relativeTime,
   useI18n,
@@ -39,18 +40,19 @@ export function RequestCard({ item, onPress, compact }: { item: PartRequestSumma
           </View>
         )}
         <View style={styles.body}>
-          <View style={styles.titleRow}>
-            <Text variant="bodyStrong" numberOfLines={1} style={styles.flex}>
-              {item.title}
-            </Text>
-            <StatusBadge status={item.status} />
-          </View>
+          <Text variant="bodyStrong" numberOfLines={2}>
+            {inReadingOrder(item.title, locale)}
+          </Text>
           <Text variant="small" numberOfLines={1}>
             {`${placeLabel(item, locale)} · ${relativeTime(item.createdAt, t)}`}
           </Text>
-          <Text variant="label" tone={item.offersCount > 0 ? 'electric' : 'muted'} numberOfLines={1}>
-            {best ? `${offersText} · ${t('market.list.bestPrice', { price: best })}` : offersText}
-          </Text>
+          <View style={styles.lastRow}>
+            <Text variant="label" tone={item.offersCount > 0 ? 'electric' : 'muted'} numberOfLines={1} style={styles.flex}>
+              {best ? `${offersText} · ${t('market.list.bestPrice', { price: best })}` : item.status === 'OPEN' || item.offersCount > 0 ? offersText : ''}
+            </Text>
+            {/* «يستقبل العروض» is the normal state: only the others need a word, and never beside the name. */}
+            {item.status !== 'OPEN' ? <StatusBadge status={item.status} /> : null}
+          </View>
         </View>
       </View>
     </Card>
@@ -61,6 +63,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 12, alignItems: 'center' },
   placeholder: { alignItems: 'center', justifyContent: 'center' },
   body: { flex: 1, gap: 3 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  lastRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   flex: { flex: 1 },
 });

@@ -18,6 +18,7 @@ import { formatMoney, placeLabel, type InboxItem, type InboxTab, type MarketStat
 import { useV11 } from "@/lib/i18n/v11";
 import { useManagedMarket } from "@/lib/use-managed-market";
 import { useTraderReportCopy } from "@/lib/i18n/trader-report";
+import { cn } from "@/lib/utils";
 
 const POLL_MS = 30_000;
 /** Same page size as the business app's full list (trader/market.tsx). */
@@ -35,6 +36,9 @@ export default function MarketInboxPage() {
   );
 }
 
+/** Not opened yet and still waiting for my price. */
+const isFresh = (r: InboxItem) => !r.seen && (!r.status || r.status === "OPEN") && !r.myOffer;
+
 function MarketInbox() {
   const isOwner = useBusinessRole() === "OWNER";
   const { t, locale } = useI18n();
@@ -44,6 +48,33 @@ function MarketInbox() {
   const reportCopy = useTraderReportCopy();
   const statusLabel = (s: NonNullable<InboxItem["status"]>) =>
     ({ OPEN: m.statusOpen, CLOSED: m.statusClosed, EXPIRED: m.statusExpired, CANCELLED: m.statusCancelled })[s];
+  /** What a request asks of the trader, or how it ended: its label and colour. */
+  const stateOf = (r: InboxItem): [label: string, tone: string] => {
+    const deal = r.myOffer?.deal;
+    if (deal?.status === "CONFIRMED") return [m.dealConfirmed, "bg-success-soft text-success"];
+    if (deal?.status === "LOST") return [m.dealLost, "bg-muted text-muted-foreground"];
+    if (r.status && r.status !== "OPEN") return [statusLabel(r.status), "bg-muted text-muted-foreground"];
+    if (r.myOffer?.status === "ACTIVE") {
+      const contacted = r.myOffer.contacted && !managed;
+      return [contacted ? m.contactedBadge : m.offerSent, contacted ? "bg-success-soft text-success" : "bg-action-soft text-action-text"];
+    }
+    if (r.myOffer) return [r.myOffer.status === "WITHDRAWN" ? m.offerStatusWithdrawn : m.offerStatusExpired, "bg-muted text-muted-foreground"];
+    return [m.priceNow, "bg-ink text-ink-foreground"];
+  };
+  const whoOf = (r: InboxItem) => (r.requester?.proType === "TECHNICIAN" ? m.who.TECHNICIAN : r.requester?.proType === "COMPANY" ? m.who.COMPANY : m.who.CUSTOMER);
+  const quantityOf = (r: InboxItem) =>
+    (r.lineCount ?? 1) > 1 ? pluralize(r.lineCount ?? 1, t.business.inbox.v2.lines, locale) : r.quantity > 1 ? pluralize(r.quantity, t.business.inbox.v2.pieces, locale) : null;
+  const priceOf = (r: InboxItem) => {
+    const deal = r.myOffer?.deal;
+    if (deal?.status === "CONFIRMED" && deal.amount != null)
+      return <span className="price-ltr font-bold text-success">{formatMoney(deal.amount, deal.currency ?? r.myOffer!.currency, r.country.currencyDecimals, locale)}</span>;
+    if (!r.myOffer) return null;
+    return (
+      <span className={`price-ltr font-bold ${r.myOffer.status === "ACTIVE" ? "" : "text-muted-foreground line-through"}`}>
+        {formatMoney(r.myOffer.minPrice, r.myOffer.currency, r.country.currencyDecimals, locale)}
+      </span>
+    );
+  };
   const [tab, setTab] = React.useState<InboxTab>("new");
   const [stats, setStats] = React.useState<MarketStats | null>(null);
   const [items, setItems] = React.useState<InboxItem[] | null>(null);
@@ -129,29 +160,31 @@ function MarketInbox() {
   }, []);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 md:space-y-5">
       <PageHeader
+        className="mb-4 gap-3 md:mb-5"
         title={m.title}
-        description={managed ? m.managed.subtitle : m.subtitle}
+        description={<span className="hidden sm:inline">{managed ? m.managed.subtitle : m.subtitle}</span>}
         actions={
           // The plan page is reached from the usage meter below, which only
           // shows when the profit switch is on (phase ≠ OPEN). Categories and
           // countries are the owner's (team members only answer requests).
-          <div className="flex flex-wrap gap-2">
-            <Button asChild variant="outline">
+          // Phones: one swipeable row, so the requests start on the first screen.
+          <div className="-mx-4 flex w-screen gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:w-auto sm:flex-wrap sm:overflow-visible sm:p-0">
+            <Button asChild variant="outline" className="shrink-0">
               <Link href="/dashboard/market/chat">
                 <MessageCircle className="size-4" />
-                المحادثات
+                {m.chats}
               </Link>
             </Button>
-            <Button asChild variant="outline">
+            <Button asChild variant="outline" className="shrink-0">
               <Link href="/dashboard/market/report">
                 <BarChart3 className="size-4" />
                 {reportCopy.link}
               </Link>
             </Button>
             {isOwner ? (
-              <Button asChild variant="outline">
+              <Button asChild variant="outline" className="shrink-0">
                 <Link href="/dashboard/market/settings">
                   <Settings2 className="size-4" />
                   {m.settings}
@@ -179,7 +212,8 @@ function MarketInbox() {
         </div>
       )}
 
-      {stats && <StatsRow stats={stats} managed={managed} />}
+      {/* A new trader has nothing to count yet: a row of zeros says nothing. */}
+      {stats && (stats.requestsReceived || stats.offersSent) ? <StatsRow stats={stats} managed={managed} /> : null}
 
       <FilterTabs
         value={tab}
@@ -210,7 +244,48 @@ function MarketInbox() {
           data={items}
           getRowKey={(r) => r.id}
           rowHref={(r) => `/dashboard/market/${r.id}`}
-          rowAccent={(r) => !r.seen && (!r.status || r.status === "OPEN") && !r.myOffer}
+          rowAccent={(r) => isFresh(r)}
+          // Phones: one row per request, as in the app — photo, title, the facts, then «سعّر» or my price.
+          renderMobileCard={(r) => {
+            const waiting = !r.myOffer && (!r.status || r.status === "OPEN");
+            const [label, tone] = stateOf(r);
+            return (
+              <Link
+                href={`/dashboard/market/${r.id}`}
+                className="flex min-h-[76px] items-center gap-3 rounded-2xl bg-card p-3 shadow-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {r.images?.[0] ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={r.images[0]} alt="" className="size-12 shrink-0 rounded-lg border bg-card object-contain" loading="lazy" />
+                ) : (
+                  <span className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+                    <ImageOff className="size-5" strokeWidth={1.75} aria-hidden="true" />
+                  </span>
+                )}
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className={cn("line-clamp-2 leading-snug", isFresh(r) ? "font-bold" : "font-medium")}>{r.title}</span>
+                  <span className="line-clamp-2 text-[13px] leading-snug text-muted-foreground">
+                    {[
+                      placeLabel(r, locale),
+                      (r.batchSize ?? 1) > 1 ? v11.inBatch(r.batchSize ?? 2) : quantityOf(r),
+                      whoOf(r),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}{" "}
+                    · <DateText value={r.createdAt} relative />
+                  </span>
+                </span>
+                {waiting ? (
+                  <span className="inline-flex h-10 shrink-0 items-center rounded border border-action! px-4 text-sm font-semibold text-action-text">{m.priceShort}</span>
+                ) : (
+                  <span className="flex shrink-0 flex-col items-end gap-1 text-sm">
+                    {priceOf(r)}
+                    <span className={`inline-flex whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-semibold ${tone}`}>{label}</span>
+                  </span>
+                )}
+              </Link>
+            );
+          }}
           columns={[
             {
               key: "request",
@@ -235,11 +310,7 @@ function MarketInbox() {
                     ) : null}
                     <span className="truncate text-xs font-normal text-muted-foreground">
                       {placeLabel(r, locale)}
-                      {(r.lineCount ?? 1) > 1
-                        ? ` · ${pluralize(r.lineCount ?? 1, t.business.inbox.v2.lines, locale)}`
-                        : r.quantity > 1
-                          ? ` · ${pluralize(r.quantity, t.business.inbox.v2.pieces, locale)}`
-                          : ""}
+                      {quantityOf(r) ? ` · ${quantityOf(r)}` : ""}
                     </span>
                   </span>
                 </span>
@@ -250,19 +321,7 @@ function MarketInbox() {
               header: m.neededColumn,
               mobile: "badge",
               cell: (r) => {
-                const ended = r.status && r.status !== "OPEN";
-                const deal = r.myOffer?.deal;
-                const [label, tone] = deal?.status === "CONFIRMED"
-                  ? [m.dealConfirmed, "bg-success-soft text-success"]
-                  : deal?.status === "LOST"
-                    ? [m.dealLost, "bg-muted text-muted-foreground"]
-                    : ended
-                      ? [statusLabel(r.status!), "bg-muted text-muted-foreground"]
-                      : r.myOffer?.status === "ACTIVE"
-                        ? [r.myOffer.contacted && !managed ? m.contactedBadge : m.offerSent, r.myOffer.contacted && !managed ? "bg-success-soft text-success" : "bg-action-soft text-action-text"]
-                        : r.myOffer
-                          ? [r.myOffer.status === "WITHDRAWN" ? m.offerStatusWithdrawn : m.offerStatusExpired, "bg-muted text-muted-foreground"]
-                          : [m.priceNow, "bg-ink text-ink-foreground"];
+                const [label, tone] = stateOf(r);
                 return <span className={`inline-flex whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-semibold ${tone}`}>{label}</span>;
               },
             },
@@ -272,7 +331,7 @@ function MarketInbox() {
               cell: (r) => (
                 <span className="inline-flex flex-col gap-0.5">
                   <span className="inline-flex w-fit whitespace-nowrap rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
-                    {r.requester?.proType === "TECHNICIAN" ? m.who.TECHNICIAN : r.requester?.proType === "COMPANY" ? m.who.COMPANY : m.who.CUSTOMER}
+                    {whoOf(r)}
                   </span>
                 </span>
               ),
@@ -293,17 +352,7 @@ function MarketInbox() {
               key: "price",
               header: m.priceColumn,
               className: "text-end",
-              cell: (r) => {
-                const deal = r.myOffer?.deal;
-                if (deal?.status === "CONFIRMED" && deal.amount != null)
-                  return <span className="price-ltr font-bold text-success">{formatMoney(deal.amount, deal.currency ?? r.myOffer!.currency, r.country.currencyDecimals, locale)}</span>;
-                if (!r.myOffer) return <span className="text-muted-foreground">—</span>;
-                return (
-                  <span className={`price-ltr font-bold ${r.myOffer.status === "ACTIVE" ? "" : "text-muted-foreground line-through"}`}>
-                    {formatMoney(r.myOffer.minPrice, r.myOffer.currency, r.country.currencyDecimals, locale)}
-                  </span>
-                );
-              },
+              cell: (r) => priceOf(r) ?? <span className="text-muted-foreground">—</span>,
             },
           ]}
         />
@@ -326,7 +375,7 @@ function MarketInbox() {
   );
 }
 
-/** Offers sent, requests received, response rate, customers who made contact, rating (N). */
+/** Offers sent, requests received, response rate, customers who made contact, confirmed deals, rating (N). */
 function StatsRow({ stats, managed }: { stats: MarketStats; managed: boolean }) {
   const { t } = useI18n();
   const m = t.market;
@@ -349,14 +398,15 @@ function StatsRow({ stats, managed }: { stats: MarketStats; managed: boolean }) 
     },
   ];
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-      {cells.map((c) => (
-        <div key={c.label} className="rounded-2xl bg-card p-4 shadow-1">
-          <p className="text-xs text-muted-foreground">{c.label}</p>
-          <p className="text-lg font-bold tabular">{c.value}</p>
-          {c.hint && <p className="text-xs text-muted-foreground">{c.hint}</p>}
+    // One card, one line on a desktop, two on a phone: the numbers support the list, they do not push it down.
+    <dl className="grid grid-cols-3 gap-y-3 rounded-2xl bg-card py-3 shadow-1 lg:flex lg:py-4">
+      {cells.map((c, i) => (
+        <div key={c.label} className={cn("flex min-w-0 flex-col items-center px-2 text-center lg:flex-1", i % 3 !== 0 && "border-s border-divider", i % 3 === 0 && i > 0 && "lg:border-s lg:border-divider")}>
+          <dd className="order-1 text-lg font-bold leading-snug tabular">{c.value}</dd>
+          <dt className="order-2 text-xs text-muted-foreground">{c.label}</dt>
+          {c.hint ? <dd className="order-3 hidden text-xs text-muted-foreground lg:block">{c.hint}</dd> : null}
         </div>
       ))}
-    </div>
+    </dl>
   );
 }

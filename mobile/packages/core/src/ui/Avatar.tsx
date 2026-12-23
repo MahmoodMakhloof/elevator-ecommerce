@@ -17,6 +17,8 @@ export interface AvatarProps {
 
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
+  // Arabic letters join («كف» reads as a word) and «ال» says nothing: one letter, without the article.
+  if (/^[\u0600-\u06FF]/.test(parts[0] ?? '')) return (parts[0] as string).replace(/^ال(?=..)/, '').charAt(0);
   return parts.slice(0, 2).map((p) => p[0]).join('').toUpperCase();
 }
 
@@ -45,7 +47,7 @@ export function Avatar({ name, uri, size = 40, square = false, tone = 'soft' }: 
       style={[shape, { backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }]}
       accessibilityLabel={label}
     >
-      <Text style={{ color: fg, fontWeight: '700', fontSize: Math.round(size * 0.38), lineHeight: Math.round(size * 0.6) }}>{name ? (square ? name.trim().charAt(0) : initials(name)) : '?'}</Text>
+      <Text style={{ color: fg, fontWeight: '700', fontSize: Math.round(size * 0.38), lineHeight: Math.round(size * 0.6) }}>{name ? (square ? initials(name).charAt(0) : initials(name)) : '?'}</Text>
     </View>
   );
 }

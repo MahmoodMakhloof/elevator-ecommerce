@@ -1,6 +1,8 @@
 /**
  * OWNER: agent "business-trader" — «طلبات عرض سعر»: the full open-market list, tabs
- * new/offered/closed/history (marketApi.traderInbox), stats, polling.
+ * new/offered/closed/history (marketApi.traderInbox), stats, polling. The tabs stay at the
+ * top; the notices and the one-line numbers scroll away with the list, so the requests start
+ * on the first screen. Rows are the same as in «الصندوق».
  *
  * Reached from «الصندوق» (type filter → full list); the new ones also appear in the
  * unified inbox. Polls every 30 s while focused and the app is in the foreground
@@ -12,11 +14,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { Stack, router, useFocusEffect } from 'expo-router';
-import { Button, EmptyState, ErrorState, Icon, Loading, marketApi, Screen, SegmentedTabs, Stars, Text, type InboxItem, type InboxTab, type TraderMarketStats, useI18n, usePagedList, usePolling, useTheme } from '@montra/core';
+import { Button, EmptyState, ErrorState, Icon, Loading, marketApi, Screen, SegmentedTabs, Text, type InboxItem, type InboxTab, type TraderMarketStats, useI18n, usePagedList, usePolling, useTheme } from '@montra/core';
 import { InboxRow } from '../../src/features/trader/market/InboxRow';
-import { DenseRowSkeleton } from '../../src/features/business/dense/DenseRow';
+import { StatsStrip } from '../../src/features/trader/market/StatsStrip';
+import { InboxSkeleton } from '../../src/features/business/InboxCardRow';
 import { Enter } from '../../src/features/business/dense/Enter';
-import { radii, shadow, space } from '../../src/features/business/dense/tokens';
 import { UsageMeter } from '../../src/features/trader/market/UsageMeter';
 import { useModeGuard } from '../../src/lib/mode';
 
@@ -95,81 +97,50 @@ function TraderMarketScreen() {
       options={{
         title: t('trader.screens.market'),
         headerRight: () => (
-          <Pressable
-            onPress={() => router.push('/trader/market-settings')}
-            accessibilityRole="button"
-            accessibilityLabel={t('trader.market.settings')}
-            hitSlop={8}
-            style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center', marginEnd: 4 }}
-          >
-            <Icon name="options-outline" size={24} color={theme.colors.text} />
-          </Pressable>
+          <View style={styles.headerActions}>
+            <Pressable
+              onPress={() => router.push('/trader/market-report')}
+              accessibilityRole="button"
+              accessibilityLabel={t('trader.monthReport.link')}
+              hitSlop={4}
+              style={styles.headerAction}
+            >
+              <Icon name="stats-chart-outline" size={24} color={theme.colors.text} />
+            </Pressable>
+            <Pressable
+              onPress={() => router.push('/trader/market-settings')}
+              accessibilityRole="button"
+              accessibilityLabel={t('trader.market.settings')}
+              hitSlop={4}
+              style={styles.headerAction}
+            >
+              <Icon name="options-outline" size={24} color={theme.colors.text} />
+            </Pressable>
+          </View>
         ),
       }}
     />
   );
 
-  const banner = !hasCategories ? (
-    <View
-      style={{
-        gap: theme.spacing.sm,
-        padding: theme.spacing.md,
-        borderRadius: theme.radius.lg,
-        backgroundColor: theme.colors.warningSoft,
-        borderWidth: 1,
-        borderColor: theme.colors.warning,
-      }}
-      accessibilityRole="alert"
-    >
-      <Text variant="bodyStrong">{t('trader.market.noCategoriesTitle')}</Text>
-      <Text variant="caption">{t('trader.market.noCategoriesBody')}</Text>
-      <Button label={t('trader.market.chooseCategories')} size="sm" onPress={() => router.push('/trader/market-settings')} style={{ alignSelf: 'flex-start' }} />
-    </View>
-  ) : null;
-
-  const top = (
-    <View style={{ gap: theme.spacing.md, paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.md }}>
-      {banner}
-      {/* Profit switch (phase ≠ OPEN): «استخدمت ٧ من ٢٠ عرضًا هذا الشهر» → plan / subscription. */}
-      <UsageMeter />
-      {stats ? (
-        // v2 stat tiles: card radius 16, shadow-1; three per row so every label fits at 360 px.
-        <View style={styles.tiles}>
-          {[
-            { label: t('trader.market.statsOffers'), value: String(stats.offersSent) },
-            { label: t('trader.market.statsResponse'), value: stats.responseRate == null ? '—' : `${stats.responseRate}%` },
-            { label: t('trader.market.statsContacted'), value: String(stats.contacted) },
-            ...(stats.confirmedDeals ? [{ label: t('trader.market.statsDeals'), value: String(stats.confirmedDeals) }] : []),
-          ].map((x) => (
-            <View key={x.label} style={[styles.tile, { backgroundColor: theme.colors.card }, shadow(1, theme.colors.ink)]}>
-              <Text variant="small" numberOfLines={2}>
-                {x.label}
-              </Text>
-              <Text variant="bodyStrong" tabular>
-                {x.value}
-              </Text>
-            </View>
-          ))}
-          <View style={[styles.tile, { backgroundColor: theme.colors.card }, shadow(1, theme.colors.ink)]}>
-            <Text variant="small" numberOfLines={2}>
-              {t('trader.market.statsRating')}
-            </Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-              <Text variant="bodyStrong">{stats.ratingCount ? stats.rating.toFixed(1) : '—'}</Text>
-              {stats.ratingCount ? <Stars rating={stats.rating} size={10} /> : null}
-            </View>
-            <Text variant="small">{t('trader.market.ratingCount', { count: stats.ratingCount })}</Text>
-          </View>
+  // Scrolls with the list: the notices, then the trader's numbers.
+  const intro = (
+    <View style={styles.intro}>
+      {!hasCategories ? (
+        <View style={[styles.banner, { backgroundColor: theme.colors.warningSoft, borderRadius: theme.radius.lg }]} accessibilityRole="alert">
+          <Text variant="bodyStrong">{t('trader.market.noCategoriesTitle')}</Text>
+          <Text variant="caption">{t('trader.market.noCategoriesBody')}</Text>
+          <Button label={t('trader.market.chooseCategories')} size="sm" onPress={() => router.push('/trader/market-settings')} style={{ alignSelf: 'flex-start' }} />
         </View>
       ) : null}
-      <Button
-        label={t('trader.monthReport.link')}
-        variant="outline"
-        size="sm"
-        icon="stats-chart-outline"
-        onPress={() => router.push('/trader/market-report')}
-        style={{ alignSelf: 'flex-start' }}
-      />
+      {/* Profit switch (phase ≠ OPEN): «استخدمت ٧ من ٢٠ عرضًا هذا الشهر» → plan / subscription. */}
+      <UsageMeter style={styles.inset} />
+      {/* A new trader has nothing to count yet: a row of zeros says nothing. */}
+      {stats && (stats.requestsReceived || stats.offersSent) ? <StatsStrip stats={stats} /> : null}
+    </View>
+  );
+
+  const top = (
+    <View style={styles.tabs}>
       <SegmentedTabs<InboxTab>
         value={tab}
         onChange={setTab}
@@ -187,7 +158,7 @@ function TraderMarketScreen() {
   );
 
   let body;
-  if (list.loading) body = <DenseRowSkeleton label={t('common.a11y.loading')} />;
+  if (list.loading) body = <InboxSkeleton label={t('common.a11y.loading')} card={false} />;
   else if (list.error) body = <ErrorState error={list.error} onRetry={() => void list.reload()} />;
   else
     body = (
@@ -196,10 +167,11 @@ function TraderMarketScreen() {
         keyExtractor={(i: InboxItem) => i.id}
         renderItem={({ item, index }: { item: InboxItem; index: number }) => (
           <Enter index={index}>
-            <InboxRow item={item} onPress={openRequest} />
+            <InboxRow item={item} first={index === 0} last={index === list.items.length - 1} onPress={openRequest} />
           </Enter>
         )}
-        contentContainerStyle={{ paddingTop: theme.spacing.md, flexGrow: 1 }}
+        ListHeaderComponent={intro}
+        contentContainerStyle={styles.list}
         refreshControl={
           <RefreshControl refreshing={list.refreshing} onRefresh={() => void list.refresh()} tintColor={theme.colors.electric} colors={[theme.colors.electric]} />
         }
@@ -245,6 +217,11 @@ function TraderMarketScreen() {
 }
 
 const styles = StyleSheet.create({
-  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s8 },
-  tile: { flexGrow: 1, flexBasis: '30%', minWidth: 96, padding: space.s12, gap: space.s4, borderRadius: radii.card },
+  headerActions: { flexDirection: 'row', alignItems: 'center', marginEnd: 4 },
+  headerAction: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  tabs: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12 },
+  intro: { gap: 12, paddingBottom: 12 },
+  inset: { marginHorizontal: 16 },
+  banner: { gap: 8, padding: 16, marginHorizontal: 16 },
+  list: { flexGrow: 1, paddingBottom: 24 },
 });

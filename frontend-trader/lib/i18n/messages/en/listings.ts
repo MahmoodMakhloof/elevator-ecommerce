@@ -6,6 +6,11 @@ export const listings: typeof Ar = {
   myListings: "My listings",
   description: "Your price and stock on catalog items. Live listings receive orders.",
   addNew: "Add listing",
+  addShort: "Product",
+  more: "More",
+  remaining: "{n} left",
+  stockShort: "Stock {n}",
+  editPriceAria: "Edit the price of {name}",
 
   // Stats
   statTotal: "All listings",
@@ -73,6 +78,7 @@ export const listings: typeof Ar = {
   loadFailed: "Couldn't load your listings",
   noListings: "No listings yet",
   noListingsDescription: "Pick an item from the catalog and add your price and stock so customers can see it.",
+  addFromCatalog: "Add from the Montra catalog",
   noMatches: "No matching listings",
   noMatchesDescription: "Try another search or clear the filters.",
   cantFindItem: "Can't find the item? Request it",

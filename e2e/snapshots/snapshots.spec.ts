@@ -162,7 +162,8 @@ for (const width of [360, 390, 430]) {
       await page.waitForTimeout(800);
       await page.screenshot({ path: `${OUT}/${folder}/h1-header-guest.png` });
       const help = page.getByTestId("help-fab").getByRole("button").last();
-      if (await help.count()) {
+      // Desktop only: on phones the assistant is in «الرسائل».
+      if (await help.isVisible().catch(() => false)) {
         await help.click().catch(() => undefined);
         await page.waitForTimeout(500);
         await page.screenshot({ path: `${OUT}/${folder}/h3-help-open.png` });

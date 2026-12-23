@@ -43,7 +43,7 @@ export function ChatInboxClient() {
       ) : !items ? (
         <p className="p-6 text-center text-sm text-muted-foreground">…</p>
       ) : items.length === 0 ? (
-        <StateView icon={<MessageCircle />} title="مفيش محادثات لسه" body="لما تفتح محادثة مع تاجر من عروض طلبك هتلاقيها هنا." />
+        <StateView icon={<MessageCircle />} title="لا محادثات بعد" body="عندما تفتح محادثة مع تاجر من عروض طلبك تجدها هنا." />
       ) : (
         <ul className="flex flex-col gap-2">
           {items.map((t) => (

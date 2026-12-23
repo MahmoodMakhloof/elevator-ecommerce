@@ -1,12 +1,13 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, useMemo } from "react";
 import { FileText, Loader2, Paperclip, Upload, Wallet, Landmark, X } from "lucide-react";
 import { toast } from "sonner";
 import { StatusBadge, type StatusTone } from "@/components/v2/StatusBadge";
 import { apiError, useMarket } from "@/components/market/shared";
 import { apiClient } from "@/lib/api/client";
 import { tendersApi } from "@/lib/tenders/api";
+import { tenderCounts } from "@/lib/tenders/counts";
 import type { BankDetails, PayMethod, TenderFile, TenderPayment, TenderService, TenderStatus } from "@/lib/tenders/types";
 import { useServiceLabel } from "@/lib/tenders/services";
 
@@ -18,16 +19,20 @@ export function useTenders() {
   const { L, ar } = m;
   // Category names from GET /service-categories; SUPPLY / OTHER / legacy values have fixed labels.
   const serviceLabel: (s: TenderService) => string = useServiceLabel();
+  // The month by name («22 ديسمبر 2026»), as the apps write it.
+  const day = (iso: string) => new Intl.DateTimeFormat(ar ? "ar-EG-u-nu-latn" : "en-GB", { day: "numeric", month: "long", year: "numeric" }).format(new Date(iso));
   const date = (iso: string | null | undefined) =>
-    iso ? new Intl.DateTimeFormat(ar ? "ar-EG-u-nu-latn" : "en-GB", { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso)) : "—";
+    iso
+      ? new Intl.DateTimeFormat(ar ? "ar-EG-u-nu-latn" : "en-GB", { day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(iso))
+      : "—";
+  const n = useMemo(() => tenderCounts(ar), [ar]);
   const left = (iso: string) => {
     const ms = new Date(iso).getTime() - Date.now();
     if (ms <= 0) return L("انتهى الموعد", "Deadline passed");
     const h = Math.floor(ms / 3_600_000);
-    if (h < 48) return L(`متبقٍ ${h} ساعة`, `${h} h left`);
-    return L(`متبقٍ ${Math.floor(h / 24)} يوم`, `${Math.floor(h / 24)} days left`);
+    return h < 48 ? n.hoursLeft(Math.max(1, h)) : n.daysLeft(Math.floor(h / 24));
   };
-  return { ...m, serviceLabel, date, left };
+  return { ...m, serviceLabel, date, day, left, n };
 }
 
 export function TenderStatusBadge({ status }: { status: TenderStatus }) {

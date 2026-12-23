@@ -54,6 +54,24 @@ describe("offers helpers", () => {
     expect(bestOfferId([])).toBeNull();
   });
 
+  it("sorts by delivery time, offers without one last", () => {
+    const list = [o("a", 100), o("b", 300, { deliveryDays: 1 }), o("c", 200, { deliveryDays: 3 }), o("d", 250, { deliveryDays: 1 })];
+    expect(sortOffers(list, "delivery").map((x) => x.id)).toEqual(["d", "b", "c", "a"]);
+  });
+
+  it("an offer that leaves lines out is not the cheapest while a full one exists", () => {
+    const part = { coverage: { priced: 2, of: 3, full: false } };
+    const full = { coverage: { priced: 3, of: 3, full: true } };
+    const list = [o("a", 900, part), o("b", 1500, full), o("c", 1400, full)];
+    expect(bestOfferId(list)).toBe("c");
+    expect(sortOffers(list, "price").map((x) => x.id)).toEqual(["c", "b", "a"]);
+    expect(priceSpread(list)).toBe(100);
+    // Nobody priced everything: compare what there is.
+    expect(bestOfferId([o("a", 900, part), o("b", 700, part)])).toBe("b");
+    // A single-part request has a coverage of 1 of 1: never partial.
+    expect(bestOfferId([o("a", 900, { coverage: { priced: 1, of: 1, full: true } }), o("b", 950)])).toBe("a");
+  });
+
   it("describes availability and the deal-ask delay", () => {
     expect(eta(0)).toEqual({ days: 0, fast: true });
     expect(eta(2)).toEqual({ days: 2, fast: false });

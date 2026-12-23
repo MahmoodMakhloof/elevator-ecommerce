@@ -6,7 +6,7 @@
 
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { router, Stack } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { EmptyState, ErrorState, Icon, ListSkeleton, SearchField, Text, elevation, faultCodesApi, useApi, useI18n, useTheme } from '@montra/core';
 import { technicianRequestHref } from '../../src/features/services/technicianRequest';
 
@@ -14,8 +14,10 @@ export default function FaultCodesSearchScreen() {
   const theme = useTheme();
   const c = theme.colors;
   const { t, locale } = useI18n();
-  const [input, setInput] = useState('');
-  const [q, setQ] = useState('');
+  // `?q=`: opened from the parts search with what was typed there.
+  const params = useLocalSearchParams<{ q?: string }>();
+  const [input, setInput] = useState(typeof params.q === 'string' ? params.q : '');
+  const [q, setQ] = useState(input.trim().slice(0, 60));
 
   // Search while typing, 300 ms after the last keystroke.
   useEffect(() => {

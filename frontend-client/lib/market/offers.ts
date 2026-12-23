@@ -5,7 +5,7 @@
  */
 import type { PartOffer, TraderContact } from "./types";
 
-export type OfferSort = "price" | "rating" | "distance";
+export type OfferSort = "price" | "delivery" | "rating" | "distance";
 
 /** The offer's comparable price: its total (sum of lines or the discounted total), else minPrice. */
 export function offerPrice(o: Pick<PartOffer, "total" | "minPrice">): number {
@@ -18,6 +18,18 @@ export function offerIsPro(o: Pick<PartOffer, "proPrice" | "pro" | "isPro">): bo
   return !!(o.proPrice ?? o.pro ?? o.isPro);
 }
 
+/** The offer prices only some of the request's lines, so its total is not comparable with a full one. */
+export function isPartial(o: Pick<PartOffer, "coverage">): boolean {
+  return !!o.coverage && o.coverage.of > 1 && !o.coverage.full;
+}
+
+/** Active offers whose totals compare fairly: the full ones, or all of them when none is full. */
+function comparable<T extends PartOffer>(offers: T[]): T[] {
+  const active = offers.filter((o) => o.status === "ACTIVE");
+  const full = active.filter((o) => !isPartial(o));
+  return full.length ? full : active;
+}
+
 /** Distance in km when the backend sends it, else null. */
 export function offerKm(o: Pick<PartOffer, "distanceKm">): number | null {
   const n = o.distanceKm;
@@ -26,8 +38,9 @@ export function offerKm(o: Pick<PartOffer, "distanceKm">): number | null {
 
 /**
  * Active offers first, then by the chosen key. Ties fall back to price, then
- * to the order the API sent (stable sort). Offers with no distance go last
- * when sorting by distance.
+ * to the order the API sent (stable sort). Offers with no distance (or no
+ * delivery time) go last when sorting by it; by price, offers that leave some
+ * of the request's lines out come after the full ones.
  */
 export function sortOffers<T extends PartOffer>(offers: T[], by: OfferSort): T[] {
   const rank = (o: T) => (o.status === "ACTIVE" ? 0 : 1);
@@ -47,6 +60,13 @@ export function sortOffers<T extends PartOffer>(offers: T[], by: OfferSort): T[]
           if (db === null) return -1;
           return da - db;
         }
+      } else if (by === "delivery") {
+        const da = a.o.deliveryDays ?? Infinity;
+        const db = b.o.deliveryDays ?? Infinity;
+        if (da !== db) return da - db;
+      } else {
+        const partial = Number(isPartial(a.o)) - Number(isPartial(b.o));
+        if (partial) return partial;
       }
       const p = offerPrice(a.o) - offerPrice(b.o);
       return p || a.i - b.i;
@@ -54,19 +74,22 @@ export function sortOffers<T extends PartOffer>(offers: T[], by: OfferSort): T[]
     .map((x) => x.o);
 }
 
-/** Highest − lowest active price, when there are at least two different prices. */
+/** Highest − lowest comparable price, when there are at least two different prices. */
 export function priceSpread(offers: PartOffer[]): number | null {
-  const prices = offers.filter((o) => o.status === "ACTIVE").map(offerPrice).filter((n) => n > 0);
+  const prices = comparable(offers).map(offerPrice).filter((n) => n > 0);
   if (prices.length < 2) return null;
   const d = Math.max(...prices) - Math.min(...prices);
   return d > 0 ? d : null;
 }
 
-/** The cheapest active offer's id (the «best» border in T-Offers). */
+/**
+ * The cheapest active offer's id (the «best» border in T-Offers). An offer that
+ * leaves lines out is the cheapest only when every offer does.
+ */
 export function bestOfferId(offers: PartOffer[]): string | null {
-  const active = offers.filter((o) => o.status === "ACTIVE");
-  if (!active.length) return null;
-  return active.reduce((best, o) => (offerPrice(o) < offerPrice(best) ? o : best)).id;
+  const pool = comparable(offers);
+  if (!pool.length) return null;
+  return pool.reduce((best, o) => (offerPrice(o) < offerPrice(best) ? o : best)).id;
 }
 
 /** Availability: today (0 days) is «fast» (success colour), otherwise «within n days». */

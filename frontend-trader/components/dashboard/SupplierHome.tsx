@@ -46,7 +46,7 @@ import {
   type HomeSubOrder,
   type PeriodDays,
 } from "@/lib/dashboard-metrics";
-import { inboxAction } from "@/lib/inbox";
+import { inboxAction, orderPreviewTitle } from "@/lib/inbox";
 import type { InboxItem } from "@/lib/types/business";
 import { interpolate, useI18n } from "@/lib/i18n";
 import { cn, formatNumber, formatRelativeTime } from "@/lib/utils";
@@ -115,7 +115,11 @@ function retryAll(...states: LoadState<unknown>[]) {
   return () => states.filter((s) => s.error).forEach((s) => s.reload());
 }
 
-export function SupplierHome({ period }: { period: PeriodDays }) {
+/**
+ * What waits for the trader first, on every width; then the numbers with their own period
+ * control, and the lists. (Phones: the numbers come before the quick actions.)
+ */
+export function SupplierHome({ period, periodControl }: { period: PeriodDays; periodControl: React.ReactNode }) {
   const { t, locale } = useI18n();
   const orders = useLoad(loadSubOrders);
   const returns = useLoad(loadReturns);
@@ -152,6 +156,8 @@ export function SupplierHome({ period }: { period: PeriodDays }) {
     title: string;
     subtitle: string;
     at: string | null | undefined;
+    /** `at` is when it closes, not when it came («ينتهي بعد غد»). */
+    closes?: boolean;
     tone: Tone;
     icon: React.ReactNode;
   };
@@ -210,8 +216,9 @@ export function SupplierHome({ period }: { period: PeriodDays }) {
         key: `inbox-${item.id}`,
         href: item.link,
         title: t.business.inbox.v2.tags[action],
-        subtitle: item.title,
+        subtitle: orderPreviewTitle(item, locale === "ar") ?? item.title,
         at: item.deadline ?? item.createdAt,
+        closes: !!item.deadline,
         tone: action === "price" || action === "accept" ? "warning" : "info",
         icon: action === "confirmDelivery" ? <Truck /> : <Inbox />,
       });
@@ -224,82 +231,90 @@ export function SupplierHome({ period }: { period: PeriodDays }) {
   );
 
   const oldestToShip = summary?.toShip[0];
+  // The two listing tiles show only when they say something; four tiles then share one line.
+  const extraKpis = !listings.data || lowStock.length > 0 || underReview > 0;
 
   return (
     <div className="grid gap-6 lg:grid-cols-3">
-      {/* KPIs — on phones «مطلوب منك» comes first (order-first below) */}
-      <div className="grid grid-cols-2 gap-3 lg:col-span-3 lg:grid-cols-3">
-        <StatCard
-          label={t.dashboard.kpiToShip}
-          value={summary ? count(summary.toShip.length) : na}
-          loading={orders.loading}
-          icon={<PackageCheck />}
-          tone={summary && summary.toShip.length > 0 ? "warning" : "neutral"}
-          emphasis={Boolean(summary && summary.toShip.length > 0)}
-          href="/dashboard/orders"
-          hint={
-            oldestToShip ? (
-              interpolate(t.dashboard.kpiToShipHint, {
-                time: formatRelativeTime(oldestToShip.assignedAt ?? oldestToShip.createdAt, locale),
-              })
-            ) : summary ? (
-              t.dashboard.kpiToShipNone
-            ) : undefined
-          }
-        />
-        <StatCard
-          label={t.dashboard.kpiInDelivery}
-          value={summary ? count(summary.inDeliveryCount) : na}
-          loading={orders.loading}
-          icon={<Truck />}
-          tone="info"
-          href="/dashboard/orders"
-          hint={t.dashboard.kpiInDeliveryHint}
-        />
-        <StatCard
-          label={t.dashboard.kpiDelivered}
-          value={summary ? count(summary.delivered.length) : na}
-          loading={orders.loading}
-          icon={<CheckCircle2 />}
-          tone="success"
-          hint={periodLabel}
-        />
-        <StatCard
-          label={t.dashboard.kpiSales}
-          value={summary ? <Money amount={summary.sales} /> : na}
-          loading={orders.loading}
-          icon={<Wallet />}
-          tone="primary"
-          hint={t.dashboard.kpiSalesHint}
-        />
-        {listings.data && lowStock.length === 0 ? null : (
-        <StatCard
-          label={t.dashboard.kpiLowStock}
-          value={listings.data ? count(lowStock.length) : na}
-          loading={listings.loading}
-          icon={<Boxes />}
-          tone={lowStock.length > 0 ? "danger" : "neutral"}
-          emphasis={lowStock.length > 0}
-          href="/dashboard/listings"
-          hint={t.dashboard.kpiLowStockHint}
-        />
-        )}
-        {listings.data && underReview === 0 ? null : (
-        <StatCard
-          label={t.dashboard.kpiUnderReview}
-          value={listings.data ? count(underReview) : na}
-          loading={listings.loading}
-          icon={<ClipboardCheck />}
-          tone={underReview > 0 ? "info" : "neutral"}
-          href="/dashboard/listings"
-          hint={t.dashboard.kpiUnderReviewHint}
-        />
-        )}
-      </div>
+      {/* KPIs */}
+      <section aria-labelledby="home-numbers" className="order-2 flex flex-col gap-3 lg:order-3 lg:col-span-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="home-numbers" className="text-base font-bold leading-snug">{t.dashboard.numbersTitle}</h2>
+          {periodControl}
+        </div>
+        <div className={cn("grid grid-cols-2 gap-3", extraKpis ? "lg:grid-cols-3" : "lg:grid-cols-4")}>
+          <StatCard
+            label={t.dashboard.kpiToShip}
+            value={summary ? count(summary.toShip.length) : na}
+            loading={orders.loading}
+            icon={<PackageCheck />}
+            tone={summary && summary.toShip.length > 0 ? "warning" : "neutral"}
+            emphasis={Boolean(summary && summary.toShip.length > 0)}
+            href="/dashboard/orders"
+            hint={
+              oldestToShip ? (
+                interpolate(t.dashboard.kpiToShipHint, {
+                  time: formatRelativeTime(oldestToShip.assignedAt ?? oldestToShip.createdAt, locale),
+                })
+              ) : summary ? (
+                t.dashboard.kpiToShipNone
+              ) : undefined
+            }
+          />
+          <StatCard
+            label={t.dashboard.kpiInDelivery}
+            value={summary ? count(summary.inDeliveryCount) : na}
+            loading={orders.loading}
+            icon={<Truck />}
+            tone="info"
+            href="/dashboard/orders"
+            hint={t.dashboard.kpiInDeliveryHint}
+          />
+          <StatCard
+            label={t.dashboard.kpiDelivered}
+            value={summary ? count(summary.delivered.length) : na}
+            loading={orders.loading}
+            icon={<CheckCircle2 />}
+            tone="success"
+            hint={periodLabel}
+          />
+          <StatCard
+            label={t.dashboard.kpiSales}
+            value={summary ? <Money amount={summary.sales} /> : na}
+            loading={orders.loading}
+            icon={<Wallet />}
+            tone="primary"
+            hint={t.dashboard.kpiSalesHint}
+          />
+          {listings.data && lowStock.length === 0 ? null : (
+          <StatCard
+            label={t.dashboard.kpiLowStock}
+            value={listings.data ? count(lowStock.length) : na}
+            loading={listings.loading}
+            icon={<Boxes />}
+            tone={lowStock.length > 0 ? "danger" : "neutral"}
+            emphasis={lowStock.length > 0}
+            href="/dashboard/listings"
+            hint={t.dashboard.kpiLowStockHint}
+          />
+          )}
+          {listings.data && underReview === 0 ? null : (
+          <StatCard
+            label={t.dashboard.kpiUnderReview}
+            value={listings.data ? count(underReview) : na}
+            loading={listings.loading}
+            icon={<ClipboardCheck />}
+            tone={underReview > 0 ? "info" : "neutral"}
+            href="/dashboard/listings"
+            hint={t.dashboard.kpiUnderReviewHint}
+          />
+          )}
+        </div>
+      </section>
 
       {/* Needs your action */}
         <Section
-          className="order-first lg:order-none lg:col-span-2"
+          className="order-1 lg:col-span-2"
           title={t.dashboard.actionTitle}
           description={
             actions.length > 0
@@ -358,7 +373,10 @@ export function SupplierHome({ period }: { period: PeriodDays }) {
                       <span className="truncate text-sm font-medium text-foreground">{row.title}</span>
                       <span className="truncate text-xs text-muted-foreground">{row.subtitle}</span>
                     </span>
-                    <DateText value={row.at} relative className="shrink-0 text-xs text-muted-foreground" />
+                    <span className="shrink-0 text-xs text-muted-foreground">
+                      {row.closes ? `${t.dashboard.closes} ` : ""}
+                      <DateText value={row.at} relative />
+                    </span>
                     <ArrowLeft className="size-4 shrink-0 text-muted-foreground ltr:rotate-180" aria-hidden="true" />
                   </Link>
                 </li>
@@ -368,7 +386,7 @@ export function SupplierHome({ period }: { period: PeriodDays }) {
         </Section>
 
         {/* Quick actions */}
-        <Section title={t.dashboard.quickActions}>
+        <Section className="order-3 lg:order-2" title={t.dashboard.quickActions}>
           <div className="flex flex-col gap-2">
             <Button asChild className="justify-start">
               <Link href="/dashboard/listings/new">
@@ -393,7 +411,7 @@ export function SupplierHome({ period }: { period: PeriodDays }) {
 
         {/* Sales chart */}
         <Section
-          className="lg:col-span-2"
+          className="order-4 lg:col-span-2"
           title={t.dashboard.salesChartTitle}
           description={`${t.dashboard.salesChartDescription} · ${periodLabel}`}
           icon={<TrendingUp />}
@@ -408,7 +426,7 @@ export function SupplierHome({ period }: { period: PeriodDays }) {
         </Section>
 
         {/* Top products */}
-        <Section title={t.dashboard.topProducts} description={t.dashboard.topProductsDescription} flush>
+        <Section className="order-4" title={t.dashboard.topProducts} description={t.dashboard.topProductsDescription} flush>
           {orders.error ? (
             <ErrorState compact className="m-4 sm:m-5" error={orders.error} onRetry={orders.reload} />
           ) : orders.loading ? (
@@ -445,7 +463,7 @@ export function SupplierHome({ period }: { period: PeriodDays }) {
 
         {/* Recent orders */}
         <Section
-          className="lg:col-span-2"
+          className="order-4 lg:col-span-2"
           title={t.dashboard.recentOrders}
           icon={<ShoppingBag />}
           actions={
@@ -512,7 +530,7 @@ export function SupplierHome({ period }: { period: PeriodDays }) {
         </Section>
 
         {/* Low stock */}
-        <Section title={t.dashboard.lowStockTitle} description={t.dashboard.lowStockDescription} flush>
+        <Section className="order-4" title={t.dashboard.lowStockTitle} description={t.dashboard.lowStockDescription} flush>
           {listings.error ? (
             <ErrorState compact className="m-4 sm:m-5" error={listings.error} onRetry={listings.reload} />
           ) : listings.loading ? (

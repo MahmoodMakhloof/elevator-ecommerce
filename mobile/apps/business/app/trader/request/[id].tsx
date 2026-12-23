@@ -17,7 +17,6 @@ import { ActivityIndicator, Pressable } from 'react-native';
 import {
   Button,
   Card,
-  DECLINE_REASONS,
   DetailSkeleton,
   ErrorState,
   formatMoney,
@@ -33,10 +32,9 @@ import {
   useI18n,
   useReducedMotion,
   useTheme,
-  type DeclineReason,
   type TraderDealReport,
 } from '@montra/core';
-import { ReasonSheet } from '../../../src/features/trader/shared/ReasonSheet';
+import { DeclineSheet } from '../../../src/features/trader/market/DeclineSheet';
 import { TraderDealCard, TraderDealSheet } from '../../../src/features/trader/market/TraderDeal';
 import { space } from '../../../src/features/business/dense/tokens';
 import { RequestDetails } from '../../../src/features/trader/market/RequestDetails';
@@ -59,7 +57,7 @@ export default function TraderRequestScreen() {
   const [errors, setErrors] = useState<OfferErrors>({});
   // Why the last send failed; stays visible (a toast vanishes) until the next attempt.
   const [sendError, setSendError] = useState<string | null>(null);
-  const [busy, setBusy] = useState<'send' | 'withdraw' | 'decline' | null>(null);
+  const [busy, setBusy] = useState<'send' | 'withdraw' | null>(null);
   // v7 motion (visual only): the animated total and the «تم الإرسال» moment.
   const [sent, setSent] = useState(false);
   const reduced = useReducedMotion();
@@ -157,22 +155,6 @@ export default function TraderRequestScreen() {
     }
   };
 
-  // «غير متوفر»: why (optional analytics for supply), then hide it and stop reminders.
-  const decline = async (reason: DeclineReason | null, note: string) => {
-    if (!reason) return;
-    setBusy('decline');
-    try {
-      await marketApi.declineRequest(request.id, { reason, ...(note ? { note: note.slice(0, 500) } : {}) });
-      toast.success(t('trader.offer.declined'));
-      setDeclineOpen(false);
-      backToInbox();
-    } catch (err) {
-      toast.error(actionErrorMessage(err, t));
-    } finally {
-      setBusy(null);
-    }
-  };
-
   const lines = requestLinesOf(request);
   const total = offerTotal(form, lines, request.country.currencyDecimals);
   const shownTotal = animatedTotal;
@@ -224,12 +206,10 @@ export default function TraderRequestScreen() {
       disabled={busy !== null}
       accessibilityRole="button"
       accessibilityLabel={hasOffer ? t('trader.offer.withdraw') : t('trader.offer.decline')}
-      accessibilityState={{ disabled: busy !== null, busy: busy === 'withdraw' || busy === 'decline' }}
+      accessibilityState={{ disabled: busy !== null, busy: busy === 'withdraw' }}
       style={{ minHeight: 48, flexDirection: 'row', gap: space.s8, alignItems: 'center', justifyContent: 'center' }}
     >
-      {busy === 'withdraw' || busy === 'decline' ? (
-        <ActivityIndicator size="small" color={hasOffer ? theme.colors.danger : theme.colors.actionText} />
-      ) : null}
+      {busy === 'withdraw' ? <ActivityIndicator size="small" color={theme.colors.danger} /> : null}
       <Text variant="label" tone={hasOffer ? 'danger' : 'link'}>
         {hasOffer ? t('trader.offer.withdraw') : t('trader.offer.decline')}
       </Text>
@@ -294,17 +274,13 @@ export default function TraderRequestScreen() {
       )}
       {secondary}
       <ReportButton requestId={request.id} />
-      <ReasonSheet<DeclineReason>
-        visible={declineOpen}
+      <DeclineSheet
+        requestId={declineOpen ? request.id : null}
         onClose={() => setDeclineOpen(false)}
-        title={t('seller.decline.title')}
-        hint={t('seller.decline.hint')}
-        reasons={DECLINE_REASONS.map((r) => ({ key: r, label: t(`seller.decline.reasons.${r}`) }))}
-        notesRequiredFor="OTHER"
-        notesLabel={t('seller.decline.note')}
-        notesPlaceholder={t('seller.decline.notePlaceholder')}
-        submitLabel={t('seller.decline.confirm')}
-        onSubmit={decline}
+        onDeclined={() => {
+          setDeclineOpen(false);
+          backToInbox();
+        }}
       />
       {request.myOffer ? (
         <TraderDealSheet

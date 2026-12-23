@@ -68,7 +68,6 @@ export const common = {
   },
   empty: {
     title: 'Nothing here yet',
-    hint: 'Content will show up here when available.',
   },
   time: {
     justNow: 'just now',
@@ -227,13 +226,13 @@ export const common = {
     replay: 'Replay the scene',
     live: {
       opensIn: 'The box opens in',
-      sealedBids: 'sealed bids',
+      sealedBids: { one: '1 sealed bid', other: '{count} sealed bids' },
       noBids: 'No bid has arrived yet.',
       nobodySees: 'You see only which companies submitted and when; prices and details stay sealed until the deadline, and no company sees the others’ bids.',
       envelopeA11y: 'Sealed bid from {name}, submitted {time}',
       verified: 'Verified',
       ownerSeesName: 'The tender owner sees only your company name and submission time, never the price before the deadline.',
-      days: '{n} d +',
+      days: { one: '1 day and', other: '{count} days and' },
       winner: 'Winner',
       lowest: 'Lowest price',
       sealedTitle: 'Your bid is sealed',

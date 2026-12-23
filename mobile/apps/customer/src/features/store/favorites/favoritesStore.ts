@@ -17,16 +17,25 @@ interface FavoritesState {
   reset: () => void;
 }
 
+/** The first load in flight: every card has a heart, and they all ask at once. */
+let loading: { userId: string; done: Promise<void> } | null = null;
+
 export const useFavorites = create<FavoritesState>()((set, get) => ({
   ids: {},
   loadedFor: null,
   load: async (userId, force = false) => {
     if (!force && get().loadedFor === userId) return;
-    try {
-      get().setFromList(userId, await storeApi.listFavorites());
-    } catch {
+    if (!force && loading?.userId === userId) return loading.done;
+    const done = storeApi
+      .listFavorites()
+      .then((rows) => get().setFromList(userId, rows))
       // Hearts stay empty; the favorites screen shows the error with a retry.
-    }
+      .catch(() => undefined)
+      .finally(() => {
+        loading = null;
+      });
+    loading = { userId, done };
+    return done;
   },
   setFromList: (userId, rows) => {
     const ids: Record<string, true> = {};

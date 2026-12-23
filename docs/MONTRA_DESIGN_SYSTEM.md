@@ -106,7 +106,15 @@ Signature elements (ownable, keep):
 
 Customer mobile bottom bar: الرئيسية · طلباتي · **اطلب** · الرسائل · حسابي.
 
-Images and illustrations: no grey placeholder boxes in a final design. Product photos 1:1 on `surface-sunken` with the part filling 70–80% of the frame, radius 8; people (traders, technicians) in circles, initial on `action-soft` when missing; illustrations (customer only) flat, identity colours, 1.5 stroke, no faces. Reserve image dimensions (no layout jump); fade in 200ms.
+Working-screen patterns (approved December 2026; they decide the layout of every list and form):
+1. **The list starts on the first screen.** Above it: one search field, one row of chips, the other filters in a sheet. An explanation or an illustrated scene shows only when the list is empty. Numbers about the list are one strip of one card, never a grid of tiles.
+2. **What waits for the user comes first**, then the numbers, then discovery (Home, «طلباتي», «الصندوق», the portal home).
+3. **One row pattern:** rows touch inside one white card (`first` / `last` round its corners): photo or icon, title, one or two muted lines, then the answer at the end — a small outlined action («سعّر»), a price, or a chevron. The whole row opens the item.
+4. **The primary action is pinned at the bottom** when the content scrolls: `Screen footer` in the apps, `PayBar` (total beside the button) in the cart and checkout of both. Secondary actions inside a card use the quiet button (`soft` in the apps: `action-soft` fill, `action-text` label).
+5. **Nothing floats over a list on phones.** The assistant sits beside the search field, in «الرسائل», or in the portal's top bar.
+6. **Ask once.** Saved answers (address, phone) are a card with «تغيير»; the empty form opens only when there is nothing saved.
+
+Images and illustrations: no grey placeholder boxes in a final design. Product photos 1:1 **on white in both themes** (`photo` in the apps' theme; a parts photo has a white background of its own) with the part filling 70–80% of the frame; several photos are swiped, with «1 / 5» in a corner; people (traders, technicians) in circles, initial on `action-soft` when missing; illustrations (customer only) flat, identity colours, 1.5 stroke, no faces. Reserve image dimensions (no layout jump); fade in 200ms.
 
 ## 8. Arabic, RTL and i18n (non-negotiable)
 

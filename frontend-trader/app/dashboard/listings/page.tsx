@@ -3,40 +3,14 @@
 import * as React from "react";
 import Link from "next/link";
 import { toast } from "react-hot-toast";
-import {
-  AlertTriangle,
-  Download,
-  Eye,
-  FileSpreadsheet,
-  PackagePlus,
-  Pause,
-  Pencil,
-  Plus,
-  Trash2,
-  Upload,
-  SearchX,
-  Zap,
-} from "lucide-react";
+import { AlertTriangle, ChevronLeft, Download, FileSpreadsheet, Library, MoreHorizontal, PackagePlus, Plus, Upload, SearchX, Zap } from "lucide-react";
 
 import { RoleGate } from "@/components/RoleGate";
 import { Modal } from "@/components/ui/modal";
 import { VerificationStatusBanner } from "@/components/dashboard/VerificationStatusBanner";
 import { ImportPreviewDialog } from "@/components/listings/import-preview-dialog";
-import { ItemThumb } from "@/components/listings/item-thumb";
-import {
-  EmptyState,
-  ErrorState,
-  FilterTabs,
-  LoadingState,
-  Money,
-  PageHeader,
-  ResponsiveTable,
-  SearchInput,
-  StatusBadge,
-  useConfirm,
-  type ResponsiveColumn,
-} from "@/components/portal";
-import { Badge } from "@/components/ui/badge";
+import { LISTING_COLUMNS, ListingRow, type Listing } from "@/components/listings/listing-row";
+import { EmptyState, ErrorState, FilterTabs, LoadingState, PageHeader, SearchInput, useConfirm } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { ButtonLoading } from "@/components/ui/loading";
 import {
@@ -48,28 +22,10 @@ import {
 } from "@/components/ui/select";
 import { apiClient, type ImportEdits, type ImportPreview } from "@/lib/api/client";
 import { getErrorMessage } from "@/lib/api/errors";
-import {
-  localizedBrand,
-  localizedName,
-  pluralize,
-  secondaryName,
-  stockLevel,
-} from "@/lib/catalog";
+import { localizedBrand, localizedName, stockLevel } from "@/lib/catalog";
 import { interpolate, useI18n } from "@/lib/i18n";
-import type { SupplierListing, TraderProfile } from "@/lib/types";
+import type { TraderProfile } from "@/lib/types";
 import { cn, formatNumber } from "@/lib/utils";
-
-type NamedRef = { name?: string | null; nameAr?: string | null };
-
-/** Listing as returned by GET /supplier/listings (item includes its category). */
-type Listing = Omit<SupplierListing, "item"> & {
-  item: SupplierListing["item"] & {
-    nameAr?: string | null;
-    brandAr?: string | null;
-    brandRef?: NamedRef | null;
-    category: { id: string; name: string; nameAr?: string | null };
-  };
-};
 
 type StatusFilter = "ALL" | Listing["status"];
 type StockFilter = "ALL" | "LOW" | "OUT";
@@ -107,6 +63,8 @@ function ListingsContent() {
   const [exporting, setExporting] = React.useState(false);
   const [exportingCatalog, setExportingCatalog] = React.useState(false);
   const [excelOpen, setExcelOpen] = React.useState(false);
+  /** Phones: the tools behind «…». */
+  const [moreOpen, setMoreOpen] = React.useState(false);
   const [previewing, setPreviewing] = React.useState(false);
   const [applying, setApplying] = React.useState(false);
   const [rechecking, setRechecking] = React.useState(false);
@@ -380,165 +338,22 @@ function ListingsContent() {
     setPreviewFile(null);
   };
 
-  // ---- rendering helpers --------------------------------------------------
-  const leadTimeText = (days: number) =>
-    pluralize(Number(days) || 0, t.listings.leadTime, locale, (n) => formatNumber(n, locale));
-
-  const stockCell = (listing: Listing) => {
-    const level = stockLevel(listing.stock);
-    return (
-      <span className="inline-flex items-center gap-2">
-        <span
-          className={cn(
-            "numeric font-semibold",
-            level === "out" && "text-destructive",
-            level === "low" && "text-warning",
-          )}
-        >
-          {formatNumber(listing.stock, locale)}
-        </span>
-        {level !== "ok" ? (
-          <Badge variant={level === "out" ? "danger" : "warning"}>
-            {level === "out" ? t.listings.outOfStock : t.listings.lowStock}
-          </Badge>
-        ) : null}
-      </span>
-    );
-  };
-
-  const statusCell = (listing: Listing) => (
-    <span className="inline-flex flex-col items-start gap-1">
-      <StatusBadge kind="listing" status={listing.status} />
-      {hiddenFromCustomers && listing.status === "ACTIVE" ? (
-        <span className="text-xs text-warning">{t.listings.hiddenUnverified}</span>
-      ) : null}
-    </span>
-  );
-
-  const itemCell = (listing: Listing) => {
-    const name = localizedName(listing.item, locale);
-    const other = secondaryName(listing.item, locale);
-    const brand = localizedBrand(listing.item, locale);
-    return (
-      <span className="flex min-w-0 items-center gap-3">
-        <ItemThumb images={listing.item.images} className="size-11" />
-        <span className="flex min-w-0 flex-col">
-          <span className="line-clamp-2 font-medium text-foreground">{name}</span>
-          {brand || other ? (
-            <span className="truncate text-xs text-muted-foreground">
-              {/* Each name isolated (bdi): a Latin brand next to an Arabic name no longer flips and clips at the wrong end. */}
-              {[brand, other].filter(Boolean).map((part, i) => (
-                <React.Fragment key={i}>
-                  {i > 0 ? " · " : null}
-                  <bdi>{part}</bdi>
-                </React.Fragment>
-              ))}
-            </span>
-          ) : null}
-        </span>
-      </span>
-    );
-  };
-
-  const rowActions = (listing: Listing, withLabels = false) => {
-    const name = localizedName(listing.item, locale);
-    const busy = busyId === listing.id;
-    const isLive = listing.status === "ACTIVE";
-    return (
-      <div className="flex flex-wrap items-center gap-1.5">
-        <Button
-          variant="outline"
-          size={withLabels ? "sm" : "icon-sm"}
-          asChild
-          title={t.listings.edit}
-        >
-          <Link
-            href={`/dashboard/listings/${listing.id}/edit`}
-            aria-label={interpolate(t.listings.editAria, { name })}
-          >
-            <Pencil aria-hidden="true" />
-            {withLabels ? t.listings.edit : null}
-          </Link>
-        </Button>
-        {listing.status !== "PENDING_REVIEW" ? (
-          <Button
-            variant="outline"
-            size={withLabels ? "sm" : "icon-sm"}
-            onClick={() => toggleStatus(listing)}
-            disabled={busy}
-            title={isLive ? t.listings.pause : t.listings.activate}
-            aria-label={interpolate(isLive ? t.listings.pauseAria : t.listings.activateAria, { name })}
-          >
-            {busy ? <ButtonLoading /> : isLive ? <Pause aria-hidden="true" /> : <Eye aria-hidden="true" />}
-            {withLabels ? (isLive ? t.listings.pause : t.listings.activate) : null}
-          </Button>
-        ) : null}
-        <Button
-          variant="ghost"
-          size={withLabels ? "sm" : "icon-sm"}
-          onClick={() => handleDelete(listing)}
-          disabled={busy}
-          title={t.listings.delete}
-          aria-label={interpolate(t.listings.deleteAria, { name })}
-          className="text-destructive hover:bg-destructive-soft hover:text-destructive"
-        >
-          <Trash2 aria-hidden="true" />
-          {withLabels ? t.listings.delete : null}
-        </Button>
-      </div>
-    );
-  };
-
-  const columns: ResponsiveColumn<Listing>[] = [
-    { key: "item", header: t.listings.colItem, cell: itemCell, className: "min-w-56" },
-    {
-      key: "price",
-      header: t.listings.colPrice,
-      cell: (l) => <Money amount={l.supplierPrice} className="font-semibold" />,
-      className: "text-end",
-    },
-    { key: "stock", header: t.listings.colStock, cell: stockCell },
-    {
-      key: "lead",
-      header: t.listings.colLeadTime,
-      cell: (l) => <span className="whitespace-nowrap">{leadTimeText(l.leadTimeDays)}</span>,
-    },
-    { key: "status", header: t.listings.colStatus, cell: statusCell },
-    {
-      key: "actions",
-      header: <span className="sr-only">{t.listings.colActions}</span>,
-      cell: (l) => rowActions(l),
-      className: "w-px",
-    },
-  ];
-
-  const renderMobileCard = (listing: Listing) => (
-    <div className="flex flex-col gap-3 rounded-md border border-border bg-card p-4 shadow-sm">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0 flex-1">{itemCell(listing)}</div>
-        <div className="shrink-0">{statusCell(listing)}</div>
-      </div>
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-        <div className="flex flex-col gap-0.5">
-          <dt className="text-xs text-muted-foreground">{t.listings.colPrice}</dt>
-          <dd className="font-semibold">
-            <Money amount={listing.supplierPrice} />
-          </dd>
-        </div>
-        <div className="flex flex-col gap-0.5">
-          <dt className="text-xs text-muted-foreground">{t.listings.colStock}</dt>
-          <dd>{stockCell(listing)}</dd>
-        </div>
-        <div className="flex flex-col gap-0.5">
-          <dt className="text-xs text-muted-foreground">{t.listings.colLeadTime}</dt>
-          <dd className="font-medium">{leadTimeText(listing.leadTimeDays)}</dd>
-        </div>
-      </dl>
-      <div className="border-t border-border pt-3">{rowActions(listing, true)}</div>
-    </div>
-  );
+  const handleSaved = (updated: Listing) =>
+    setListings((current) => current.map((entry) => (entry.id === updated.id ? updated : entry)));
 
   // ---- page ---------------------------------------------------------------
+  const fileInput = (
+    <input
+      ref={fileInputRef}
+      type="file"
+      accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
+      className="sr-only"
+      tabIndex={-1}
+      aria-hidden="true"
+      onChange={handleFileChosen}
+    />
+  );
+
   const headerActions = (
     <>
       {/* One primary (edit prices and stock in bulk), then «+ منتج» and the Excel sheet. */}
@@ -554,20 +369,52 @@ function ListingsContent() {
           {t.listings.addNew}
         </Link>
       </Button>
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
-        className="sr-only"
-        tabIndex={-1}
-        aria-hidden="true"
-        onChange={handleFileChosen}
-      />
       <Button variant="secondary" onClick={() => setExcelOpen(true)} disabled={previewing || applying}>
         {previewing ? <ButtonLoading /> : <FileSpreadsheet aria-hidden="true" />}
         {previewing ? t.listings.importing : t.listings.excel.open}
       </Button>
     </>
+  );
+
+  // Phones: the title and one primary on a line; what is used now and then sits behind «…».
+  const phoneHeader = (
+    <div className="flex items-center gap-2 md:hidden">
+      <h1 className="min-w-0 flex-1 truncate text-xl font-bold text-foreground">{t.listings.title}</h1>
+      <Button variant="outline" size="icon" onClick={() => setMoreOpen(true)} disabled={previewing || applying} aria-label={t.listings.more}>
+        {previewing ? <ButtonLoading /> : <MoreHorizontal aria-hidden="true" />}
+      </Button>
+      <Button variant="default" asChild>
+        <Link href="/dashboard/listings/new" aria-label={t.listings.addNew}>
+          <Plus aria-hidden="true" />
+          {t.listings.addShort}
+        </Link>
+      </Button>
+    </div>
+  );
+
+  const moreRow = "flex min-h-12 w-full items-center gap-3 text-start text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  const moreDialog = (
+    <Modal open={moreOpen} onClose={() => setMoreOpen(false)} title={t.listings.more} size="sm">
+      <div className="divide-y divide-divider">
+        <button
+          type="button"
+          className={moreRow}
+          onClick={() => {
+            setMoreOpen(false);
+            setExcelOpen(true);
+          }}
+        >
+          <FileSpreadsheet className="size-5 text-primary" aria-hidden="true" />
+          <span className="flex-1">{t.listings.excel.title}</span>
+          <ChevronLeft className="size-4 text-muted-foreground ltr:rotate-180" aria-hidden="true" />
+        </button>
+        <Link href="/dashboard/item-requests" className={moreRow}>
+          <PackagePlus className="size-5 text-primary" aria-hidden="true" />
+          <span className="flex-1">{t.listings.cantFindItem}</span>
+          <ChevronLeft className="size-4 text-muted-foreground ltr:rotate-180" aria-hidden="true" />
+        </Link>
+      </div>
+    </Modal>
   );
 
   const excelDialog = (
@@ -629,7 +476,14 @@ function ListingsContent() {
         description={t.listings.noListingsDescription}
         action={
           <>
+            {/* The fast way in for a new shop: many items at once. On phones this is its only entry until the list exists. */}
             <Button variant="electric" asChild>
+              <Link href="/dashboard/listings/quick-edit?add=catalog">
+                <Library aria-hidden="true" />
+                {t.listings.addFromCatalog}
+              </Link>
+            </Button>
+            <Button variant="outline" asChild>
               <Link href="/dashboard/listings/new">
                 <Plus aria-hidden="true" />
                 {t.listings.addNew}
@@ -659,24 +513,58 @@ function ListingsContent() {
       grouped.length === 0 ? (
         noMatches
       ) : (
-        <div className="flex flex-col gap-6">
-          {grouped.map((g) => (
-            <section key={g.id} aria-labelledby={`cat-${g.id}`} className="flex flex-col gap-2">
-              <h2 id={`cat-${g.id}`} className="flex items-center gap-2 text-base font-semibold text-foreground">
-                <span className="truncate">{g.name}</span>
-                <Badge variant="neutral">
-                  {interpolate(t.listings.categoryCount, { n: formatNumber(g.rows.length, locale) })}
-                </Badge>
-              </h2>
-              <ResponsiveTable
-                data={g.rows}
-                columns={columns}
-                getRowKey={(l) => l.id}
-                renderMobileCard={renderMobileCard}
-                empty={noMatches}
-              />
-            </section>
-          ))}
+        <div className="flex flex-col gap-2">
+          {/* Phones: bulk pricing over the list, and what the switches mean. */}
+          <div className="flex min-h-11 items-center justify-between gap-3 md:hidden">
+            <Link
+              href="/dashboard/listings/quick-edit"
+              className="inline-flex min-h-11 items-center gap-2 text-sm font-bold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Zap className="size-4" aria-hidden="true" />
+              {t.listings.quickEdit.open}
+            </Link>
+            <span className="text-xs text-muted-foreground" aria-hidden="true">
+              {t.status.listing.ACTIVE}
+            </span>
+          </div>
+          <div className="overflow-hidden rounded-2xl bg-card shadow-1">
+            <div
+              aria-hidden="true"
+              className={cn("hidden h-11 items-center border-b border-divider bg-muted text-sm text-muted-foreground xl:grid", LISTING_COLUMNS)}
+            >
+              <span className="col-span-2">{t.listings.colItem}</span>
+              <span>{t.listings.colPrice}</span>
+              <span>{t.listings.colStock}</span>
+              <span>{t.listings.colLeadTime}</span>
+              <span className="col-span-2">{t.listings.colStatus}</span>
+            </div>
+            {grouped.map((g, i) => (
+              <section key={g.id} aria-labelledby={`cat-${g.id}`} className={i > 0 ? "border-t border-divider" : undefined}>
+                <h2
+                  id={`cat-${g.id}`}
+                  className="flex min-h-9 items-center justify-between gap-2 bg-surface px-3 text-[13px] font-semibold text-muted-foreground xl:justify-start xl:px-4 xl:text-sm"
+                >
+                  <span className="truncate">{g.name}</span>
+                  <span className="shrink-0 text-xs font-medium">
+                    {interpolate(t.listings.categoryCount, { n: formatNumber(g.rows.length, locale) })}
+                  </span>
+                </h2>
+                <ul className="divide-y divide-divider">
+                  {g.rows.map((l) => (
+                    <ListingRow
+                      key={l.id}
+                      listing={l}
+                      busy={busyId === l.id}
+                      hiddenFromCustomers={hiddenFromCustomers}
+                      onToggle={toggleStatus}
+                      onDelete={handleDelete}
+                      onSaved={handleSaved}
+                    />
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
         </div>
       );
   }
@@ -684,35 +572,39 @@ function ListingsContent() {
   const showStatsAndFilters = !loadError && (listings.length > 0 || loading);
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-3 md:gap-6">
       {confirmDialog}
       <VerificationStatusBanner trader={traderProfile} />
 
+      {phoneHeader}
       <PageHeader
-        className="mb-0 md:mb-0"
+        className="mb-0 max-md:hidden md:mb-0"
         title={t.listings.title}
         description={t.listings.description}
         actions={headerActions}
       />
+      {fileInput}
 
       {showStatsAndFilters && listings.length > 0 ? (
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-3 md:gap-4">
           <FilterTabs
+            className="max-md:order-2"
             value={statusFilter}
             onChange={setStatusFilter}
             options={statusOptions}
             ariaLabel={t.listings.filterStatusLabel}
           />
-          <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center">
+          <div className="contents md:flex md:flex-col md:gap-3 lg:flex-row lg:flex-wrap lg:items-center">
             <SearchInput
               value={search}
               onChange={setSearch}
               placeholder={t.listings.searchPlaceholder}
-              className="lg:max-w-sm"
+              className="max-md:order-1 lg:max-w-sm"
             />
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:flex lg:flex-wrap">
+            {/* Phones: one row to swipe, so the products start on the first screen. */}
+            <div className="scrollbar-hide flex gap-2 overflow-x-auto max-md:order-3 max-md:-mx-4 max-md:px-4 sm:max-md:-mx-6 sm:max-md:px-6 md:grid md:grid-cols-3 md:gap-3 lg:flex lg:flex-wrap">
               <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-                <SelectTrigger className="w-full lg:w-48" aria-label={t.listings.filterCategory}>
+                <SelectTrigger className="w-36 shrink-0 md:w-full lg:w-48" aria-label={t.listings.filterCategory}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -725,7 +617,7 @@ function ListingsContent() {
                 </SelectContent>
               </Select>
               <Select value={brandFilter} onValueChange={setBrandFilter} disabled={brands.length === 0}>
-                <SelectTrigger className="w-full lg:w-44" aria-label={t.listings.filterBrand}>
+                <SelectTrigger className="w-36 shrink-0 md:w-full lg:w-44" aria-label={t.listings.filterBrand}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -738,7 +630,7 @@ function ListingsContent() {
                 </SelectContent>
               </Select>
               <Select value={stockFilter} onValueChange={(v) => setStockFilter(v as StockFilter)}>
-                <SelectTrigger className="w-full lg:w-40" aria-label={t.listings.filterStock}>
+                <SelectTrigger className="w-36 shrink-0 md:w-full lg:w-40" aria-label={t.listings.filterStock}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -749,7 +641,7 @@ function ListingsContent() {
               </Select>
             </div>
             {filtersActive ? (
-              <Button variant="ghost" onClick={clearFilters} className="w-fit">
+              <Button variant="ghost" onClick={clearFilters} className="w-fit max-md:order-4">
                 {t.listings.clearFilters}
               </Button>
             ) : null}
@@ -760,6 +652,7 @@ function ListingsContent() {
       {body}
 
       {excelDialog}
+      {moreDialog}
 
       {listings.length > 0 && !loadError ? (
         <p className="text-sm text-muted-foreground">

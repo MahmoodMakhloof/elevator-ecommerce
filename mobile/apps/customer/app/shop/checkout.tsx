@@ -3,7 +3,8 @@
  *
  * What the backend supports, and therefore all this screen offers:
  *  - Address: recipient, phone, governorate (shipping section, Egypt), city,
- *    street (+ landmark). Saved addresses fill it; "save this address" stores it.
+ *    street (+ landmark). A saved address shows as one card (AddressBlock); the form is for
+ *    a first or a new address, and "save this address" stores it.
  *  - Delivery: no options at checkout — the fee is priced per shipment after
  *    the order and paid to the courier (the API ignores shippingCost). Once a
  *    governorate is picked an ESTIMATE per shipment is shown from the same
@@ -25,14 +26,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router, Stack } from 'expo-router';
-import { apiErrorMessage, Button, Card, Chip, DetailSkeleton, Divider, EmptyState, Input, isApiError, Screen, SectionHeader, storeApi, Text, toast, useApi, useI18n, useSession, useTheme } from '@montra/core';
+import { apiErrorMessage, Card, Chip, DetailSkeleton, Divider, EmptyState, isApiError, Screen, SectionHeader, storeApi, Text, toast, useApi, useI18n, useSession, useTheme } from '@montra/core';
 import { SignInPrompt } from '../../src/components/SignInPrompt';
 import { buyLines, cartProSavings, cartProType, cartSubtotal, linePro, useCart } from '../../src/features/store/cart/cartStore';
 import { ProDiscountBadge } from '../../src/features/store/components/ProDiscountBadge';
 import { EMPTY_ADDRESS, fromSaved, toOrderAddress, validateAddress, type AddressErrors, type AddressFormValue } from '../../src/features/store/checkout/addressForm';
-import { SavedAddresses } from '../../src/features/store/checkout/SavedAddresses';
-import { GovernoratePicker } from '../../src/features/store/components/GovernoratePicker';
+import { AddressBlock } from '../../src/features/store/checkout/AddressBlock';
 import { OptionCard } from '../../src/features/store/components/OptionCard';
+import { PayBar } from '../../src/features/store/components/PayBar';
 import { checkoutSignature, keyForAttempt, type CheckoutAttempt } from '../../src/features/store/lib/checkoutKey';
 import { productName, useMoney } from '../../src/features/store/lib/format';
 import { estimatedLoyaltyDiscount, transferAmounts } from '../../src/features/store/lib/payment';
@@ -63,6 +64,9 @@ export default function ShopCheckoutScreen() {
   const [address, setAddress] = useState<AddressFormValue>(EMPTY_ADDRESS);
   const [errors, setErrors] = useState<AddressErrors>({});
   const [saveIt, setSaveIt] = useState(false);
+  /** The saved address in use; `editing` shows the form instead of its card. */
+  const [savedId, setSavedId] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
   const [amount, setAmount] = useState<storeApi.BankTransferAmount>('FULL');
   const [submitting, setSubmitting] = useState(false);
   // Persistent (a toast vanishes): why the last attempt failed, with the button as the retry.
@@ -89,9 +93,16 @@ export default function ShopCheckoutScreen() {
   useEffect(() => {
     const list = saved.data ?? [];
     const def = list.find((a) => a.isDefault) ?? list[0];
-    if (def && sections.data && !address.street) setAddress((a) => fromSaved(def, sections.data ?? [], a));
+    if (def && sections.data && !address.street) {
+      setAddress((a) => fromSaved(def, sections.data ?? [], a));
+      setSavedId(def.id);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [saved.data, sections.data]);
+
+  // The card stands for a complete saved address; anything else is typed (or completed) in the form.
+  const complete = Object.keys(validateAddress(address)).length === 0;
+  const showForm = editing || !savedId || !complete;
 
   const depositEnabled = !!options.data?.depositEnabled;
   useEffect(() => {
@@ -106,7 +117,7 @@ export default function ShopCheckoutScreen() {
       </Screen>
     );
   }
-  if (!hydrated || options.loading || sections.loading) {
+  if (!hydrated || options.loading || sections.loading || (saved.loading && !saved.data)) {
     return (
       <Screen padded={false}>
         <Stack.Screen options={{ title: t('store.screens.checkout') }} />
@@ -141,6 +152,8 @@ export default function ShopCheckoutScreen() {
   const sectionList = sections.data ?? [];
 
   const set = (patch: Partial<AddressFormValue>) => {
+    // Typing keeps the form open, also once the last missing field is filled.
+    setEditing(true);
     setAddress((a) => ({ ...a, ...patch }));
     setErrors((e) => {
       const next = { ...e };
@@ -246,11 +259,7 @@ export default function ShopCheckoutScreen() {
               {submitError}
             </Text>
           ) : null}
-          <View style={styles.row}>
-            <Text variant="bodyStrong">{t('store.checkout.payNow')}</Text>
-            <Text variant="heading">{money(holdNow - walletPart)}</Text>
-          </View>
-          <Button label={t('store.checkout.placeOrder')} variant="electric" size="lg" icon="checkmark-circle-outline" loading={submitting} onPress={placeOrder} fullWidth />
+          <PayBar label={t('store.checkout.payNow')} amount={holdNow - walletPart} action={t('store.checkout.placeOrder')} loading={submitting} onPress={() => void placeOrder()} />
         </View>
         )
       }
@@ -258,41 +267,38 @@ export default function ShopCheckoutScreen() {
       <Stack.Screen options={{ title: t('store.screens.checkout') }} />
 
       <SectionHeader title={t('store.checkout.addressTitle')} />
-      <SavedAddresses
-        addresses={saved.data ?? []}
-        onPick={(a) => {
-          setAddress((prev) => fromSaved(a, sectionList, prev));
+      <AddressBlock
+        value={address}
+        errors={errors}
+        onChange={set}
+        sections={sectionList}
+        saved={saved.data ?? []}
+        savedId={savedId}
+        editing={showForm}
+        onEdit={() => setEditing(true)}
+        onNew={() => {
+          setSavedId(null);
+          setEditing(true);
           setErrors({});
+          setAddress((a) => ({ ...EMPTY_ADDRESS, fullName: a.fullName, phone: a.phone }));
+        }}
+        onPick={(a) => {
+          setSavedId(a.id);
+          setEditing(false);
+          setErrors({});
+          setAddress((prev) => fromSaved(a, sectionList, prev));
         }}
         onDelete={(a) => {
           saved.setData((list) => (list ?? []).filter((x) => x.id !== a.id));
+          if (a.id === savedId) setSavedId(null);
           storeApi.deleteAddress(a.id).catch(() => {
             toast.error(t('store.checkout.deleteAddressFailed'));
             void saved.refresh();
           });
         }}
+        saveIt={saveIt}
+        onSaveIt={setSaveIt}
       />
-      <Input label={t('store.checkout.fullName')} value={address.fullName} onChangeText={(v) => set({ fullName: v })} error={errors.fullName ? t(errors.fullName) : null} autoComplete="name" maxLength={120} />
-      <Input
-        label={t('store.checkout.phone')}
-        value={address.phone}
-        onChangeText={(v) => set({ phone: v })}
-        error={errors.phone ? t(errors.phone) : null}
-        keyboardType="phone-pad"
-        autoComplete="tel"
-        ltr
-        maxLength={20}
-      />
-      <GovernoratePicker
-        sections={sectionList}
-        value={address.sectionId}
-        onChange={(s) => set({ sectionId: s.id, governorate: s.name })}
-        error={errors.governorate ? t(errors.governorate) : null}
-      />
-      <Input label={t('store.checkout.city')} value={address.city} onChangeText={(v) => set({ city: v })} error={errors.city ? t(errors.city) : null} maxLength={120} />
-      <Input label={t('store.checkout.street')} value={address.street} onChangeText={(v) => set({ street: v })} error={errors.street ? t(errors.street) : null} hint={t('store.checkout.streetHint')} maxLength={300} />
-      <Input label={`${t('store.checkout.landmark')} (${t('common.optional')})`} value={address.landmark} onChangeText={(v) => set({ landmark: v })} maxLength={200} />
-      <Chip label={t('store.checkout.saveAddress')} selected={saveIt} onPress={() => setSaveIt((v) => !v)} icon="bookmark-outline" />
 
       <SectionHeader title={t('store.checkout.deliveryTitle')} />
       <Card style={styles.info}>

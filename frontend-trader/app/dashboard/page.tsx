@@ -51,6 +51,16 @@ export default function DashboardHomePage() {
     365: t.dashboard.period365,
   };
 
+  // Beside the numbers it filters, not at the top of the page.
+  const periodControl = (
+    <SegmentedControl
+      ariaLabel={t.dashboard.periodLabel}
+      value={String(period)}
+      onChange={(value) => setPeriod(Number(value) as PeriodDays)}
+      options={PERIOD_OPTIONS.map((days) => ({ value: String(days), label: periodLabels[days] }))}
+    />
+  );
+
   return (
     <div className="flex flex-col">
       <PageHeader
@@ -82,15 +92,8 @@ export default function DashboardHomePage() {
             </span>
           </span>
         }
-        description={isFactory ? t.dashboard.subtitleFactory : t.dashboard.subtitleSupplier}
-        actions={
-          <SegmentedControl
-            ariaLabel={t.dashboard.periodLabel}
-            value={String(period)}
-            onChange={(value) => setPeriod(Number(value) as PeriodDays)}
-            options={PERIOD_OPTIONS.map((days) => ({ value: String(days), label: periodLabels[days] }))}
-          />
-        }
+        className="mb-4 md:mb-6"
+        description={<span className="hidden sm:inline">{isFactory ? t.dashboard.subtitleFactory : t.dashboard.subtitleSupplier}</span>}
       />
 
       {profile.data ? (
@@ -116,7 +119,7 @@ export default function DashboardHomePage() {
         <>
           {/* First run: «جهّز حسابك» until company data, address, prices and WhatsApp are set (owner only). */}
           {teamRole === "OWNER" ? <SetupChecklist isFactory={isFactory} /> : null}
-          {isFactory ? <FactoryHome period={period} /> : <SupplierHome period={period} />}
+          {isFactory ? <FactoryHome period={period} periodControl={periodControl} /> : <SupplierHome period={period} periodControl={periodControl} />}
         </>
       )}
     </div>

@@ -25,13 +25,14 @@ import { Price, currencyLabel, formatAmount } from "@/components/v2/Price";
 import { ProPriceBadge } from "@/components/product/ProPriceBadge";
 import { cartLinePro, cartProSavings, cartProType } from "@/lib/catalog/pro-price";
 import { CartNotice } from "@/components/cart/CartNotice";
+import { PayBar } from "@/components/cart/PayBar";
 import {
   LoyaltyCard,
   useLoyalty,
   useLoyaltyTierName,
 } from "@/components/loyalty/LoyaltyCard";
 import { toast } from "sonner";
-import { Lock, Loader2, Check, X, BookmarkPlus, TrendingUp } from "lucide-react";
+import { Lock, Loader2, Check, X, BookmarkPlus, MapPin, Plus, TrendingUp } from "lucide-react";
 import { toGaItem, trackEvent } from "@/lib/analytics/track";
 import { CONVERSION_EVENTS } from "@/lib/analytics/config";
 import { checkoutSignature, keyForAttempt, type CheckoutAttempt } from "@/lib/checkout/checkout-key";
@@ -91,6 +92,10 @@ export default function CheckoutPage() {
     destinationSectionId: "",
   });
   const [savedAddresses, setSavedAddresses] = useState<Awaited<ReturnType<typeof apiClient.getSavedAddresses>>>([]);
+  /** The saved address in use: shown as one card, unless the form is open or it misses something. */
+  const [savedId, setSavedId] = useState<string | null>(null);
+  const [editingAddress, setEditingAddress] = useState(false);
+  const [choosingAddress, setChoosingAddress] = useState(false);
   // Kept across retries of the same request, renewed when the request changes.
   const checkoutAttempt = useRef<CheckoutAttempt | null>(null);
   const [savingAddress, setSavingAddress] = useState(false);
@@ -145,6 +150,33 @@ export default function CheckoutPage() {
   const [sections, setSections] = useState<
     Array<{ id: string; name: string; nameAr?: string | null; regionId?: string | null }>
   >([]);
+  const applySavedAddress = (address: (typeof savedAddresses)[number]) => {
+    setSavedId(address.id);
+    setEditingAddress(false);
+    setChoosingAddress(false);
+    const regionId = (address as { regionId?: string | null }).regionId;
+    const section =
+      (regionId ? sections.find((s) => s.regionId === regionId) : undefined) ??
+      sections.find((s) => s.name === address.governorate || s.nameAr === address.governorate);
+    setFormData((prev) => ({
+      ...prev,
+      street: address.street,
+      city: address.city,
+      governorate: address.governorate,
+      phone: address.phone || prev.phone,
+      postalCode: address.zipCode || "",
+      destinationSectionId: section?.id || "",
+    }));
+  };
+
+  // Repeat buyers: the default saved address is in place before they touch anything.
+  const defaultApplied = useRef(false);
+  useEffect(() => {
+    if (defaultApplied.current || !savedAddresses.length || !sections.length) return;
+    defaultApplied.current = true;
+    if (!formData.street.trim()) applySavedAddress(savedAddresses.find((a) => a.isDefault) ?? savedAddresses[0]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [savedAddresses, sections]);
   // Loyalty profile (fetched once; null for guests / disabled program)
   const { profile: loyalty } = useLoyalty();
   const tierName = useLoyaltyTierName();
@@ -308,6 +340,8 @@ export default function CheckoutPage() {
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
+    // Typing keeps the form open, also once the last missing field is filled.
+    setEditingAddress(true);
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
@@ -433,26 +467,28 @@ export default function CheckoutPage() {
   const itemName = (ci: (typeof items)[number]) =>
     locale === "ar" ? ci.item.nameAr || ci.item.name : ci.item.name;
 
-  const applySavedAddress = (address: (typeof savedAddresses)[number]) => {
-    const regionId = (address as { regionId?: string | null }).regionId;
-    const section =
-      (regionId ? sections.find((s) => s.regionId === regionId) : undefined) ??
-      sections.find((s) => s.name === address.governorate || s.nameAr === address.governorate);
-    setFormData((prev) => ({
-      ...prev,
-      street: address.street,
-      city: address.city,
-      governorate: address.governorate,
-      phone: address.phone || prev.phone,
-      postalCode: address.zipCode || "",
-      destinationSectionId: section?.id || "",
-    }));
+  // A saved address that has everything the courier needs needs no form.
+  const addressComplete = Boolean(
+    formData.fullName.trim() && formData.phone.trim() && formData.street.trim() && formData.city.trim() && formData.destinationSectionId,
+  );
+  const showAddressForm = editingAddress || !savedId || !addressComplete;
+  const governorateName = (() => {
+    const section = sections.find((s) => s.id === formData.destinationSectionId);
+    return section ? (locale === "ar" ? section.nameAr || section.name : section.name) : formData.governorate;
+  })();
+
+  const startNewAddress = () => {
+    setSavedId(null);
+    setEditingAddress(true);
+    setChoosingAddress(false);
+    setFormData((prev) => ({ ...prev, street: "", city: "", governorate: "", postalCode: "", destinationSectionId: "" }));
   };
 
   const deleteSavedAddress = async (id: string) => {
     try {
       await apiClient.deleteSavedAddress(id);
       setSavedAddresses((current) => current.filter((a) => a.id !== id));
+      if (id === savedId) setSavedId(null);
     } catch {
       toast.error(copy.checkout.addressDeleteFailed);
     }
@@ -525,45 +561,76 @@ export default function CheckoutPage() {
             <section aria-labelledby="co-step-address" className="rounded-lg bg-card p-4 shadow-1 sm:p-5">
               {stepHeader(1, "co-step-address", copy.checkout.addressTitle)}
 
-              {savedAddresses.length > 0 && (
-                <div className="mb-4">
+              {!showAddressForm && (
+                <div className="flex items-start gap-3">
+                  <MapPin className="mt-1 h-5 w-5 shrink-0 text-action-text" strokeWidth={1.75} aria-hidden />
+                  <div className="min-w-0 flex-1 text-[15px]">
+                    <p className="font-semibold text-foreground">{formData.fullName}</p>
+                    <p className="text-muted-foreground">{[formData.street, formData.city, governorateName].filter(Boolean).join(ar ? "، " : ", ")}</p>
+                    <p dir="ltr" className="text-muted-foreground tabular-nums rtl:text-right">
+                      {formData.phone}
+                    </p>
+                    <button type="button" onClick={() => setEditingAddress(true)} className="focus-ring inline-flex min-h-11 items-center rounded-sm text-sm font-medium text-action-text hover:underline">
+                      {copy.checkout.editAddress}
+                    </button>
+                  </div>
+                  <Button type="button" variant="outline" aria-expanded={choosingAddress} onClick={() => setChoosingAddress((v) => !v)}>
+                    {copy.checkout.changeAddress}
+                  </Button>
+                </div>
+              )}
+
+              {savedAddresses.length > 0 && (showAddressForm || choosingAddress) && (
+                <div className={cn("mb-4", !showAddressForm && "mt-2 border-t border-divider pt-3")}>
                   <p className="mb-2 text-[13px] text-muted-foreground">{copy.checkout.saved}</p>
-                  <div className="flex flex-wrap gap-2">
+                  <ul className="divide-y divide-divider rounded border border-border">
                     {savedAddresses.map((address) => {
-                      const active = formData.street === address.street && formData.city === address.city;
+                      const active = address.id === savedId && !showAddressForm;
                       return (
-                        <div
-                          key={address.id}
-                          className={cn(
-                            "flex h-11 items-center rounded border-[1.5px] text-[15px] transition-colors duration-200",
-                            active ? "border-action bg-action-soft" : "border-input bg-card hover:border-action/50"
-                          )}
-                        >
+                        <li key={address.id} className="flex items-center">
                           <button
                             type="button"
                             onClick={() => applySavedAddress(address)}
                             aria-pressed={active}
-                            className="focus-ring flex h-full items-center gap-2 rounded pe-1 ps-3 text-start"
+                            className="focus-ring flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded px-3 py-2 text-start hover:bg-surface"
                           >
-                            {active && <Check className="h-4 w-4 text-action-text" strokeWidth={2} aria-hidden />}
-                            <span className="font-medium">{address.label}</span>
-                            <span className="max-w-[12rem] truncate text-[13px] text-muted-foreground">{address.street}</span>
+                            <span
+                              aria-hidden
+                              className={cn(
+                                "grid h-5 w-5 shrink-0 place-items-center rounded-full border-2",
+                                active ? "border-action! bg-action text-action-foreground" : "border-radio-ring!",
+                              )}
+                            >
+                              {active && <Check className="h-3 w-3" strokeWidth={3} />}
+                            </span>
+                            <span className="min-w-0">
+                              <span className="block truncate text-[15px] font-medium">{address.label}</span>
+                              <span className="block truncate text-[13px] text-muted-foreground">{[address.street, address.city, address.governorate].filter(Boolean).join(ar ? "، " : ", ")}</span>
+                            </span>
                           </button>
                           <button
                             type="button"
                             aria-label={copy.checkout.deleteAddress(address.label)}
                             onClick={() => deleteSavedAddress(address.id)}
-                            className="focus-ring grid h-full w-11 place-items-center rounded text-muted-foreground transition-colors duration-200 hover:text-destructive"
+                            className="focus-ring grid h-11 w-11 shrink-0 place-items-center rounded text-muted-foreground transition-colors duration-200 hover:text-destructive"
                           >
                             <X className="h-4 w-4" strokeWidth={1.75} />
                           </button>
-                        </div>
+                        </li>
                       );
                     })}
-                  </div>
+                  </ul>
+                  {!showAddressForm && (
+                    <Button type="button" variant="ghost" className="mt-1 px-0 text-action-text" onClick={startNewAddress}>
+                      <Plus className="h-4 w-4" strokeWidth={1.75} />
+                      {copy.checkout.newAddress}
+                    </Button>
+                  )}
                 </div>
               )}
 
+              {showAddressForm && (
+              <>
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div className="space-y-2">
                   <Label htmlFor="fullName">{copy.checkout.fullName}</Label>
@@ -594,7 +661,10 @@ export default function CheckoutPage() {
                   />
                 </div>
                 <div className="space-y-2 md:col-span-2">
-                  <Label htmlFor="email">{copy.checkout.email}</Label>
+                  <Label htmlFor="email">
+                    {copy.checkout.email}
+                    <span className="ms-1 font-normal text-muted-foreground">{copy.checkout.optional}</span>
+                  </Label>
                   <Input
                     id="email"
                     name="email"
@@ -604,7 +674,6 @@ export default function CheckoutPage() {
                     className="text-start"
                     value={formData.email}
                     onChange={handleChange}
-                    required
                     placeholder="name@company.com"
                   />
                 </div>
@@ -681,17 +750,21 @@ export default function CheckoutPage() {
                   </button>
                 )}
               </div>
+              </>
+              )}
             </section>
 
             {/* 2. Delivery — the governorate, and the shipping estimate it gives */}
             <section aria-labelledby="co-step-delivery" className="rounded-lg bg-card p-4 shadow-1 sm:p-5">
-              {stepHeader(2, "co-step-delivery", copy.checkout.deliveryTitle, copy.checkout.deliveryHint)}
+              {stepHeader(2, "co-step-delivery", copy.checkout.deliveryTitle, showAddressForm ? copy.checkout.deliveryHint : undefined)}
+              {showAddressForm && (
               <div className="space-y-2 md:max-w-sm">
                 <Label htmlFor="destinationSectionId">{copy.checkout.governorate}</Label>
                 <Select
                   value={formData.destinationSectionId}
                   onValueChange={(value) => {
                     const selectedSection = sections.find((s) => s.id === value);
+                    setEditingAddress(true);
                     setFormData((prev) => ({
                       ...prev,
                       destinationSectionId: value,
@@ -712,6 +785,7 @@ export default function CheckoutPage() {
                   </SelectContent>
                 </Select>
               </div>
+              )}
 
               {shippingEstimate && shippingEstimate.shipments.length > 0 ? (
                 <dl className="mt-4 divide-y divide-divider text-[15px]">
@@ -903,7 +977,7 @@ export default function CheckoutPage() {
                 type="submit"
                 size="cta"
                 variant="electric"
-                className="mt-5 w-full"
+                className="mt-5 w-full max-lg:hidden"
                 disabled={loading || !store.available}
               >
                 {loading ? (
@@ -927,6 +1001,13 @@ export default function CheckoutPage() {
             {loyalty?.enabled && loyalty.tier === "BRONZE" && <LoyaltyCard variant="strip" profile={loyalty} />}
           </aside>
         </div>
+
+        <PayBar label={copy.checkout.transferNow} amount={holdNow - walletPart} currency={currency} className="lg:hidden">
+          <Button type="submit" size="cta" variant="electric" className="w-full" disabled={loading || !store.available}>
+            {loading ? <Loader2 className="h-5 w-5 animate-spin motion-reduce:animate-none" /> : null}
+            {loading ? copy.checkout.placing : copy.checkout.place}
+          </Button>
+        </PayBar>
       </form>
     </div>
   );

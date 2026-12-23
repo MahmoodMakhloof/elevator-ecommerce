@@ -3,11 +3,11 @@
  * many listings in one list, or move every shown price by a percentage, then
  * review (dry run: the same price guard as one edit or an Excel import) and
  * save. Only changed rows are sent (POST /supplier/listings/bulk, ≤ 1000 per
- * request).
+ * request). One line per product: name, price, stock, under one pair of column titles.
  */
 
 import { useMemo, useState } from 'react';
-import { FlatList, View } from 'react-native';
+import { FlatList, StyleSheet, View } from 'react-native';
 import { Stack, router } from 'expo-router';
 import {
   Button,
@@ -20,6 +20,7 @@ import {
   SegmentedTabs,
   Text,
   currencyLabel,
+  elevation,
   toast,
   traderApi,
   useApi,
@@ -36,6 +37,7 @@ type Direction = 'up' | 'down';
 export default function TraderBulkPricingScreen() {
   const { t, locale } = useI18n();
   const theme = useTheme();
+  const c = theme.colors;
   const cur = currencyLabel(traderApi.STORE_CURRENCY, locale);
   const [rows, setRows] = useState<BulkRow[] | null>(null);
   const [names, setNames] = useState<Record<string, string>>({});
@@ -134,10 +136,10 @@ export default function TraderBulkPricingScreen() {
   };
 
   const tools = (
-    <View style={{ gap: theme.spacing.md, paddingBottom: theme.spacing.sm }}>
-      <Text variant="caption">{t('trader.bulk.intro')}</Text>
+    <View style={styles.tools}>
       <SearchBar value={search} onChange={setSearch} placeholder={t('trader.products.searchPlaceholder')} />
-      <Card style={{ gap: theme.spacing.sm }}>
+      {/* Every shown price by a percentage: up or down, the number, apply. */}
+      <Card style={styles.adjust}>
         <Text variant="label">{t('trader.bulk.adjustTitle', { count: shown.length })}</Text>
         <SegmentedTabs
           options={[
@@ -147,10 +149,11 @@ export default function TraderBulkPricingScreen() {
           value={direction}
           onChange={setDirection}
         />
-        <View style={{ flexDirection: 'row', gap: theme.spacing.sm, alignItems: 'flex-end' }}>
+        <View style={styles.line}>
           <Input
-            containerStyle={{ flex: 1 }}
-            label={t('trader.bulk.percent')}
+            containerStyle={styles.flex}
+            placeholder={t('trader.bulk.percent')}
+            accessibilityLabel={t('trader.bulk.percent')}
             value={percent}
             ltr
             keyboardType="decimal-pad"
@@ -159,6 +162,18 @@ export default function TraderBulkPricingScreen() {
           <Button label={t('trader.bulk.apply')} variant="outline" icon="calculator-outline" onPress={applyPercent} />
         </View>
       </Card>
+      {/* The two columns under it, named once. */}
+      <View style={styles.columns}>
+        <Text variant="small" tone="muted" style={styles.flex} numberOfLines={1}>
+          {t('trader.bulk.product')}
+        </Text>
+        <Text variant="small" tone="muted" style={styles.priceField} numberOfLines={1}>
+          {t('trader.products.price', { currency: cur })}
+        </Text>
+        <Text variant="small" tone="muted" style={styles.stockField} numberOfLines={1}>
+          {t('trader.products.stock')}
+        </Text>
+      </View>
     </View>
   );
 
@@ -195,45 +210,72 @@ export default function TraderBulkPricingScreen() {
         data={shown}
         keyExtractor={(r: BulkRow) => r.itemId}
         ListHeaderComponent={tools}
-        contentContainerStyle={{ padding: theme.spacing.md, gap: theme.spacing.sm }}
+        contentContainerStyle={styles.list}
         keyboardShouldPersistTaps="handled"
         initialNumToRender={12}
-        renderItem={({ item: r }: { item: BulkRow }) => {
-          const err = isChanged(r) ? rowError(r) : null;
+        renderItem={({ item: r, index }: { item: BulkRow; index: number }) => {
+          const changed = isChanged(r);
+          const err = changed ? rowError(r) : null;
           const name = names[r.itemId] ?? r.itemId;
+          const first = index === 0;
+          const last = index === shown.length - 1;
+          const round = theme.radius.lg;
           return (
-            <Card tone={isChanged(r) ? 'highlight' : 'default'} style={{ gap: theme.spacing.sm }}>
-              <Text variant="bodyStrong" numberOfLines={2}>
-                {name}
-              </Text>
-              <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
-                <Input
-                  containerStyle={{ flex: 1 }}
-                  label={t('trader.products.price', { currency: cur })}
-                  accessibilityLabel={t('trader.products.priceA11y', { name })}
-                  value={r.editPrice}
-                  ltr
-                  keyboardType="decimal-pad"
-                  selectTextOnFocus
-                  error={err === 'price' ? t('trader.products.priceInvalid') : undefined}
-                  onChangeText={(v: string) => edit(r.itemId, { editPrice: sanitizeDecimalInput(v, 2) })}
-                />
-                <Input
-                  containerStyle={{ flex: 1 }}
-                  label={t('trader.products.stock')}
-                  accessibilityLabel={t('trader.products.stockA11y', { name })}
-                  value={r.editStock}
-                  ltr
-                  keyboardType="number-pad"
-                  selectTextOnFocus
-                  error={err === 'stock' ? t('trader.products.stockInvalid') : undefined}
-                  onChangeText={(v: string) => edit(r.itemId, { editStock: sanitizeWholeInput(v) })}
-                />
+            <View
+              style={[
+                { backgroundColor: c.card, borderTopStartRadius: first ? round : 0, borderTopEndRadius: first ? round : 0, borderBottomStartRadius: last ? round : 0, borderBottomEndRadius: last ? round : 0 },
+                elevation(1),
+              ]}
+            >
+              <View style={[styles.row, !first && { borderTopWidth: 1, borderTopColor: c.divider }]}>
+                <View style={styles.line}>
+                  <Text variant="label" numberOfLines={2} style={[styles.flex, changed && { color: c.actionText }]}>
+                    {name}
+                  </Text>
+                  <Input
+                    containerStyle={styles.priceField}
+                    accessibilityLabel={t('trader.products.priceA11y', { name })}
+                    value={r.editPrice}
+                    ltr
+                    keyboardType="decimal-pad"
+                    selectTextOnFocus
+                    inputStyle={[styles.field, err === 'price' && { borderColor: c.danger }]}
+                    onChangeText={(v: string) => edit(r.itemId, { editPrice: sanitizeDecimalInput(v, 2) })}
+                  />
+                  <Input
+                    containerStyle={styles.stockField}
+                    accessibilityLabel={t('trader.products.stockA11y', { name })}
+                    value={r.editStock}
+                    ltr
+                    keyboardType="number-pad"
+                    selectTextOnFocus
+                    inputStyle={[styles.field, err === 'stock' && { borderColor: c.danger }]}
+                    onChangeText={(v: string) => edit(r.itemId, { editStock: sanitizeWholeInput(v) })}
+                  />
+                </View>
+                {err ? (
+                  <Text variant="small" tone="danger">
+                    {t(err === 'price' ? 'trader.products.priceInvalid' : 'trader.products.stockInvalid')}
+                  </Text>
+                ) : null}
               </View>
-            </Card>
+            </View>
           );
         }}
       />
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  list: { padding: 16 },
+  tools: { gap: 12, paddingBottom: 8 },
+  adjust: { gap: 12 },
+  line: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  columns: { flexDirection: 'row', gap: 8, paddingHorizontal: 12 },
+  row: { paddingHorizontal: 12, paddingVertical: 8, gap: 4 },
+  flex: { flex: 1 },
+  priceField: { width: 104 },
+  stockField: { width: 72 },
+  field: { textAlign: 'center' },
+});

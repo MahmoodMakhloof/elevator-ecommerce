@@ -7,7 +7,7 @@
  * per-factory materials/floors/door-styles writes answer 410 Gone, so there is
  * no "add product" here: a factory asks support for a new option instead.
  * Coverage matters — any design using an unpriced option is never offered.
- * «منتجاتي وأسعاري» tab of the factory: standard catalog prices, base pricing and
+ * «منتجاتي» tab of the factory: standard catalog prices, base pricing and
  * dimension limits (/factory/catalog/pricing), and the used market (docs/UX_IA.md §2).
  */
 

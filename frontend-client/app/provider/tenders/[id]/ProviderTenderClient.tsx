@@ -31,7 +31,7 @@ const emptyForm: BidForm = { totalAmount: "", breakdown: {}, executionDays: "", 
 
 /** A bidder's view: teaser → pay entry → full file → sealed bid (edit/withdraw until the deadline) → outcome. */
 export function ProviderTenderClient() {
-  const { L, money, name, date, serviceLabel } = useTenders();
+  const { L, money, name, date, serviceLabel, n } = useTenders();
   const f = useFlows();
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
@@ -138,7 +138,7 @@ export function ProviderTenderClient() {
         title={t.title}
         back={{ href: "/provider/tenders", label: f.provider.tenders }}
         badge={<TenderStatusBadge status={t.status} />}
-        meta={[t.reference, [name(t.region ?? null), t.countryCode].filter(Boolean).join("، "), `${f.tender.deadline}: ${date(t.deadline)}`].join(" · ")}
+        meta={[t.reference, [name(t.region ?? null), n.country(t.countryCode)].filter(Boolean).join(L("، ", ", ")), `${f.tender.deadline}: ${date(t.deadline)}`].join(" · ")}
         floor={tenderFloor(t.status, false)}
         deadline={t.status === "OPEN" ? t.deadline : null}
       />
@@ -150,7 +150,7 @@ export function ProviderTenderClient() {
         {!d.joined && (
           <>
             <p className={NOTE}>
-              {L(`تحتوي المناقصة على ${t.linesCount} بند و${t.filesCount} ملف. ادفع رسوم الدخول لرؤية الوصف الكامل والملفات وتقديم عرضك.`,
+              {L(`تحتوي المناقصة على ${n.lines(t.linesCount)} و${n.files(t.filesCount)}. ادفع رسوم الدخول لرؤية الوصف الكامل والملفات وتقديم عرضك.`,
                 `This tender has ${t.linesCount} lines and ${t.filesCount} files. Pay the entry fee to see the full description and files and to bid.`)}
             </p>
             {d.canJoin ? (

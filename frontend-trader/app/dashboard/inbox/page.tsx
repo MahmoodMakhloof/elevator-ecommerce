@@ -17,7 +17,7 @@ import {
 } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { apiClient } from "@/lib/api/client";
-import { pluralize } from "@/lib/catalog";
+import { pluralize, resolveImageUrl } from "@/lib/catalog";
 import { shortOrderRef } from "@/lib/orders";
 import { interpolate, useI18n } from "@/lib/i18n";
 import {
@@ -29,6 +29,7 @@ import {
   listsActive,
   mergeFirstPage,
   mergeRows,
+  orderPreviewTitle,
   returnBucket,
   returnRow,
   visibleKinds,
@@ -292,6 +293,8 @@ export default function InboxPage() {
   const extrasLoading = (wantsReturns && returns === null) || (wantsInvoices && invoices === null);
 
   const titleOf = (i: InboxRow) => {
+    const ordered = orderPreviewTitle(i, locale === "ar");
+    if (ordered) return ordered;
     if (i.kind === "PART_ORDER" || i.kind === "CABIN_ORDER" || i.kind === "RETURN" || i.kind === "INVOICE")
       return interpolate(v.titles[i.kind], { number: i.kind === "INVOICE" ? i.title : shortOrderRef(i.kind === "RETURN" ? i.title : (i.reference ?? i.title)) });
     return i.title;
@@ -299,6 +302,10 @@ export default function InboxPage() {
   const metaOf = (i: InboxRow, m: MarketItem | undefined) => {
     if (i.kind === "RETURN") return i.reference ?? v.kinds.RETURN;
     if (i.kind === "INVOICE") return i.deadline ? interpolate(v.invoiceDue, { date: formatDate(i.deadline, { locale }) }) : v.kinds.INVOICE;
+    if (i.kind === "PART_ORDER" && i.preview) {
+      const more = i.preview.lines - 1;
+      return [interpolate(v.titles.PART_ORDER, { number: shortOrderRef(i.reference ?? i.title) }), more > 0 ? pluralize(more, v.moreItems, locale) : null].filter(Boolean).join(" · ");
+    }
     if (!m) return t.business.inbox.kinds[i.kind];
     const lines = m.lineCount ?? 1;
     return [placeLabel(m, locale), lines > 1 ? pluralize(lines, v.lines, locale) : pluralize(m.quantity, v.pieces, locale)].filter(Boolean).join(" · ");
@@ -313,19 +320,21 @@ export default function InboxPage() {
         const m = i.kind === "PART_REQUEST" ? market.get(i.sourceId) : undefined;
         const Icon = KIND_ICON[i.kind];
         const meta = metaOf(i, m);
+        const photo = m?.images?.[0] ?? resolveImageUrl(i.preview?.image);
         return (
           <span className="flex items-center gap-3">
-            {m?.images?.[0] ? (
+            {photo ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={m.images[0]} alt="" className="size-10 shrink-0 rounded-lg bg-muted object-cover" loading="lazy" />
+              <img src={photo} alt="" className="size-10 shrink-0 rounded-lg bg-muted object-cover" loading="lazy" />
             ) : (
               <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
                 <Icon className="size-5" strokeWidth={1.75} aria-hidden="true" />
               </span>
             )}
             <span className="flex min-w-0 flex-col gap-0.5">
-              <span className="truncate font-semibold">{titleOf(i)}</span>
-              <span className="truncate text-xs font-normal text-muted-foreground">{meta}</span>
+              {/* On phone cards two lines, so «× 4» and «وصنفان آخران» are never cut off. */}
+              <span className="font-semibold max-md:line-clamp-2 md:truncate">{titleOf(i)}</span>
+              <span className="text-xs font-normal text-muted-foreground max-md:line-clamp-2 md:truncate">{meta}</span>
             </span>
           </span>
         );

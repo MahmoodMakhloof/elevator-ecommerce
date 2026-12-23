@@ -23,13 +23,11 @@ export function ProviderRow({ provider, onPress }: { provider: ProviderCard; onP
           </View>
           <View style={styles.titleRow}>
             <Icon name="shield-checkmark" size={14} color={theme.colors.success} />
-            <Text variant="small" tone="success">
-              {t(`services.kind.${p.kind}`)}
+            <Text variant="small" numberOfLines={1} style={styles.flex}>
+              <Text variant="small" tone="success">{t(`services.kind.${p.kind}`)}</Text>
+              {p.categories.length ? ` · ${p.categories.map((c) => localizedName(c, locale)).join(' · ')}` : ''}
             </Text>
           </View>
-          <Text variant="caption" tone="muted" numberOfLines={1}>
-            {p.categories.map((c) => localizedName(c, locale)).join(' · ')}
-          </Text>
           <TrustBadges trust={p.trust} />
           <View style={styles.titleRow}>
             {p.ratingCount > 0 ? (

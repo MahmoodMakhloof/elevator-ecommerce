@@ -42,8 +42,9 @@ export function BrowseSection({ categories: initial, featuredItems, brands }: { 
   const showBrands = brands.length >= 4;
 
   return (
-    <Band labelledBy="browse-title" className="bg-action-soft">
-      <SectionHead id="browse-title" title={c.browse.title} lead={c.browse.lead} link={{ href: "/categories", label: c.browse.allCategories }} />
+    // Continues the services' ground, right under them: the catalogue is the second thing on the page.
+    <Band labelledBy="browse-title" className="bg-background" inner="gap-6 pb-10 pt-8 lg:gap-8 lg:pb-12 lg:pt-12">
+      <SectionHead id="browse-title" title={c.browse.title} lead={c.browse.lead} link={{ href: "/categories", label: c.browse.allCategories }} compact />
 
       {/* «كتالوج مونترا» (design canvas): the categories as light tiles, each
           its real picture in a white frame and its name; three per row on
