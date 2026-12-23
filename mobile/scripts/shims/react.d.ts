@@ -44,6 +44,7 @@ declare module 'react' {
   export function useId(): string;
   export function useReducer<S, A>(reducer: (s: S, a: A) => S, initial: S): [S, Dispatch<A>];
   export function isValidElement(value: unknown): value is ReactElement;
+  export function createElement(type: any, props?: any, ...children: ReactNode[]): ReactElement;
   export function forwardRef<T, P = {}>(render: (props: P, ref: Ref<T>) => ReactNode): (props: P & { ref?: Ref<T> }) => ReactNode;
   export function memo<P>(component: (props: P) => ReactNode): (props: P) => ReactNode;
   export const Fragment: any;

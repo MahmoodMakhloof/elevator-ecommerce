@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { StyleSheet, Text as RNText, type StyleProp, type TextProps as RNTextProps, type TextStyle } from 'react-native';
+import { createElement, type ReactNode } from 'react';
+import { I18nManager, StyleSheet, Text as RNText, type StyleProp, type TextProps as RNTextProps, type TextStyle } from 'react-native';
 import { useFontFamily } from './fonts';
 import { useTheme, type ColorTokens, type Theme } from './theme';
 
@@ -102,12 +102,25 @@ export function toneColor(colors: ColorTokens, tone: TextTone, variant?: TextVar
 }
 
 /**
+ * «طلب رقم MO-20418 · 21 ديسمبر»: after a Latin code, the dot and the next number join its left-to-right
+ * run, so the row reads «طلب رقم 21 · MO-20418 ديسمبر». A direction mark on both sides of each dot keeps
+ * the parts in the order they were written (the same swap happens after an Arabic name in English).
+ */
+const DOT = ' · ';
+function keepOrder(children: ReactNode): ReactNode[] | null {
+  const parts = Array.isArray(children) ? (children as ReactNode[]) : [children];
+  if (!parts.some((c) => typeof c === 'string' && c.includes(DOT))) return null;
+  const mark = I18nManager.isRTL ? '\u200f' : '\u200e';
+  return parts.map((c) => (typeof c === 'string' ? c.split(DOT).join(`${mark}${DOT}${mark}`) : c));
+}
+
+/**
  * Themed text in Tajawal (family picked by weight — see fonts.ts). Alignment follows
  * the layout direction (natural). `includeFontPadding: false` (Android): Tajawal's
  * win-metrics padding is lopsided (≈0.37 em above, ≈0.02 em below), which pushes text
  * down in buttons and badges; the line heights above give the marks their room instead.
  */
-export function Text({ variant = 'body', tone = 'default', center, tabular, style, ...rest }: TextProps) {
+export function Text({ variant = 'body', tone = 'default', center, tabular, style, children, ...rest }: TextProps) {
   const theme = useTheme();
   const familyFor = useFontFamily();
   const base = variantStyle(theme, variant);
@@ -115,23 +128,23 @@ export function Text({ variant = 'body', tone = 'default', center, tabular, styl
   const weight = flat?.fontWeight ?? base.fontWeight;
   const family = flat?.fontFamily ? undefined : familyFor(weight as string);
   const fittedLineHeight = lineHeightFor(flat, base);
-  return (
-    <RNText
-      // Android 'highQuality' breaking measures Tajawal (and OEM system fonts) narrower than it
-      // draws, so the last word of a label wraps into a line the measured box cannot show
-      // (chips read «غير» for «غير متوفر»). 'simple' measures and draws the same lines.
-      textBreakStrategy="simple"
-      {...rest}
-      style={[
-        base,
-        { color: toneColor(theme.colors, tone, variant) },
-        center && { textAlign: 'center' },
-        tabular && { fontVariant: ['tabular-nums'] },
-        style,
-        fittedLineHeight ? { lineHeight: fittedLineHeight } : null,
-        // The family carries the weight; dropping fontWeight avoids Android's faux bold.
-        family ? { fontFamily: family, fontWeight: 'normal', includeFontPadding: false } : null,
-      ]}
-    />
-  );
+  const dotted = keepOrder(children);
+  const props: RNTextProps = {
+    // Android 'highQuality' breaking measures Tajawal (and OEM system fonts) narrower than it
+    // draws, so the last word of a label wraps into a line the measured box cannot show
+    // (chips read «غير» for «غير متوفر»). 'simple' measures and draws the same lines.
+    textBreakStrategy: 'simple',
+    ...rest,
+    style: [
+      base,
+      { color: toneColor(theme.colors, tone, variant) },
+      center && { textAlign: 'center' },
+      tabular && { fontVariant: ['tabular-nums'] },
+      style,
+      fittedLineHeight ? { lineHeight: fittedLineHeight } : null,
+      // The family carries the weight; dropping fontWeight avoids Android's faux bold.
+      family ? { fontFamily: family, fontWeight: 'normal', includeFontPadding: false } : null,
+    ],
+  };
+  return dotted ? createElement(RNText, props, ...dotted) : <RNText {...props}>{children}</RNText>;
 }
