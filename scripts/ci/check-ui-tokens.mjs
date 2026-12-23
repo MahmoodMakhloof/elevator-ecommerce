@@ -169,7 +169,6 @@ export const ALLOWLIST = {
   "frontend-client/components/studio/panels/ProGroup.tsx": ["offgrid"],
   "frontend-client/components/studio/panels/SizePanel.tsx": ["offgrid"],
   "frontend-client/components/studio/panels/WallsPanel.tsx": ["offgrid"],
-  "frontend-client/components/layout/UtilityBar.tsx": ["hexarb"], // WhatsApp brand green
   "frontend-client/components/studio/SpecSheet.tsx": ["hexarb"], // print sheet ink colours
   "frontend-client/components/trust/Stars.tsx": ["palette"],
   "frontend-client/components/wallet/WalletTopUpCard.tsx": ["offgrid"],
