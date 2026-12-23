@@ -3,7 +3,7 @@
  * customer and business apps): listing card, badges, seller line, price, safety
  * notice, contact / rating / report sheets, private documents.
  */
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Image, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { router, type Href } from 'expo-router';
 import {
@@ -33,18 +33,11 @@ import {
   type IconName,
   localizeCity,
 } from '@montra/core';
-import { useUsedGate } from './gate';
 import { SoldSheet } from './SoldSheet';
 
-/** Screens that need an account: returns the user (null while a guest is sent to sign-in). */
+/** Screens that need an account: the user, or null for a guest (the screen then shows <GuestGate />). */
 export function useSignedInUser() {
-  const user = useSession((s) => s.user);
-  const gate = useUsedGate();
-  useEffect(() => {
-    if (!user) gate();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user]);
-  return user;
+  return useSession((s) => s.user);
 }
 
 type Tone = 'neutral' | 'primary' | 'electric' | 'success' | 'warning' | 'danger';

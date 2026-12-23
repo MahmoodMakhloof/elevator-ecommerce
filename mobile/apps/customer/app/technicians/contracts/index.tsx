@@ -11,7 +11,7 @@ export default function MyContractsScreen() {
   const theme = useTheme();
   const signedIn = useSession((s) => s.status === 'signedIn');
   const list = usePagedList((page, signal) => contractsApi.myContracts({ page }, signal), [], { enabled: signedIn });
-  if (!signedIn) return <Screen><GuestGate /></Screen>;
+  if (!signedIn) return <Screen><GuestGate title={t('contracts.screens.mine')} /></Screen>;
 
   return (
     <Screen padded={false}>

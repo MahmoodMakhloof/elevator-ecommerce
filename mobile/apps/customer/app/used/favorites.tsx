@@ -11,7 +11,7 @@ export default function UsedFavoritesScreen() {
   const { t } = useI18n();
   const user = useSignedInUser();
   const list = usePagedList((page, signal) => usedApi.favorites({ page, limit: 20 }, signal), [user?.id], { enabled: !!user });
-  if (!user) return <GuestGate />;
+  if (!user) return <GuestGate title={t('used.favorites.title')} />;
   if (list.loading && !list.items.length) return <ListSkeleton />;
   if (list.error && !list.items.length) return <ErrorState error={list.error} onRetry={list.reload} />;
   return (

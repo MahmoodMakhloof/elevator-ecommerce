@@ -11,7 +11,7 @@
  */
 import { useCallback, useState, type ReactNode } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { Stack, router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
+import { Stack, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
 import {
   Button,
   Chip,
@@ -36,7 +36,7 @@ import {
   usedApi,
 } from '@montra/core';
 import { ListingCard, UsedLinks, UsedSideSwitch, useCategoryName, useUsedCategories, type UsedSide } from '../../src/features/used/kit';
-import { useUsedGate } from '../../src/features/used/gate';
+import { useUsedGo } from '../../src/features/used/gate';
 
 type Sort = 'newest' | 'priceAsc' | 'priceDesc';
 const SORTS: Sort[] = ['newest', 'priceAsc', 'priceDesc'];
@@ -54,14 +54,9 @@ const SELL_STATUSES: usedApi.ListingStatus[] = ['ACTIVE', 'PENDING_REVIEW', 'RES
 
 export default function UsedHomeScreen() {
   const { t } = useI18n();
-  const gate = useUsedGate();
+  const go = useUsedGo();
   const params = useLocalSearchParams<{ side?: string }>();
   const [side, setSide] = useState<UsedSide>(params.side === 'sell' ? 'sell' : 'buy');
-
-  const go = (href: Href) => {
-    if (!gate()) return;
-    router.push(href);
-  };
 
   return (
     <Screen

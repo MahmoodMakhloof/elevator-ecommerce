@@ -33,7 +33,7 @@ export default function ContractScreen() {
   const { t } = useI18n();
   const signedIn = useSession((s) => s.status === 'signedIn');
   const { data, error, loading, refreshing, refresh, reload, setData } = useApi((signal) => contractsApi.getContract(String(id), signal), [id], { enabled: signedIn });
-  if (!signedIn) return <Screen><GuestGate /></Screen>;
+  if (!signedIn) return <Screen><GuestGate title={t('contracts.screens.detail')} /></Screen>;
   if (loading && !data) return <DetailSkeleton />;
   if (error || !data) return <ErrorState error={error} onRetry={reload} />;
   return (

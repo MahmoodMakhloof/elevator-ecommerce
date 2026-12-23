@@ -22,7 +22,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import {
   Button,
   Chip,
@@ -35,6 +35,7 @@ import {
   Screen,
   Text,
   errorMessage,
+  isSignedIn,
   localizedName,
   pickImages,
   pilotApi,
@@ -215,6 +216,14 @@ export default function RequestNewScreen() {
       setSubmitting(false);
     }
   }, [draft, clear, t]);
+
+  // Back from the sign-in without an account: the pending "send" is dropped, so signing in later
+  // (to attach a file, say) does not send the request on its own.
+  useFocusEffect(
+    useCallback(() => {
+      if (!isSignedIn()) setSendWhenReady(false);
+    }, []),
+  );
 
   // Continue a pending "send" once signed in and every photo is uploaded.
   useEffect(() => {

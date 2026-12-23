@@ -35,14 +35,13 @@ import {
   usedApi,
   type PickedImage,
 } from '@montra/core';
+import { GuestGate } from '../../src/components/GuestGate';
 import { UsedFiles, useCategoryName, useUsedCategories } from '../../src/features/used/kit';
-import { useUsedGate } from '../../src/features/used/gate';
 
 export default function UsedListingFormScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const editing = !!id;
   const { t, locale } = useI18n();
-  const gate = useUsedGate();
   const user = useSession((s) => s.user);
   const elig = useApi((signal) => usedApi.eligibility(signal), [user?.id], { enabled: !!user });
   const existing = useApi((signal) => usedApi.listing(String(id), signal), [id, user?.id], { enabled: editing && !!user });
@@ -72,12 +71,6 @@ export default function UsedListingFormScreen() {
   const [saving, setSaving] = useState(false);
   const regions = useRegions(countryCode);
 
-  // Guests are sent to sign-in once (customer app); the business app is always signed in.
-  useEffect(() => {
-    if (!user) gate();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user]);
-
   useEffect(() => {
     const l = existing.data;
     if (!l) return;
@@ -98,7 +91,7 @@ export default function UsedListingFormScreen() {
     setDocuments(l.documents);
   }, [existing.data]);
 
-  if (!user) return <Loading />;
+  if (!user) return <GuestGate title={t('used.form.titleNew')} />;
   if (elig.loading || (editing && existing.loading)) return <Loading />;
   if (elig.error) return <ErrorState error={elig.error} onRetry={elig.reload} />;
   if (editing && existing.error) return <ErrorState error={existing.error} onRetry={existing.reload} />;

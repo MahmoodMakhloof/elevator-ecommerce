@@ -8,7 +8,7 @@
  * Secondary method: «الدخول بالبريد الإلكتروني» (text button under the number) → (auth)/sign-in-email
  * (email + password sign-in or sign-up, same continuation). Phone stays the default.
  * Params: `returnTo`, `from` (requireAuth), `role` (A-Welcome's answer).
- * Android back: the code step goes back to the number; on the number step it closes as the header does.
+ * Android back is the header button: the code step goes back to the number, the number step closes.
  * A-Phone carries one reassurance line (premium ق١٠), next to the button.
  */
 
@@ -84,9 +84,8 @@ export default function SignInScreen() {
     else finish(flow);
   };
 
-  // Android back on the code step returns to the number (same as «تعديل»), not out of the modal.
+  // Android back does what the header button does: code → number (same as «تعديل») → out of the modal.
   useHardwareBack(() => {
-    if (otp.step !== 'code') return false;
     back();
     return true;
   });

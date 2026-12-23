@@ -26,6 +26,7 @@ import {
   useI18n,
   usedApi,
 } from '@montra/core';
+import { GuestGate } from '../../../src/components/GuestGate';
 import { ContactSheet, RateSheet, ReportSheet, SellerLine, useCategoryName, usePriceLabel, useSignedInUser, type ReportTarget } from '../../../src/features/used/kit';
 
 export default function WantedDetailScreen() {
@@ -43,7 +44,8 @@ export default function WantedDetailScreen() {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
 
-  if (!user || (loading && !w)) return <Loading />;
+  if (!user) return <GuestGate title={t('used.wanted.title')} />;
+  if (loading && !w) return <Loading />;
   if (error && !w) return <ErrorState error={error} onRetry={reload} />;
   if (!w) return null;
 

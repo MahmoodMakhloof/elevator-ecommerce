@@ -73,7 +73,7 @@ export default function MyJobScreen() {
   const [jobSheet, setJobSheet] = useState<'close' | 'cancel' | null>(null);
   const [contractOffer, setContractOffer] = useState<servicesApi.JobOffer | null>(null);
 
-  if (!signedIn) return <Screen><GuestGate /></Screen>;
+  if (!signedIn) return <Screen><GuestGate title={t('services.screens.job')} /></Screen>;
   if (loading && !job) return <Screen padded={false}><DetailSkeleton blocks={3} /></Screen>;
   if (error || !job) return <Screen padded={false}><ErrorState error={error} onRetry={reload} /></Screen>;
 
