@@ -164,6 +164,17 @@ describe('ChatService — the answer is checked before it is sent', () => {
     expect((await ask('عايز كالون باب')).reply).toBe(PRICE_UNSURE_REPLY.ar.none);
   });
 
+  it('never tells a customer there is none when the search found it: the matches go instead', async () => {
+    tools.searchParts.mockResolvedValue([part]);
+    llm.generate
+      .mockResolvedValueOnce({ toolCalls: [{ name: 'search_parts', args: { query: 'كالون باب' }, id: 's1' }] })
+      .mockResolvedValueOnce({ text: 'آسف، مافيش كالون من ده في الكتالوج دلوقتي.' });
+    const res = await ask('عندكم كالون باب؟');
+    expect(llm.generate).toHaveBeenCalledTimes(2);
+    expect(res.reply).toBe(PRICE_UNSURE_REPLY.ar.found);
+    expect(res.parts.map((p) => p.itemId)).toEqual(['i1']);
+  });
+
   it('does not push a question about work into the catalogue', async () => {
     llm.generate.mockResolvedValueOnce({ text: 'التركيب بـ 400 ألف جنيه.' }).mockResolvedValueOnce({ text: 'السعر بيحدده الفني بعد المعاينة. أطلب لك عروض؟' });
     expect((await ask('تركيب اسانسير 6 أدوار بكام')).reply).toBe('السعر بيحدده الفني بعد المعاينة. أطلب لك عروض؟');

@@ -1,4 +1,4 @@
-import { correctionFor, dropSentences, hasProblems, knownFacts, moneyIn, plainPunctuation, reviewReply, stripForeign } from './reply-guard';
+import { correctionFor, deniesWhatWasFound, dropSentences, hasProblems, knownFacts, moneyIn, plainPunctuation, reviewReply, stripForeign } from './reply-guard';
 import { greetingReply } from './greeting';
 
 /** Answers the live assistant gave on 2026-12-24 (the first one is the owner's report). */
@@ -131,6 +131,39 @@ describe('reviewReply — dialect', () => {
     const p = reviewReply('إيه رأيك نشوف المكان دلوقتي؟ الوشوش كتير والموتور شغال كويس.', facts());
     expect(p.dialect).toEqual([]);
     expect(hasProblems(p)).toBe(false);
+  });
+});
+
+describe('deniesWhatWasFound', () => {
+  const rope = { name: 'Wire rope 8 mm', nameAr: 'واير 8 مم إيطالي', price: 95 };
+
+  it('sees the live answer that said there is none, with one on the table', () => {
+    expect(deniesWhatWasFound('آسف، مافيش واير 8 مم في الكتالوج دلوقتي. لو عايز تطلب عرض سعر من التجار، أقدر أساعدك في كده.', [rope])).toBe(true);
+    expect(deniesWhatWasFound('القطعة دي غير متوفرة حاليًا.', [rope])).toBe(true);
+    expect(deniesWhatWasFound('معندناش واير 8 مم.', [rope])).toBe(true);
+    expect(deniesWhatWasFound('Sorry, we do not have an 8 mm rope.', [rope])).toBe(true);
+  });
+
+  it('nothing was found: the denial is true', () => {
+    expect(deniesWhatWasFound('مافيش واير 8 مم في الكتالوج دلوقتي.', [])).toBe(false);
+  });
+
+  it('an answer that offers what was found may say what is missing', () => {
+    expect(deniesWhatWasFound('مافيش 10 مم في الكتالوج، لكن عندنا واير 8 مم إيطالي.', [rope])).toBe(false);
+    expect(deniesWhatWasFound('المقاس ده مش متوفر، الأقرب ليه بـ 95 ج.م.', [rope])).toBe(false);
+  });
+
+  it('«مفيش مشكلة» and «مفيش رسوم» deny nothing', () => {
+    expect(deniesWhatWasFound('مفيش مشكلة، ابعتلي صورة القطعة.', [rope])).toBe(false);
+    expect(deniesWhatWasFound('مفيش أي رسوم على طلب عرض السعر.', [rope])).toBe(false);
+  });
+
+  it('a part with no price yet is not a missing part', () => {
+    const asked = { name: 'Traction machine', nameAr: 'ماكينة جيرلس', price: 0 };
+    expect(deniesWhatWasFound('السعر مش متوفر دلوقتي، أطلب لك عرض سعر من التجار؟', [asked])).toBe(false);
+    expect(deniesWhatWasFound('سعرها غير متاح أونلاين، التاجر بيحدده.', [asked])).toBe(false);
+    expect(deniesWhatWasFound('مفيش سعر محدد ليها دلوقتي.', [asked])).toBe(false);
+    expect(deniesWhatWasFound('مفيش شحن متاح للعنوان ده.', [asked])).toBe(false);
   });
 });
 
