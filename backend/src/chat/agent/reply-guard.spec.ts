@@ -52,6 +52,12 @@ describe('reviewReply — prices', () => {
     expect(reviewReply(INVENTED, facts(['عايز كالون باب'])).prices).toEqual([280, 410, 390]);
   });
 
+  it('a number inside a word or a model is not money', () => {
+    expect(moneyIn('el se3r 3ard se3r men el togar, price 3ard')).toEqual([]);
+    expect(moneyIn('سعر AK3 وSM180 بعرض سعر من التجار. price 10mm')).toEqual([]);
+    expect(moneyIn('be 500 geneh, 650 gneh, price 700')).toEqual([500, 650, 700]);
+  });
+
   it('finds them however the currency is spelled', () => {
     expect(reviewReply(INVENTED_AGAIN, facts(['عايز كالون باب'])).prices).toEqual([1200, 950, 1500]);
     expect(moneyIn('950 جنية، 960 جنيها، 970 جنيهات، ٩٨٠ جنيه، 990ج، 1،200 ج.م، سعر 1300')).toEqual([950, 960, 970, 980, 990, 1200, 1300]);
@@ -170,13 +176,15 @@ describe('deniesWhatWasFound', () => {
 
 describe('correctionFor', () => {
   it('names what is wrong in the language of the answer, and sends price questions to the catalogue', () => {
-    const ar = correctionFor({ foreign: ['告诉我'], prices: [280], claims: ['لقيت'], dialect: ['شنو'] }, INVENTED);
+    const ar = correctionFor({ foreign: ['告诉我'], prices: [280], claims: ['لقيت'], dialect: ['شنو'], denied: ['كالون باب بنز'] }, INVENTED);
     expect(ar).toContain('告诉我');
     expect(ar).toContain('280');
     expect(ar).toContain('شنو');
     expect(ar).toContain('search_parts');
-    const en = correctionFor({ foreign: ['电机'], prices: [], claims: [], dialect: [] }, 'The motor is a 电机.');
+    expect(ar).toContain('كالون باب بنز');
+    const en = correctionFor({ foreign: ['电机'], prices: [], claims: [], dialect: [], denied: ['Door lock'] }, 'The motor is a 电机.');
     expect(en).toContain('English only');
+    expect(en).toContain('the search returned: Door lock');
   });
 });
 

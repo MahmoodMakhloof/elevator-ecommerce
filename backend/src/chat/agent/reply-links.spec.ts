@@ -20,6 +20,14 @@ describe('linksToCards', () => {
     expect(run('من هنا:\nالمعادي').text).toBe('من هنا:\nالمعادي');
   });
 
+  it('a sentence that goes on after its link keeps no colon', () => {
+    const r = run(`تقدر تبيع الموتور من هنا: [رابط](${S}/used/new) — هتحتاج تسجّل.`);
+    expect(r.text).toBe('تقدر تبيع الموتور من هنا — هتحتاج تسجّل.');
+    expect(r.cards).toEqual([{ kind: 'link', title: 'أضف إعلان مستعمل', link: { web: '/used/new', app: '/used/new' } }]);
+    expect(run(`ابعتها من هنا: ${S}/cart/quote.`).cards[0]).toMatchObject({ title: 'ابعت طلب عروض الأسعار', link: { app: '/shop/quote' } });
+    expect(run(`تابعها من ${S}/technicians/contracts`).cards[0]).toMatchObject({ link: { app: '/technicians/contracts' } });
+  });
+
   it('inside a sentence its words stay', () => {
     const r = run(`تقدر تشوف [دليل الأوفرلود](${S}/guides/الأوفرلود) وتكلمنا.`);
     expect(r.text).toBe('تقدر تشوف دليل الأوفرلود وتكلمنا.');

@@ -85,6 +85,8 @@ export const links = {
   order: (id: string): CardLink => ({ web: `/orders/${enc(id)}`, app: `/shop/orders/${enc(id)}` }),
   orders: (): CardLink => ({ web: '/orders', app: '/shop/orders' }),
   cart: (): CardLink => ({ web: '/cart', app: '/shop/cart' }),
+  /** The cart's parts without a price, sent to the traders as one request. */
+  quoteCart: (): CardLink => ({ web: '/cart/quote', app: '/shop/quote' }),
   checkout: (): CardLink => ({ web: '/checkout', app: '/shop/checkout' }),
   request: (id: string): CardLink => ({ web: `/market/requests/${enc(id)}`, app: `/request/${enc(id)}` }),
   requests: (): CardLink => ({ web: '/market/requests', app: '/requests' }),

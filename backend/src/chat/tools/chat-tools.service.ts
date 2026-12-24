@@ -259,6 +259,14 @@ export class ChatToolsService {
     const pricing = await this.pricing
       .getItemPrice(item.id)
       .catch(() => ({ finalPrice: 0, selectedSupplierId: undefined, stockAvailability: { totalStock: 0, lowestLeadTime: 999 } }));
+    // No price: it joins the cart's quote list («اطلب عروض أسعار»), which goes to the traders as one request.
+    if (!(pricing.finalPrice > 0)) {
+      return {
+        ok: true,
+        message: `${item.nameAr ?? item.name} اتضافت لقايمة «اطلب عروض أسعار» في السلة. العميل بيفتحها ويبعت الطلب للتجار، والطلب مجاني.`,
+        action: { type: 'add_to_cart', itemId: item.id, price: 0, quantity },
+      };
+    }
     if ((pricing.stockAvailability?.totalStock ?? 0) <= 0) {
       return { ok: false, message: `${item.nameAr ?? item.name} مش متوفر في المخزون حالياً.` };
     }
@@ -268,7 +276,7 @@ export class ChatToolsService {
       action: {
         type: 'add_to_cart',
         itemId: item.id,
-          price: pricing.finalPrice,
+        price: pricing.finalPrice,
         quantity,
       },
     };
