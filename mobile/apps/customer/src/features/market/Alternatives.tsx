@@ -23,7 +23,7 @@ export function Alternatives({ request }: { request: PartRequestDetail }) {
       {data.store.map((m) => (
         <Card key={`${m.line}-${m.item.id}`}>
           <View style={styles.row}>
-            {m.item.image ? <Image source={{ uri: assetUrl(m.item.image) ?? undefined }} style={[styles.thumb, { borderRadius: theme.radius.sm }]} /> : null}
+            {m.item.image ? <Image source={{ uri: assetUrl(m.item.image) ?? undefined }} style={[styles.thumb, { borderRadius: theme.radius.sm, backgroundColor: theme.colors.photo }]} /> : null}
             <View style={styles.flex}>
               <Text variant="bodyStrong" numberOfLines={2}>{(locale === 'ar' ? m.item.nameAr : null) || m.item.name}</Text>
               <Text variant="small" tone="success">{t('market.alt.inStore', { price: formatMoney(m.item.price, m.item.currency, 2, locale) })}</Text>

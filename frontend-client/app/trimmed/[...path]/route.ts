@@ -4,6 +4,10 @@ import sharp from "sharp";
  * GET /trimmed/uploads/... — the upload at /uploads/... with its plain
  * (white) border cut off. See lib/media/trimmed.ts for why.
  *
+ * A picture without a background (the admin's picture studio) is put on white
+ * first: product photos sit on white in both themes, and link previews in
+ * WhatsApp and Facebook would otherwise paint its transparent parts black.
+ *
  * The file is fetched from the backend over the internal network (API_URL),
  * never from a caller-supplied host, and only under /uploads. next/image sits
  * in front of this route and keeps the optimised variants on disk, so each
@@ -46,7 +50,12 @@ export async function GET(
   let body: Buffer = original;
   let contentType = type;
   try {
-    body = await sharp(original)
+    // Two passes: within one, sharp trims before it flattens and finds no white border to cut.
+    const source = sharp(original);
+    const photo = (await source.metadata()).hasAlpha
+      ? sharp(await source.flatten({ background: "#ffffff" }).png({ compressionLevel: 1 }).toBuffer())
+      : source;
+    body = await photo
       .trim({ background: "#ffffff", threshold: 25 })
       .webp({ quality: 90 })
       .toBuffer();

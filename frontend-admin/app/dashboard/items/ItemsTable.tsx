@@ -126,30 +126,37 @@ export function ItemsTable({
                 </TableCell>
 
                 <TableCell>
-                  <div className="relative h-10 w-10 overflow-hidden rounded bg-muted">
+                  <Link
+                    href={`/dashboard/items/${item.id}`}
+                    tabIndex={-1}
+                    aria-hidden="true"
+                    className={`relative block size-12 overflow-hidden rounded ${image ? "bg-photo" : "bg-muted"}`}
+                  >
                     {image ? (
                       <Image
                         src={String(image)}
-                        alt={item.name}
+                        alt=""
                         fill
-                        sizes="40px"
-                        className="object-cover"
+                        sizes="48px"
+                        className="object-contain"
                       />
                     ) : (
-                      <div className="flex h-full items-center justify-center">
+                      <span className="flex h-full items-center justify-center">
                         <Package className="h-4 w-4 text-muted-foreground" />
-                      </div>
+                      </span>
                     )}
-                  </div>
+                  </Link>
                 </TableCell>
 
                 <TableCell>
-                  <div className="font-medium">{item.name}</div>
-                  {item.nameAr && (
-                    <div className="text-sm text-muted-foreground" dir="rtl">
-                      {item.nameAr}
-                    </div>
-                  )}
+                  <Link href={`/dashboard/items/${item.id}`} className="group block rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                    <span className="block font-medium group-hover:underline">{item.name}</span>
+                    {item.nameAr && (
+                      <span className="block text-sm text-muted-foreground" dir="rtl">
+                        {item.nameAr}
+                      </span>
+                    )}
+                  </Link>
                 </TableCell>
 
                 <TableCell>

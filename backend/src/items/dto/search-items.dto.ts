@@ -75,6 +75,11 @@ export class SearchItemsDto {
   @IsBoolean()
   orphanCategory?: boolean;
 
+  @ApiPropertyOptional({ enum: ['studio', 'plain'], description: 'studio: has a professional picture (image-studio); plain: does not yet' })
+  @IsOptional()
+  @IsIn(['studio', 'plain'])
+  pictures?: 'studio' | 'plain';
+
   @ApiPropertyOptional({ enum: ITEM_SORT_FIELDS, default: 'createdAt' })
   @IsOptional()
   @IsIn(ITEM_SORT_FIELDS as unknown as string[])

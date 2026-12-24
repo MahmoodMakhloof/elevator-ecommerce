@@ -95,7 +95,7 @@ export function NewEquivalentLink({ listingId }: { listingId: string }) {
       >
         {item.image ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={assetUrl(item.image)} alt={name} className="size-16 shrink-0 rounded-sm bg-surface-sunken object-cover" loading="lazy" />
+          <img src={assetUrl(item.image)} alt={name} className="size-16 shrink-0 rounded-sm bg-photo object-contain" loading="lazy" />
         ) : null}
         <div className="min-w-0 flex-1">
           <p className="text-sm font-bold text-success">{c.L("متوفر جديد في المتجر", "Available new in the store")}</p>

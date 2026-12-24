@@ -143,7 +143,7 @@ export default function EditItemPage() {
       );
 
       toast.success("تم تحديث الصنف بنجاح");
-      router.push("/dashboard/items");
+      router.push(`/dashboard/items/${itemId}`);
     } catch (error) {
       console.error("Error updating item:", error);
       toast.error(`تعذّر تحديث الصنف: ${apiErrorText(error)}`);
@@ -155,7 +155,7 @@ export default function EditItemPage() {
   if (loading || loadError || !item) {
     return (
       <div>
-        <PageHeader title="تعديل الصنف" backHref="/dashboard/items" backLabel="الأصناف" />
+        <PageHeader title="تعديل الصنف" backHref={`/dashboard/items/${itemId}`} backLabel="الصنف" />
         {loading ? (
           <LoadingState variant="detail" />
         ) : (
@@ -174,8 +174,8 @@ export default function EditItemPage() {
       <PageHeader
         title="تعديل الصنف"
         description="تحديث بيانات الصنف"
-        backHref="/dashboard/items"
-        backLabel="الأصناف"
+        backHref={`/dashboard/items/${itemId}`}
+        backLabel="الصنف"
       />
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
@@ -444,7 +444,7 @@ export default function EditItemPage() {
 
         <div className="flex justify-end gap-2">
           <Button variant="outline" type="button" asChild>
-            <Link href="/dashboard/items">إلغاء</Link>
+            <Link href={`/dashboard/items/${itemId}`}>إلغاء</Link>
           </Button>
           <Button type="submit" disabled={saving}>
             {saving ? (

@@ -27,6 +27,12 @@ describe('ItemsAdminService.buildWhere', () => {
     expect(where.brandId).toBeNull();
   });
 
+  it('separates the products that have a professional picture from those that still need one', async () => {
+    expect((await service.buildWhere({ pictures: 'plain' } as any)).studioImage).toBeNull();
+    expect((await service.buildWhere({ pictures: 'studio' } as any)).studioImage).toEqual({ not: null });
+    expect(await service.buildWhere({} as any)).not.toHaveProperty('studioImage');
+  });
+
   it('still matches the free-text brand column in search', async () => {
     const where = await service.buildWhere({ search: 'EGEC' } as any);
     expect(where.OR).toContainEqual({ brand: { contains: 'EGEC' } });

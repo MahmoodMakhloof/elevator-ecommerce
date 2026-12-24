@@ -69,6 +69,7 @@ export interface Category {
   slug: string;
   description?: string;
   descriptionAr?: string;
+  image?: string | null;
   parentId?: string;
   parent?: Category;
   children?: Category[];
@@ -367,6 +368,9 @@ export interface Item {
   brandRef?: Brand | null;
   specifications?: Record<string, any>;
   images?: string[];
+  /** Which of `images` was made in the picture studio; null: none yet. */
+  studioImage?: string | null;
+  slug?: string | null;
   minStock?: number;
   /** Hidden from the storefront when false. Existing orders are unaffected. */
   isActive: boolean;
@@ -377,6 +381,19 @@ export interface Item {
   weight?: number; // kg
   createdAt: string;
   updatedAt: string;
+}
+
+/** GET /items/:id — one product with the suppliers who sell it, cheapest first. */
+export interface ItemDetails extends Item {
+  supplierListings: Array<{
+    id: string;
+    supplierPrice: string | number;
+    stock: number;
+    reservedStock: number;
+    status: "ACTIVE" | "INACTIVE" | "PENDING_REVIEW";
+    updatedAt: string;
+    supplier: { id: string; companyName: string };
+  }>;
 }
 
 /** Envelope returned by the paged admin endpoints. */
@@ -409,6 +426,8 @@ export interface ItemSearchParams {
   orphanCategory?: boolean;
   /** A brand id, or the literal "none" for products with no brand linked. */
   brandId?: string;
+  /** studio: has a professional picture; plain: still needs one. */
+  pictures?: "studio" | "plain";
   sortBy?: ItemSortField;
   sortDir?: "asc" | "desc";
 }

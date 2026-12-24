@@ -244,7 +244,7 @@ function MarketRequestView() {
         <div className="flex items-start gap-3 rounded-md bg-surface p-3" aria-label={v11.catalogTitle}>
           {req.catalogItem.image ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={resolveAssetUrl(req.catalogItem.image) ?? req.catalogItem.image} alt="" className="size-16 shrink-0 rounded-sm bg-card object-contain p-1" />
+            <img src={resolveAssetUrl(req.catalogItem.image) ?? req.catalogItem.image} alt="" className="size-16 shrink-0 rounded-sm bg-photo object-contain p-1" />
           ) : (
             <span aria-hidden className="grid size-16 shrink-0 place-items-center rounded-sm bg-card text-muted-foreground">
               <Package className="size-6" strokeWidth={1.5} />

@@ -109,6 +109,10 @@ export class ItemsAdminService {
       where.category = { parentId: null };
     }
 
+    if (dto.pictures) {
+      where.studioImage = dto.pictures === 'studio' ? { not: null } : null;
+    }
+
     return where;
   }
 
@@ -142,6 +146,31 @@ export class ItemsAdminService {
     ]);
 
     return { data, total, page, limit };
+  }
+
+  /** One product for its admin page: its data, where it sits, and which suppliers sell it (cheapest first). */
+  async details(id: string) {
+    const item = await this.prisma.item.findUnique({
+      where: { id },
+      include: {
+        category: { include: { parent: true } },
+        brandRef: true,
+        supplierListings: {
+          orderBy: { supplierPrice: 'asc' },
+          select: {
+            id: true,
+            supplierPrice: true,
+            stock: true,
+            reservedStock: true,
+            status: true,
+            updatedAt: true,
+            supplier: { select: { id: true, companyName: true } },
+          },
+        },
+      },
+    });
+    if (!item) throw new NotFoundException('Item not found');
+    return item;
   }
 
   /**

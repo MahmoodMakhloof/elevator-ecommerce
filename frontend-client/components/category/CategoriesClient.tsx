@@ -16,6 +16,7 @@ import { ErrorState } from "@/components/ui/error-state";
 import type { Category } from "@/lib/types";
 import { ArrowRight, ChevronRight, Package, FolderOpen } from "lucide-react";
 import { categoryPath } from "@/lib/seo/site";
+import { cn } from "@/lib/utils";
 
 /**
  * Interactive categories grid. Categories are resolved server-side and passed
@@ -132,7 +133,7 @@ export function CategoriesClient({
                 {/* Imagery / icon panel */}
                 <Link
                   href={categoryPath(category)}
-                  className="relative block aspect-[16/10] w-full overflow-hidden bg-scrim text-scrim-foreground"
+                  className={cn("relative block aspect-[16/10] w-full overflow-hidden text-scrim-foreground", category.image && !brokenImages.has(category.id) ? "bg-photo" : "bg-scrim")}
                   aria-label={name(category)}
                 >
                   {category.image && !brokenImages.has(category.id) ? (

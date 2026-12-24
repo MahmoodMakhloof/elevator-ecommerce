@@ -56,7 +56,7 @@ export async function RelatedParts({ keywords }: { keywords: string[] }) {
               <img
                 src={it.images[0]}
                 alt={it.nameAr ?? it.name}
-                className="mb-2 h-24 w-full rounded object-cover"
+                className="mb-2 h-24 w-full rounded bg-photo object-contain"
               />
             )}
             <div className="line-clamp-2 text-sm font-semibold">

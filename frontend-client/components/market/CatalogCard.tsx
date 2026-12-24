@@ -45,7 +45,7 @@ export function CatalogCard({
   return (
     <div className={cn("flex items-start gap-3", className)}>
       {image ? (
-        <Img src={image.startsWith("/") ? trimmedSrc(image) : image} frameClassName="size-16 shrink-0 rounded-sm" className="object-contain p-1" />
+        <Img src={image.startsWith("/") ? trimmedSrc(image) : image} frameClassName="size-16 shrink-0 rounded-sm bg-photo" className="object-contain p-1" />
       ) : (
         <span aria-hidden className="grid size-16 shrink-0 place-items-center rounded-sm bg-well text-muted-foreground">
           <Package className="size-6" strokeWidth={1.5} />

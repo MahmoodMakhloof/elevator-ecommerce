@@ -584,7 +584,7 @@ function ItemThumb({ src, alt }: { src: string | null; alt: string }) {
       alt={alt}
       loading="lazy"
       onError={() => setFailed(true)}
-      className="size-11 shrink-0 rounded border border-border bg-card object-contain"
+      className="size-11 shrink-0 rounded border border-border bg-photo object-contain"
     />
   );
 }

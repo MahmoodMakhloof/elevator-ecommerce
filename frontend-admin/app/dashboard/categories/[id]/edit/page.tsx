@@ -37,9 +37,6 @@ const categorySchema = z.object({
 
 type CategoryFormData = z.infer<typeof categorySchema>;
 
-const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
-const ACCEPTED_IMAGE_TYPES = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
-
 export default function EditCategoryPage() {
   const params = useParams();
   const router = useRouter();
@@ -49,9 +46,6 @@ export default function EditCategoryPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<unknown>(null);
   const [saving, setSaving] = useState(false);
-  const [imageFile, setImageFile] = useState<File | null>(null);
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
-  const [uploadingImage, setUploadingImage] = useState(false);
 
   const {
     register,
@@ -82,17 +76,6 @@ export default function EditCategoryPage() {
       setValue("description", data.description || "");
       setValue("descriptionAr", data.descriptionAr || "");
       setValue("parentId", data.parentId || "");
-      
-      // Set image preview if exists
-      const imagePath = (data as { image?: string | null }).image;
-      if (imagePath) {
-        if (imagePath.startsWith("/uploads/")) {
-          const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4422";
-          setImagePreview(apiBaseUrl.replace("/api/v1", "") + imagePath);
-        } else {
-          setImagePreview(imagePath);
-        }
-      }
     } catch (error) {
       console.error("Error loading category:", error);
       setLoadError(error);
@@ -110,50 +93,9 @@ export default function EditCategoryPage() {
     }
   };
 
-  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    if (!ACCEPTED_IMAGE_TYPES.includes(file.type)) {
-      toast.error("الصور المسموحة: JPG وPNG وWebP فقط.");
-      return;
-    }
-
-    if (file.size > MAX_FILE_SIZE) {
-      toast.error("يجب ألا يتجاوز حجم الصورة 5 ميجابايت.");
-      return;
-    }
-
-    setImageFile(file);
-    setImagePreview(URL.createObjectURL(file));
-  };
-
-  const removeImage = () => {
-    setImageFile(null);
-    setImagePreview(null);
-  };
-
   const onSubmit = async (data: CategoryFormData) => {
     setSaving(true);
     try {
-      let imageUrl: string | undefined = imagePreview || undefined;
-
-      // Upload image if a new file is selected
-      if (imageFile) {
-        setUploadingImage(true);
-        try {
-          const uploadResult = await apiClient.uploadImage(imageFile);
-          imageUrl = uploadResult?.url || uploadResult;
-        } catch (uploadError) {
-          console.error("Failed to upload image:", uploadError);
-          toast.error("تعذّر رفع الصورة");
-          setUploadingImage(false);
-          return;
-        } finally {
-          setUploadingImage(false);
-        }
-      }
-
       // Ensure slug is provided
       const slug = data.slug || data.name
         .toLowerCase()
@@ -170,10 +112,9 @@ export default function EditCategoryPage() {
         description: data.description,
         descriptionAr: data.descriptionAr,
         parentId: data.parentId || undefined,
-        image: imageUrl,
       });
       toast.success("تم تحديث التصنيف بنجاح");
-      router.push("/dashboard/categories");
+      router.push(`/dashboard/categories/${id}`);
     } catch (error) {
       toast.error(`تعذّر تحديث التصنيف: ${apiErrorText(error)}`);
     } finally {
@@ -187,8 +128,8 @@ export default function EditCategoryPage() {
       <div>
         <PageHeader
           title="تعديل التصنيف"
-          backHref="/dashboard/categories"
-          backLabel="التصنيفات"
+          backHref={`/dashboard/categories/${id}`}
+          backLabel="التصنيف"
         />
         {loading ? (
           <LoadingState variant="detail" />
@@ -208,8 +149,8 @@ export default function EditCategoryPage() {
       <PageHeader
         title="تعديل التصنيف"
         description="تحديث بيانات التصنيف"
-        backHref="/dashboard/categories"
-        backLabel="التصنيفات"
+        backHref={`/dashboard/categories/${id}`}
+        backLabel="التصنيف"
       />
 
       <Section title="بيانات التصنيف">
@@ -273,12 +214,12 @@ export default function EditCategoryPage() {
             </div>
 
             <div className="flex gap-2">
-              <Button type="submit" disabled={saving || uploadingImage}>
-                {saving || uploadingImage ? <ButtonLoading /> : <Save aria-hidden="true" />}
-                {saving || uploadingImage ? "جارٍ الحفظ..." : "حفظ التغييرات"}
+              <Button type="submit" disabled={saving}>
+                {saving ? <ButtonLoading /> : <Save aria-hidden="true" />}
+                {saving ? "جارٍ الحفظ..." : "حفظ التغييرات"}
               </Button>
               <Button type="button" variant="outline" asChild>
-                <Link href="/dashboard/categories">إلغاء</Link>
+                <Link href={`/dashboard/categories/${id}`}>إلغاء</Link>
               </Button>
             </div>
           </form>

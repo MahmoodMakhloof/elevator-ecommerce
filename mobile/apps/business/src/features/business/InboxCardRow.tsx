@@ -19,7 +19,7 @@ export function InboxThumb({ image, icon, size }: { image: string | null; icon: 
     <View
       style={[
         styles.thumb,
-        { width: size, height: size, borderRadius: size > 56 ? theme.radius.md : theme.radius.sm, backgroundColor: uri ? c.muted : c.actionSoft, borderColor: c.border, borderWidth: uri ? 1 : 0 },
+        { width: size, height: size, borderRadius: size > 56 ? theme.radius.md : theme.radius.sm, backgroundColor: uri ? c.photo : c.actionSoft, borderColor: c.border, borderWidth: uri ? 1 : 0 },
       ]}
     >
       {uri ? (

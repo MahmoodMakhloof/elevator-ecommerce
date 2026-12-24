@@ -41,21 +41,10 @@ import {
   type FaultStatus,
   type ImportReport,
 } from "@/lib/fault-codes";
+import { siteOrigin } from "@/lib/site-origin";
 import { useAsync } from "@/lib/use-async";
 
 const n = (v: number) => v.toLocaleString("ar-EG-u-nu-latn");
-/** The storefront's origin (api.<host> → <host>), as in cabin-catalog. */
-function siteOrigin(): string {
-  try {
-    const u = new URL(process.env.NEXT_PUBLIC_API_URL ?? "");
-    if (u.hostname.startsWith("api.")) return `${u.protocol}//${u.hostname.slice(4)}`;
-    if (u.hostname === "localhost" || u.hostname === "127.0.0.1") return `${u.protocol}//${u.hostname}:3004`;
-    return u.origin;
-  } catch {
-    return "https://montralift.com";
-  }
-}
-
 function saveBlob(name: string, blob: Blob) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);

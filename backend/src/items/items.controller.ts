@@ -132,9 +132,9 @@ export class ItemsController {
 
   @Get(':id')
   @Roles('ADMIN')
-  @ApiOperation({ summary: 'Get item by ID (Admin only)' })
+  @ApiOperation({ summary: 'Get item by ID, with its category path and supplier offers (Admin only)' })
   findOne(@Param('id') id: string) {
-    return this.itemsService.findOne(id);
+    return this.itemsAdminService.details(id);
   }
 
   @Patch(':id')

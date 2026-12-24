@@ -256,7 +256,7 @@ function MarketInbox() {
               >
                 {r.images?.[0] ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={r.images[0]} alt="" className="size-12 shrink-0 rounded-lg border bg-card object-contain" loading="lazy" />
+                  <img src={r.images[0]} alt="" className="size-12 shrink-0 rounded-lg border bg-photo object-contain" loading="lazy" />
                 ) : (
                   <span className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
                     <ImageOff className="size-5" strokeWidth={1.75} aria-hidden="true" />
@@ -295,7 +295,7 @@ function MarketInbox() {
                 <span className="flex items-center gap-3">
                   {r.images?.[0] ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={r.images[0]} alt="" className="size-10 shrink-0 rounded-lg bg-muted object-cover" loading="lazy" />
+                    <img src={r.images[0]} alt="" className="size-10 shrink-0 rounded-lg bg-photo object-cover" loading="lazy" />
                   ) : (
                     <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
                       <ImageOff className="size-5" strokeWidth={1.75} aria-hidden="true" />
