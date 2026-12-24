@@ -23,7 +23,18 @@ import {
 import type { ChatCard } from './agent/chat-cards';
 import { boundCards, links } from './agent/chat-cards';
 import type { AgentLocale } from './agent/agent-copy';
-import { AGENT_LIMITS, LLM_DOWN_REPLY, SALES_STYLE_RULES, STEP_LIMIT_REPLY, agentPromptFor, capToolResult } from './agent/agent-prompt';
+import {
+  AGENT_LIMITS,
+  LLM_DOWN_REPLY,
+  PRICE_UNSURE_REPLY,
+  SALES_STYLE_RULES,
+  STEP_LIMIT_REPLY,
+  UNCLEAR_REPLY,
+  agentPromptFor,
+  capToolResult,
+} from './agent/agent-prompt';
+import { correctionFor, dropSentences, hasProblems, knownFacts, plainPunctuation, reviewReply, stripForeign } from './agent/reply-guard';
+import { greetingReply } from './agent/greeting';
 import { t } from '../i18n/i18n';
 import { AssistantNotesService } from './learning/assistant-notes.service';
 
@@ -228,6 +239,8 @@ export class ChatService {
     // the summarizer failed) stay visible, so nothing is both hidden and
     // unsummarized. WhatsApp callers pass an already-windowed history.
     history = folded ? history.slice(toSummarize) : history.slice(-MAX_UNSUMMARIZED_TURNS);
+    // An earlier answer that slipped into another script would pull the next one the same way.
+    history = history.map((m) => (m.role === 'model' && m.text ? { ...m, text: stripForeign(m.text) } : m));
     let recentProducts = sanitizeRecentProducts(params.recentProducts ?? []);
 
     // Prompt order keeps the longest stable prefix cacheable:
@@ -250,10 +263,20 @@ export class ChatService {
     const cards: ChatCard[] = [];
     const lastUserText = [...params.messages].reverse().find((m) => m.role === 'user')?.text ?? '';
 
+    // What this turn's answer may quote: the conversation, the card and memory, and what the tools returned.
+    const said = params.messages.filter((m) => m.role === 'user').map((m) => m.text ?? '');
+    const given = [card, learned, buildMemoryBlock(summary, recentProducts), ...params.messages.filter((m) => m.role === 'model').map((m) => m.text ?? '')];
+    const toolData: unknown[] = [];
+    const review = (text: string) => reviewReply(text, knownFacts(said, given, toolData));
+
+    // Only a greeting, and nothing said before it: the fixed answer, with no model call.
+    const business = params.account?.role === 'TRADER' || params.account?.role === 'CABIN_MANUFACTURER';
+    const greeting = params.messages.length === 1 && !summary && !params.messages[0].image ? greetingReply(params.messages[0].text, { locale, business }) : null;
+
     let turn: Awaited<ReturnType<LlmService['generate']>>;
     let llmFailed = false;
     try {
-      turn = await this.llm.generate({ system, history, tools: toolDecls });
+      turn = greeting ? { text: greeting } : await this.llm.generate({ system, history, tools: toolDecls });
     } catch (err) {
       // WhatsApp keeps its own failure handling (hand-over to staff).
       if (channel !== 'web') throw err;
@@ -269,9 +292,24 @@ export class ChatService {
 
     let toolCallCount = 0;
     let stoppedEarly = false;
-    for (let i = 0; i < MAX_ITERATIONS && turn.toolCalls?.length; i++) {
+    let corrected = false;
+    for (let i = 0; i < MAX_ITERATIONS; i++) {
+      if (!turn.toolCalls?.length) {
+        // The answer: checked before anyone reads it, and sent back once if it cannot be sent as it is.
+        const problems = turn.text && !greeting ? review(turn.text) : null;
+        if (!problems || !hasProblems(problems) || corrected || Date.now() > deadline) break;
+        corrected = true;
+        this.logger.warn(`Assistant answer sent back: foreign=${problems.foreign.length} prices=${problems.prices.length} dialect=${problems.dialect.length}`);
+        history.push({ role: 'model', text: turn.text }, { role: 'user', text: correctionFor(problems, turn.text) });
+        const lastStep = i === MAX_ITERATIONS - 1 || toolCallCount >= AGENT_LIMITS.maxToolCalls;
+        const again = await this.llm.generate({ system, history, tools: toolDecls, ...(lastStep ? { toolChoice: 'none' as const } : {}) }).catch(() => null);
+        // No second answer: the first one goes through safeAnswer() below.
+        if (!again?.text && !again?.toolCalls?.length) break;
+        turn = again;
+        continue;
+      }
       // Replay the model's tool-call turn so the provider sees the call before its result.
-      history.push({ role: 'model', toolCalls: turn.toolCalls });
+      history.push({ role: 'model', toolCalls: turn.toolCalls, ...(turn.reasoning ? { reasoning: turn.reasoning } : {}) });
 
       const toolResults: { name: string; id?: string; response: unknown }[] = [];
       for (const call of turn.toolCalls) {
@@ -285,6 +323,7 @@ export class ChatService {
             : extra && extraNames.has(call.name)
               ? await extra.execute(call.name, call.args).catch(() => ({ error: 'tool failed' }))
               : await executeTool(this.tools, call.name, call.args);
+        toolData.push(call.args, raw);
         // The model gets a bounded copy; cards/parts/actions read the full result.
         toolResults.push({ name: call.name, id: call.id, response: capToolResult(raw) });
         const response = raw;
@@ -329,8 +368,8 @@ export class ChatService {
           : stoppedEarly || cards.length
             ? STEP_LIMIT_REPLY[locale]
             : LLM_DOWN_REPLY[locale];
-    const rawReply = turn.text && turn.text.length > 0 && !turn.toolCalls?.length ? turn.text : fallbackText;
-    const reply = sanitizeHtml(rawReply, {
+    const answer = turn.text && !turn.toolCalls?.length ? await this.safeAnswer(turn.text, { review, locale, query: lastUserText, parts, greeting: !!greeting }) : '';
+    const reply = sanitizeHtml(answer || fallbackText, {
       allowedTags: ['b', 'i', 'em', 'strong', 'p', 'br', 'ul', 'ol', 'li'],
       allowedAttributes: {},
     });
@@ -357,6 +396,31 @@ export class ChatService {
     const shown = dedupeParts(parts);
     recentProducts = mergeRecentProducts(recentProducts, sanitizeRecentProducts(productsFromParts(shown)));
     return { conversationId, reply, parts: shown, actions, summary, summarizedCount, recentProducts, cards: channel === 'web' ? boundCards(cards) : [] };
+  }
+
+  /**
+   * The answer as it may be sent (agent/reply-guard.ts), after the model had its one chance to fix it:
+   * without the sentences in another script, and never with a price that is in no catalogue —
+   * then the customer gets the real matches instead.
+   */
+  private async safeAnswer(
+    text: string,
+    ctx: { review: (text: string) => ReturnType<typeof reviewReply>; locale: AgentLocale; query: string; parts: ChatPart[]; greeting: boolean },
+  ): Promise<string> {
+    if (ctx.greeting) return text;
+    const clean = plainPunctuation(text);
+    const problems = ctx.review(clean);
+    if (problems.prices.length) {
+      this.logger.warn(`Assistant answer replaced: prices=${problems.prices.length}`);
+      // A question about work, not about a part: catalogue matches would answer something else.
+      const aboutWork = /تركيب|تركّب|صيان|فني|شركة|مشروع|كابين|عقد|install|maint|technician|company|cabin|project/i.test(ctx.query);
+      if (!ctx.parts.length && ctx.query.trim() && !aboutWork) {
+        const found = await this.tools.searchParts({ query: ctx.query.trim().slice(0, 120) }).catch(() => [] as ChatPart[]);
+        ctx.parts.push(...(found ?? []).filter((p) => p.price > 0));
+      }
+      return PRICE_UNSURE_REPLY[ctx.locale][ctx.parts.length ? 'found' : 'none'];
+    }
+    return dropSentences(clean, problems.foreign) || UNCLEAR_REPLY[ctx.locale];
   }
 
   /** LLM down: the links the assistant would have used, so the user is never stuck. */

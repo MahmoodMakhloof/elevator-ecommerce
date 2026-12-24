@@ -1,0 +1,191 @@
+/**
+ * What an answer must pass before a customer reads it (web, apps and WhatsApp).
+ *
+ * Seen on the live assistant (2026-12-24): a Chinese word inside an Egyptian
+ * sentence, and three products with prices and stock that are in no catalogue.
+ * The prompt forbids both, but a model can ignore its prompt, so the server
+ * checks the text itself:
+ *
+ *  - foreign  letters of a script other than Arabic or Latin that nobody used in
+ *             this conversation (Greek passes: Ω, µ, φ are units and symbols)
+ *  - prices   money that is in no tool result, not in the company card and was
+ *             not said in the conversation
+ *  - dialect  Gulf words the customer did not use (worth one rewrite, never removed)
+ *
+ * chat.service.ts asks the model once to correct itself, then takes out what is
+ * still wrong. Pure: no model, no database (spec: reply-guard.spec.ts).
+ */
+/** Everything the answer may rely on. */
+export interface KnownFacts {
+  /** The conversation, the company card and the tool results, as one text. */
+  text: string;
+  /** Every number in them. */
+  numbers: ReadonlySet<number>;
+  /** The numbers that are money there. */
+  prices: readonly number[];
+  /** The percentages there (deposit, discount, tax). */
+  percents: readonly number[];
+  /** The customer wrote an amount in words («عشرين ألف»): amounts cannot be compared. */
+  amountsInWords: boolean;
+}
+
+export interface ReplyProblems {
+  foreign: string[];
+  prices: number[];
+  dialect: string[];
+}
+
+const FOREIGN = /(?:(?=\p{L})[^\p{Script=Arabic}\p{Script=Latin}\p{Script=Greek}\p{Script=Common}\p{Script=Inherited}]\p{M}*)+/gu;
+const GULF =
+  /(?<!\p{L})(?:شنو|شنهو|وش|ويش|إيش|ايش|إش|أبغى|ابغى|ابغي|تبغى|تبغي|يبغى|الحين|دحين|حياك|حياكم|وغلا|شلون|شلونك|تشتي|هسه|هسة)(?!\p{L})/gu;
+
+const NUM = String.raw`(\d[\d,]*(?:\.\d+)?)(?![\d,.]*\d)`;
+const SCALE = String.raw`(?:\s*(ألف|الف|آلاف|الاف|مليون|ملايين)(?!\p{L}))?`;
+const CURRENCY = String.raw`(?:ج\s?\.\s?م|جنيه|ج(?!\p{L})|EGP|L\.?E(?![A-Za-z])|ريال|دولار|USD|SAR|\$)`;
+/** After «السعر: 12 …» these make the number a quantity, not money. */
+const UNIT = String.raw`(?:%|٪|يوم|أيام|ايام|أسبوع|شهر|سنة|ساعة|ساعات|حصان|كيلو|كجم|راكب|ركاب|فرد|أفراد|دور|أدوار|متر|مم|سم|قطع|عرض|عروض|تاجر|تجار|HP|kW|kg|mm)`;
+const NUMBERS = new RegExp(`${NUM}${SCALE}`, 'gu');
+const MONEY = new RegExp(`${NUM}${SCALE}\\s*${CURRENCY}`, 'giu');
+const MONEY_BEFORE = new RegExp(`(?:EGP|\\$)\\s*${NUM}${SCALE}`, 'giu');
+const PRICED = new RegExp(`(?:السعر|سعره|سعرها|بسعر|التكلفة|price)[^\\d\\n]{0,12}${NUM}${SCALE}(?!\\s*${UNIT})`, 'giu');
+const AMOUNT_WORDS = /(?<!\p{L}|\d\s*)(?:ألف|الف|ألفين|الفين|آلاف|الاف|مليون|(?:تلت|ربع|خمس|ست|سبع|تمن|تسع)ميت?[ةه]?)(?!\p{L})/u;
+const PERCENT = /(\d+(?:\.\d+)?)\s*[%٪]/g;
+const PRICE_KEY = /price|total|amount|cost|fee|deposit|balance|budget/i;
+const PERCENT_KEY = /percent|pct|rate/i;
+
+/** Eastern digits and separators as Latin ones, so «٢٨٠» and «280» are the same number. */
+const latinDigits = (s: string): string =>
+  s
+    .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/\u066C/g, ',')
+    .replace(/\u066B/g, '.');
+
+const scaled = (raw: string, scale?: string): number => {
+  const n = Number(raw.replace(/,/g, ''));
+  return scale ? n * (/^مل/.test(scale) ? 1_000_000 : 1_000) : n;
+};
+
+const read = (text: string, pattern: RegExp): number[] => [...text.matchAll(pattern)].map((m) => scaled(m[1], m[2])).filter(Number.isFinite);
+
+/** The money amounts written in a text. */
+export function moneyIn(text: string): number[] {
+  const t = latinDigits(text);
+  return [...new Set([...read(t, MONEY), ...read(t, MONEY_BEFORE), ...read(t, PRICED)])];
+}
+
+function readData(value: unknown, key: string, prices: number[], percents: number[], depth = 0): void {
+  if (depth > 8 || value === null || value === undefined) return;
+  if (typeof value === 'number' || (typeof value === 'string' && /^\d+(\.\d+)?$/.test(value))) {
+    if (PERCENT_KEY.test(key)) percents.push(Number(value));
+    else if (PRICE_KEY.test(key)) prices.push(Number(value));
+  } else if (typeof value === 'string') prices.push(...moneyIn(value));
+  else if (Array.isArray(value)) value.forEach((v) => readData(v, key, prices, percents, depth + 1));
+  else if (typeof value === 'object') for (const [k, v] of Object.entries(value)) readData(v, k, prices, percents, depth + 1);
+}
+
+const asText = (value: unknown): string => {
+  try {
+    return typeof value === 'string' ? value : (JSON.stringify(value) ?? '');
+  } catch {
+    return '';
+  }
+};
+
+/**
+ * @param said  what the customer wrote
+ * @param given texts the model was handed (company card, memory, earlier answers)
+ * @param data  tool arguments and results of this turn
+ */
+export function knownFacts(said: string[], given: string[], data: unknown[]): KnownFacts {
+  const text = latinDigits([...said, ...given, ...data.map(asText)].join('\n'));
+  const numbers = new Set<number>();
+  for (const m of text.matchAll(NUMBERS)) {
+    numbers.add(scaled(m[1]));
+    if (m[2]) numbers.add(scaled(m[1], m[2]));
+  }
+  const prices = moneyIn([...said, ...given].join('\n'));
+  const percents = [...text.matchAll(PERCENT)].map((m) => Number(m[1]));
+  data.forEach((d) => readData(d, '', prices, percents));
+  const unique = (list: number[]) => [...new Set(list)].filter((n) => n > 0);
+  return { text, numbers, prices: unique(prices), percents: unique(percents), amountsInWords: said.some((s) => AMOUNT_WORDS.test(s)) };
+}
+
+/**
+ * A price the model was given, or plain arithmetic on what it was given: rounded, a percentage of it
+ * (deposit, discount, tax), several of it with or without another price added (a cart and its
+ * shipping), the difference of two offers.
+ */
+function isKnownAmount(amount: number, facts: KnownFacts): boolean {
+  if (amount === 0 || facts.numbers.has(amount)) return true;
+  const near = (b: number) => Math.abs(amount - b) <= Math.max(1, b * 0.01);
+  const whole = (n: number) => Math.abs(n - Math.round(n)) < 0.0001;
+  return facts.prices.some(
+    (p) =>
+      near(p) ||
+      facts.percents.some((n) => near((p * n) / 100) || near(p * (1 - n / 100)) || near(p * (1 + n / 100))) ||
+      [0, ...facts.prices].some((q) => {
+        const rest = amount - q;
+        return (p >= 20 && rest >= p && rest <= 100 * p && whole(rest / p)) || Math.abs(Math.abs(p - q) - amount) < 0.01;
+      }),
+  );
+}
+
+export function reviewReply(reply: string, facts: KnownFacts): ReplyProblems {
+  const unique = (found: IterableIterator<RegExpMatchArray>) => [...new Set([...found].map((m) => m[0]))].filter((w) => !facts.text.includes(w));
+  return {
+    foreign: unique(reply.matchAll(FOREIGN)),
+    prices: facts.amountsInWords ? [] : moneyIn(reply).filter((a) => !isKnownAmount(a, facts)),
+    dialect: unique(reply.matchAll(GULF)),
+  };
+}
+
+export const hasProblems = (p: ReplyProblems): boolean => p.foreign.length + p.prices.length + p.dialect.length > 0;
+
+/** The one correction the model gets: what is wrong and what to do instead, in the language of its answer. */
+export function correctionFor(p: ReplyProblems, reply: string): string {
+  if (!/\p{Script=Arabic}/u.test(reply)) {
+    const out = ['[System note] Your last answer cannot be sent.'];
+    if (p.foreign.length) out.push(`It has words in another language (${p.foreign.join(', ')}): write it again in English only.`);
+    if (p.prices.length) out.push(`It has prices that no tool returned (${p.prices.join(', ')}). Never write a product or a price of your own: call search_parts first; with no result, say so in one line and offer to ask the traders for a price.`);
+    return [...out, 'Send only the new answer, with no apology and no mention of this note.'].join(' ');
+  }
+  const out = ['[ملاحظة من النظام] ردك اللي فات مش هينفع يتبعت.'];
+  if (p.foreign.length) out.push(`فيه كلام بلغة تانية (${p.foreign.join('، ')}): اكتبه تاني كله بالعامية المصرية.`);
+  if (p.dialect.length) out.push(`فيه كلام مش مصري (${p.dialect.join('، ')}): قوله زي ما المصريين بيقولوه.`);
+  if (p.prices.length) out.push(`فيه أسعار مارجعتش من أي أداة (${p.prices.join('، ')}). ماتكتبش منتج ولا سعر من عندك: نادِ search_parts الأول، ولو مفيش نتيجة قول كده في سطر واعرض تطلب عرض سعر من التجار.`);
+  return [...out, 'ابعت الرد الجديد بس، من غير اعتذار ومن غير ما تذكر الملاحظة دي.'].join(' ');
+}
+
+/** After . ! ؟ … (not the «1.» of a numbered line) or a line break. */
+const SENTENCE_END = /(?<=[^\d.!?؟…][.!?؟…]+)(?=\s|<|$)|(?<=\n)/u;
+const EMPTY_TAG = /<(b|i|em|strong|p|li|ul|ol)>\s*<\/\1>/g;
+
+/** The reply without the sentences that hold one of `bad`; '' when too little is left to say anything. */
+export function dropSentences(reply: string, bad: string[]): string {
+  if (!bad.length) return reply;
+  let text = reply
+    .split(SENTENCE_END)
+    .map((s) => (bad.some((b) => s.includes(b)) ? (s.match(/<[^>]+>/g) ?? []).join('') + (s.endsWith('\n') ? '\n' : '') : s))
+    .join('');
+  for (let before = ''; before !== text; ) {
+    before = text;
+    text = text.replace(EMPTY_TAG, '');
+  }
+  text = text.replace(/\n{3,}/g, '\n\n').trim();
+  return (text.replace(/<[^>]*>/g, '').match(/\p{L}/gu) ?? []).length >= 8 ? text : '';
+}
+
+/** Letters of another script taken out of text the model reads again (earlier answers, the summary). */
+export const stripForeign = (text: string): string => text.replace(FOREIGN, '').replace(/ {2,}/g, ' ');
+
+/** Full-width punctuation («，» «？») as the marks an Arabic or English sentence uses. */
+export function plainPunctuation(text: string): string {
+  const arabic = /\p{Script=Arabic}/u.test(text);
+  const marks: Record<string, string> = { '，': arabic ? '،' : ',', '、': arabic ? '،' : ',', '？': arabic ? '؟' : '?', '；': arabic ? '؛' : ';', '。': '.' };
+  return text
+    .replace(/[，、？；。]/g, (c) => marks[c])
+    .replace(/[「『《【]/g, arabic ? '«' : '"')
+    .replace(/[」』》】]/g, arabic ? '»' : '"')
+    .replace(/[\uFF01-\uFF5E]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
+}

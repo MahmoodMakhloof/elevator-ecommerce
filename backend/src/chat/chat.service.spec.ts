@@ -111,7 +111,7 @@ describe('ChatService', () => {
 
   it('returns the final text directly when no tools are called', async () => {
     llm.generate.mockResolvedValue({ text: 'أهلاً بيك' });
-    const res = await service.sendMessage({ userId: 'u1', messages: [{ role: 'user', text: 'سلام' }] });
+    const res = await service.sendMessage({ userId: 'u1', messages: [{ role: 'user', text: 'المصعد واقف' }] });
     expect(res.reply).toBe('أهلاً بيك');
     expect(res.parts).toEqual([]);
     expect(res.actions).toEqual([]);
@@ -205,14 +205,14 @@ describe('ChatService', () => {
   it('still returns the reply when persistence fails (best-effort), falling back to the given conversationId', async () => {
     persistence.recordTurn.mockRejectedValue(new Error('db down'));
     llm.generate.mockResolvedValue({ text: 'أهلاً' });
-    const res = await service.sendMessage({ userId: 'u1', conversationId: 'c1', messages: [{ role: 'user', text: 'هاي' }] });
+    const res = await service.sendMessage({ userId: 'u1', conversationId: 'c1', messages: [{ role: 'user', text: 'المصعد واقف' }] });
     expect(res.reply).toBe('أهلاً');
     expect(res.conversationId).toBe('c1');
   });
 
   it('serves an anonymous user (no userId): returns the reply but skips persistence', async () => {
     llm.generate.mockResolvedValue({ text: 'أهلاً بيك' });
-    const res = await service.sendMessage({ messages: [{ role: 'user', text: 'سلام' }] });
+    const res = await service.sendMessage({ messages: [{ role: 'user', text: 'المصعد واقف' }] });
     expect(res.reply).toBe('أهلاً بيك');
     // No userId means no owning conversation to persist against (FK is non-null).
     expect(persistence.recordTurn).not.toHaveBeenCalled();
@@ -224,7 +224,7 @@ describe('ChatService', () => {
 
     it('web (default) is unchanged: full tool set, base prompt, persisted', async () => {
       llm.generate.mockResolvedValue({ text: 'أهلاً' });
-      await service.sendMessage({ userId: 'u1', messages: [{ role: 'user', text: 'سلام' }] });
+      await service.sendMessage({ userId: 'u1', messages: [{ role: 'user', text: 'المصعد واقف' }] });
       expect(toolNames()).toContain('add_to_cart');
       expect(llm.generate.mock.calls[0][0].system).toBe(webPrompt(true));
       expect(persistence.recordTurn).toHaveBeenCalled();
@@ -232,21 +232,21 @@ describe('ChatService', () => {
 
     it('explicit web channel behaves exactly like the default', async () => {
       llm.generate.mockResolvedValue({ text: 'أهلاً' });
-      await service.sendMessage({ channel: 'web', userId: 'u1', messages: [{ role: 'user', text: 'سلام' }] });
+      await service.sendMessage({ channel: 'web', userId: 'u1', messages: [{ role: 'user', text: 'المصعد واقف' }] });
       expect(toolNames()).toContain('add_to_cart');
       expect(llm.generate.mock.calls[0][0].system).toBe(webPrompt(true));
     });
 
     it('whatsapp drops add_to_cart from the tools offered to the model', async () => {
       llm.generate.mockResolvedValue({ text: 'أهلاً' });
-      await service.sendMessage({ channel: 'whatsapp', messages: [{ role: 'user', text: 'سلام' }] });
+      await service.sendMessage({ channel: 'whatsapp', messages: [{ role: 'user', text: 'المصعد واقف' }] });
       expect(toolNames()).not.toContain('add_to_cart');
       expect(toolNames()).toEqual(expect.arrayContaining(['search_parts', 'get_part_details']));
     });
 
     it('whatsapp appends the WhatsApp prompt addendum', async () => {
       llm.generate.mockResolvedValue({ text: 'أهلاً' });
-      await service.sendMessage({ channel: 'whatsapp', messages: [{ role: 'user', text: 'سلام' }] });
+      await service.sendMessage({ channel: 'whatsapp', messages: [{ role: 'user', text: 'المصعد واقف' }] });
       const system = llm.generate.mock.calls[0][0].system;
       expect(system.startsWith(SYSTEM_PROMPT)).toBe(true);
       expect(system).toContain(WHATSAPP_PROMPT_ADDENDUM);
@@ -373,10 +373,10 @@ describe('ChatService', () => {
     it('uses the client payload on a signed-in user’s first message (no conversationId yet)', async () => {
       llm.generate.mockResolvedValue({ text: 'أهلاً' });
 
-      await service.sendMessage({ userId: 'u1', messages: [{ role: 'user', text: 'سلام' }] });
+      await service.sendMessage({ userId: 'u1', messages: [{ role: 'user', text: 'المصعد واقف' }] });
 
       expect(persistence.loadHistory).not.toHaveBeenCalled();
-      expect(llm.generate.mock.calls[0][0].history).toEqual([{ role: 'user', text: 'سلام' }]);
+      expect(llm.generate.mock.calls[0][0].history).toEqual([{ role: 'user', text: 'المصعد واقف' }]);
     });
 
     it('keeps client replay for guests (accepted residual risk: nothing stored to rebuild from)', async () => {
@@ -407,7 +407,7 @@ describe('ChatService', () => {
       companyCard.getCompanyCard.mockResolvedValue('## بطاقة Montra');
       llm.generate.mockResolvedValue({ text: 'تمام' });
 
-      await service.sendMessage({ messages: [{ role: 'user', text: 'سلام' }], summary: 'العميل عايز كالون' });
+      await service.sendMessage({ messages: [{ role: 'user', text: 'المصعد واقف' }], summary: 'العميل عايز كالون' });
 
       const system: string = call().system;
       expect(system.startsWith(webPrompt(false) + '\n\n## بطاقة Montra\n\n')).toBe(true);
@@ -419,7 +419,7 @@ describe('ChatService', () => {
       companyCard.getCompanyCard.mockRejectedValue(new Error('db down'));
       llm.generate.mockResolvedValue({ text: 'تمام' });
 
-      const res = await service.sendMessage({ messages: [{ role: 'user', text: 'سلام' }] });
+      const res = await service.sendMessage({ messages: [{ role: 'user', text: 'المصعد واقف' }] });
 
       expect(res.reply).toBe('تمام');
       expect(call().system).toBe(webPrompt(false));
@@ -533,7 +533,7 @@ describe('ChatService', () => {
 
     it('omits the recall line for a first message', async () => {
       llm.generate.mockResolvedValue({ text: 'أهلاً' });
-      await service.sendMessage({ messages: [{ role: 'user', text: 'سلام' }], summary: null });
+      await service.sendMessage({ messages: [{ role: 'user', text: 'المصعد واقف' }], summary: null });
       expect(llm.generate.mock.calls[0][0].system).not.toContain('آخر سؤال للعميل');
     });
 

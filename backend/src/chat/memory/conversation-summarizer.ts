@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { LlmService } from '../llm/llm.service';
+import { stripForeign } from '../agent/reply-guard';
 
 /** The summary the bot carries forward. Kept small: it rides in every prompt. */
 export const SUMMARY_MAX_CHARS = 500;
@@ -30,7 +31,7 @@ const PHONE_CANDIDATE = new RegExp(
 const NON_DIGIT = new RegExp(`[^${DIGIT}]`, 'g');
 
 export function cleanSummary(raw: string): string {
-  const text = String(raw ?? '')
+  const text = stripForeign(String(raw ?? ''))
     .replace(TAGS, ' ')
     .replace(EMAIL, '')
     .replace(PHONE_CANDIDATE, (m) => (m.replace(NON_DIGIT, '').length >= 8 ? '' : m))

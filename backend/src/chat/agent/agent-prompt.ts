@@ -22,7 +22,7 @@ export const AGENT_LIMITS = {
 export const WEB_LANGUAGE_RULE = {
   ar: `
 ## اللغة
-- اتكلم بالعامية المصرية البسيطة دايمًا، حتى لو العميل كتب بالفصحى (القاعدة دي تسبق أي قاعدة قبلها عن اللغة). ممنوع كلمات خليجية زي «شنو، وش، إيش، زين، حياك، الحين». لو العميل كتب بالإنجليزي رد بالإنجليزي.`,
+- اتكلم بالعامية المصرية البسيطة دايمًا، حتى لو العميل كتب بالفصحى (القاعدة دي تسبق أي قاعدة قبلها عن اللغة). ممنوع كلمات خليجية زي «شنو، وش، إيش، زين، حياك، الحين، تبغى». لو العميل كتب بالإنجليزي رد بالإنجليزي.`,
   en: `
 ## Language
 - The interface is in English: answer in clear, friendly English (this overrides earlier dialect rules). If the user writes in Arabic, answer in simple Egyptian Arabic.`,
@@ -104,4 +104,22 @@ export const LLM_DOWN_REPLY: Record<AgentLocale, string> = {
 export const STEP_LIMIT_REPLY: Record<AgentLocale, string> = {
   ar: 'أنجزت جزءًا من طلبك، وتظهر النتائج في البطاقات أدناه. اكتب لي ما تريد بعد ذلك.',
   en: 'I did part of it; the results are in the cards below. Tell me what you want next.',
+};
+
+/** Said when an answer came out unreadable twice (reply-guard.ts) and nothing of it could be kept. */
+export const UNCLEAR_REPLY: Record<AgentLocale, string> = {
+  ar: 'قولي محتاج إيه بالظبط: قطعة غيار، ولا عرض سعر، ولا فني أو شركة للتركيب والصيانة؟',
+  en: 'Tell me exactly what you need: a spare part, a price offer, or a technician or company for installation and maintenance?',
+};
+
+/** Said instead of an answer whose prices are in no catalogue; with matches they are listed under it. */
+export const PRICE_UNSURE_REPLY: Record<AgentLocale, { found: string; none: string }> = {
+  ar: {
+    found: 'دي أقرب حاجات في الكتالوج، والسعر مكتوب على كل واحدة. لو مش هي، قولي الماركة أو الموديل.',
+    none: 'معنديش سعر مؤكد للي بتسأل عنه. أطلب لك عروض أسعار من التجار والشركات الموثّقة، ولا تقولي الماركة أو الموديل وأدوّر في الكتالوج؟',
+  },
+  en: {
+    found: 'These are the closest matches in the catalogue, each with its price. If none is right, tell me the brand or model.',
+    none: 'I have no confirmed price for that. Shall I ask our verified traders and companies for offers, or tell me the brand or model and I will search the catalogue?',
+  },
 };

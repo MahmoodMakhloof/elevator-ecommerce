@@ -2,15 +2,15 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import axios from 'axios';
 import { LlmService, LlmGenerateParams, LlmTurn } from './llm.service';
-import { LlmConfig, llmHeaders, modelFor, resolveLlmConfig } from './llm-config';
+import { LlmConfig, llmHeaders, modelFor, requestParams, resolveLlmConfig, spareModelFor } from './llm-config';
 
 /**
  * OpenAI-compatible LLM provider (OpenRouter, OpenAI or any compatible gateway).
  *
  * Configuration: llm-config.ts — LLM_API_KEY / LLM_API_URL / LLM_MODEL with the
  * older OPENAI_* names as fallbacks. With an OpenRouter key the endpoint and a
- * cheap Qwen model are the defaults and the OpenRouter attribution headers are
- * sent. No API keys are hardcoded — a missing key is a fatal configuration error.
+ * cheap Qwen model are the defaults, the OpenRouter attribution headers are
+ * sent, and a spare model answers when the chosen one fails. No API keys are hardcoded — a missing key is a fatal configuration error.
  */
 @Injectable()
 export class OpenAiLlmService extends LlmService {
@@ -23,6 +23,19 @@ export class OpenAiLlmService extends LlmService {
   }
 
   async generate(params: LlmGenerateParams): Promise<LlmTurn> {
+    const hasImage = params.history.some((m) => !!m.image);
+    const model = modelFor(this.cfg, { override: params.model, hasImage });
+    try {
+      return await this.complete(model, params);
+    } catch (error) {
+      const spare = spareModelFor(this.cfg, model, hasImage, error?.response?.status);
+      if (!spare) throw error;
+      this.logger.error(`LLM model ${model} did not answer: ${spare} takes this call`);
+      return this.complete(spare, params);
+    }
+  }
+
+  private async complete(model: string, params: LlmGenerateParams): Promise<LlmTurn> {
     const messages: any[] = [];
 
     // Add system message if present
@@ -40,6 +53,7 @@ export class OpenAiLlmService extends LlmService {
           messages.push({
             role: 'assistant',
             content: m.text || null,
+            ...(m.reasoning?.model === model ? { reasoning_details: m.reasoning.details } : {}),
             tool_calls: m.toolCalls.map((tc) => ({
               id: tc.id || `call_${Math.random().toString(36).substring(2, 9)}`,
               type: 'function',
@@ -101,14 +115,13 @@ export class OpenAiLlmService extends LlmService {
       },
     }));
 
-    const hasImage = params.history.some((m) => !!m.image);
     try {
       const response = await axios.post(
         this.cfg.apiUrl,
         {
-          model: modelFor(this.cfg, { override: params.model, hasImage }),
+          model,
           messages,
-          max_tokens: params.maxTokens ?? this.cfg.maxTokens,
+          ...requestParams(model, params.maxTokens ?? this.cfg.maxTokens),
           ...(tools.length > 0 ? { tools } : {}),
           ...(tools.length > 0 && params.toolChoice ? { tool_choice: params.toolChoice } : {}),
           // OpenRouter: only route to hosts that honour every parameter sent (tools included).
@@ -128,7 +141,9 @@ export class OpenAiLlmService extends LlmService {
 
       const message = choice.message;
       if (message.tool_calls && message.tool_calls.length > 0) {
+        const details = message.reasoning_details;
         return {
+          ...(Array.isArray(details) && details.length ? { reasoning: { model, details } } : {}),
           toolCalls: message.tool_calls.map((tc: any) => {
             let args = {};
             try {
@@ -156,7 +171,7 @@ export class OpenAiLlmService extends LlmService {
       return { text };
     } catch (error) {
       // Status only: the upstream body can echo the prompt (customer text).
-      this.logger.error(`LLM completion failed (${this.cfg.provider}): ${error?.response?.status ?? error?.code ?? error?.message}`);
+      this.logger.error(`LLM completion failed (${this.cfg.provider}, ${model}): ${error?.response?.status ?? error?.code ?? error?.message}`);
       throw error;
     }
   }

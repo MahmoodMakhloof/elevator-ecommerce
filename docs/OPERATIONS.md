@@ -128,11 +128,31 @@ Qwen model that supports tool calling.
 | `LLM_MODEL` | `OPENAI_MODEL`, else `qwen/qwen3-30b-a3b-instruct-2507` on OpenRouter (`gpt-4o-mini` elsewhere) | must support tool calling |
 | `LLM_VISION_MODEL` | `qwen/qwen3-vl-30b-a3b-instruct` with the default OpenRouter model | used for part-photo turns (the default model is text-only) |
 | `LLM_SUMMARY_MODEL` | `OPENAI_SUMMARY_MODEL`, else `LLM_MODEL` | conversation summaries |
-| `LLM_MAX_TOKENS` | 900 | reply cap per model call |
+| `LLM_MAX_TOKENS` | 900 | reply cap per model call; a model that thinks first gets 1,600 more, because its thinking is paid from the same cap |
 | `LLM_TIMEOUT_MS` | 30000 | per model call |
 
 With OpenRouter the backend sends `HTTP-Referer: https://montralift.com` and `X-Title: Montra`,
 and `provider.require_parameters` when tools are offered (only hosts that honour tool calling).
+
+**Changing the model** needs no code: set the repository Variable `LLM_MODEL` (and, if wanted,
+`LLM_VISION_MODEL`, `LLM_SUMMARY_MODEL`) in GitHub → Settings → Secrets and variables → Actions →
+Variables, then run the deploy again; the deploy writes it into the server's `.env`. Clearing the
+Variable keeps the last value on the server: to go back, set it to the old id. The id must be an
+OpenRouter one that supports tool calling, and photos unless `LLM_VISION_MODEL` is set
+(`google/gemini-3.8-flash` does both). What each family needs is in `requestParams()`: a low
+temperature for Qwen, a short thinking effort for Gemini 3+ and GPT‑5+, and Gemini's
+`reasoning_details` go back with its tool calls (it refuses the next step without them).
+
+**Spare model.** When the chosen model is unknown, refused or down, the same call goes to
+`qwen/qwen3-30b-a3b-instruct-2507` (photos: `qwen/qwen3-vl-30b-a3b-instruct`) and the log says
+`LLM model … did not answer`. Only a rejected key (401) is not retried.
+
+**Every answer is checked before it is sent** (`chat/agent/reply-guard.ts`, web, apps and WhatsApp):
+letters of another script (Chinese, Russian…), prices that are in no tool result, company card or
+earlier message, and Gulf words. The model gets one chance to fix it; then the sentence in the
+other language is removed, and an answer with an invented price is replaced by the real catalogue
+matches. Log lines: `Assistant answer sent back` and `Assistant answer replaced` (counts only).
+A first message that is only a greeting gets a fixed answer (`chat/agent/greeting.ts`), with no model call.
 
 **What the assistant may do.** For a signed-in CUSTOMER / TRADER / CABIN_MANUFACTURER it calls
 the same services as the REST endpoints, as that user (`chat/agent/account-tools.ts` lists the

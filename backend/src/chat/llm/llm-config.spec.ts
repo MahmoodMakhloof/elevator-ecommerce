@@ -6,7 +6,9 @@ import {
   isOpenRouter,
   llmHeaders,
   modelFor,
+  requestParams,
   resolveLlmConfig,
+  spareModelFor,
 } from './llm-config';
 
 const env = (vars: Record<string, string>) => (k: string) => vars[k];
@@ -78,5 +80,25 @@ describe('llm helpers', () => {
     expect(modelFor(cfg, { hasImage: true })).toBe('v');
     expect(modelFor(cfg, { hasImage: true, override: 'o' })).toBe('o');
     expect(modelFor({ model: 'm', visionModel: null }, { hasImage: true })).toBe('m');
+  });
+
+  it('requestParams: only what the family needs', () => {
+    expect(requestParams('qwen/qwen3-30b-a3b-instruct-2507', 900)).toEqual({ max_tokens: 900, temperature: 0.3, top_p: 0.8 });
+    for (const m of ['google/gemini-3.8-flash', 'google/gemini-helium', 'google/gemini-4-carbon', 'openai/gpt-5-mini']) {
+      expect(requestParams(m, 900)).toEqual({ max_tokens: 2500, reasoning: { effort: 'low' } });
+    }
+    expect(requestParams('google/gemini-3.5-flash-lite', 900)).toEqual({ max_tokens: 2500, reasoning: { effort: 'minimal' } });
+    for (const m of ['google/gemini-2.5-flash', 'anthropic/claude-haiku-5.5', 'openai/gpt-4o-mini', 'gpt-4o-mini']) {
+      expect(requestParams(m, 900)).toEqual({ max_tokens: 900 });
+    }
+  });
+
+  it('spareModelFor: another model of ours on OpenRouter, never for a bad key or for itself', () => {
+    const or = { provider: 'openrouter' as const };
+    expect(spareModelFor(or, 'google/gemini-3.8-flash', false, 400)).toBe('qwen/qwen3-30b-a3b-instruct-2507');
+    expect(spareModelFor(or, 'google/gemini-3.8-flash', true)).toBe('qwen/qwen3-vl-30b-a3b-instruct');
+    expect(spareModelFor(or, 'google/gemini-3.8-flash', false, 401)).toBeNull();
+    expect(spareModelFor(or, 'qwen/qwen3-30b-a3b-instruct-2507', false, 503)).toBeNull();
+    expect(spareModelFor({ provider: 'openai-compatible' }, 'gpt-4o-mini', false, 503)).toBeNull();
   });
 });

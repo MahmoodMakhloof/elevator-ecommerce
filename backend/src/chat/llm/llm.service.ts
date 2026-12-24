@@ -4,11 +4,21 @@ export interface LlmToolCall {
   id?: string;
 }
 
+/**
+ * What a thinking model (Gemini 3+) returns next to its tool calls. Opaque: it goes back unchanged
+ * with those calls, to the same model only — without it the next step is refused (400).
+ */
+export interface LlmReasoning {
+  model: string;
+  details: unknown[];
+}
+
 export interface LlmMessage {
   role: 'user' | 'model';
   text?: string;
   image?: { mimeType: string; data: string }; // base64 image (vision)
   toolCalls?: LlmToolCall[]; // a model turn that requested tool calls
+  reasoning?: LlmReasoning; // from the turn that requested them
   toolResults?: { name: string; id?: string; response: unknown }[];
 }
 
@@ -16,6 +26,7 @@ export interface LlmMessage {
 export interface LlmTurn {
   text?: string;
   toolCalls?: LlmToolCall[];
+  reasoning?: LlmReasoning;
 }
 
 export interface LlmGenerateParams {
