@@ -1,7 +1,7 @@
 import {
   OPENAI_URL,
   OPENROUTER_DEFAULT_MODEL,
-  OPENROUTER_DEFAULT_VISION_MODEL,
+  OPENROUTER_SPARE_MODEL,
   OPENROUTER_URL,
   isOpenRouter,
   llmHeaders,
@@ -18,13 +18,13 @@ describe('resolveLlmConfig', () => {
     expect(() => resolveLlmConfig(env({}))).toThrow('LLM_API_KEY (or OPENAI_API_KEY) is required');
   });
 
-  it('defaults to OpenRouter + a cheap Qwen model for an OpenRouter key', () => {
+  it('defaults to OpenRouter + Muse Ember, which reads photos itself, for an OpenRouter key', () => {
     const cfg = resolveLlmConfig(env({ LLM_API_KEY: 'sk-or-v1-placeholder' }));
     expect(cfg.provider).toBe('openrouter');
     expect(cfg.apiUrl).toBe(OPENROUTER_URL);
     expect(cfg.model).toBe(OPENROUTER_DEFAULT_MODEL);
-    expect(cfg.model.startsWith('qwen/')).toBe(true);
-    expect(cfg.visionModel).toBe(OPENROUTER_DEFAULT_VISION_MODEL);
+    expect(cfg.model).toBe('meta/muse-ember-1.1');
+    expect(cfg.visionModel).toBeNull();
     expect(cfg.extraHeaders).toEqual({ 'HTTP-Referer': 'https://montralift.com', 'X-Title': 'Montra' });
   });
 
@@ -50,8 +50,9 @@ describe('resolveLlmConfig', () => {
     );
     expect(cfg.apiKey).toBe('sk-or-a');
     expect(cfg.model).toBe('qwen/qwen-2.5-72b-instruct');
-    // A custom model gets no implicit vision model: set LLM_VISION_MODEL explicitly.
+    // One that cannot read photos needs LLM_VISION_MODEL next to it.
     expect(cfg.visionModel).toBeNull();
+    expect(resolveLlmConfig(env({ LLM_API_KEY: 'sk-or-a', LLM_VISION_MODEL: 'qwen/qwen3-vl-30b-a3b-instruct' })).visionModel).toBe('qwen/qwen3-vl-30b-a3b-instruct');
   });
 
   it('bounds the token cap and timeout', () => {
@@ -84,21 +85,26 @@ describe('llm helpers', () => {
 
   it('requestParams: only what the family needs', () => {
     expect(requestParams('qwen/qwen3-30b-a3b-instruct-2507', 900)).toEqual({ max_tokens: 900, temperature: 0.3, top_p: 0.8 });
-    for (const m of ['google/gemini-3.8-flash', 'google/gemini-helium', 'google/gemini-4-carbon', 'openai/gpt-5-mini']) {
-      expect(requestParams(m, 900)).toEqual({ max_tokens: 2500, reasoning: { effort: 'low' } });
+    for (const m of ['google/gemini-3.8-flash', 'google/gemini-helium', 'google/gemini-4-carbon', 'openai/gpt-5-mini', 'openai/gpt-6-luna']) {
+      expect(requestParams(m, 900)).toEqual({ max_tokens: 3300, reasoning: { effort: 'low' } });
     }
-    expect(requestParams('google/gemini-3.5-flash-lite', 900)).toEqual({ max_tokens: 2500, reasoning: { effort: 'minimal' } });
+    expect(requestParams('google/gemini-3.5-flash-lite', 900)).toEqual({ max_tokens: 3300, reasoning: { effort: 'minimal' } });
+    // Left alone, Muse thinks at its longest.
+    for (const m of ['meta/muse-ember-1.1', 'meta/muse-spark-1.3']) {
+      expect(requestParams(m, 900)).toEqual({ max_tokens: 3300, reasoning: { effort: 'low' }, temperature: 0.6, top_p: 0.9 });
+    }
     for (const m of ['google/gemini-2.5-flash', 'anthropic/claude-haiku-5.5', 'openai/gpt-4o-mini', 'gpt-4o-mini']) {
       expect(requestParams(m, 900)).toEqual({ max_tokens: 900 });
     }
   });
 
-  it('spareModelFor: another model of ours on OpenRouter, never for a bad key or for itself', () => {
+  it('spareModelFor: a model of another maker on OpenRouter, never for a bad key', () => {
     const or = { provider: 'openrouter' as const };
-    expect(spareModelFor(or, 'google/gemini-3.8-flash', false, 400)).toBe('qwen/qwen3-30b-a3b-instruct-2507');
-    expect(spareModelFor(or, 'google/gemini-3.8-flash', true)).toBe('qwen/qwen3-vl-30b-a3b-instruct');
-    expect(spareModelFor(or, 'google/gemini-3.8-flash', false, 401)).toBeNull();
-    expect(spareModelFor(or, 'qwen/qwen3-30b-a3b-instruct-2507', false, 503)).toBeNull();
-    expect(spareModelFor({ provider: 'openai-compatible' }, 'gpt-4o-mini', false, 503)).toBeNull();
+    expect(spareModelFor(or, OPENROUTER_DEFAULT_MODEL, 503)).toBe(OPENROUTER_SPARE_MODEL);
+    expect(OPENROUTER_SPARE_MODEL.split('/')[0]).not.toBe(OPENROUTER_DEFAULT_MODEL.split('/')[0]);
+    expect(spareModelFor(or, 'google/gemini-3.8-flash')).toBe(OPENROUTER_SPARE_MODEL);
+    expect(spareModelFor(or, OPENROUTER_SPARE_MODEL, 503)).toBe(OPENROUTER_DEFAULT_MODEL);
+    expect(spareModelFor(or, OPENROUTER_DEFAULT_MODEL, 401)).toBeNull();
+    expect(spareModelFor({ provider: 'openai-compatible' }, 'gpt-4o-mini', 503)).toBeNull();
   });
 });

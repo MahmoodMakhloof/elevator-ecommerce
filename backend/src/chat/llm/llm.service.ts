@@ -27,6 +27,8 @@ export interface LlmTurn {
   text?: string;
   toolCalls?: LlmToolCall[];
   reasoning?: LlmReasoning;
+  /** The chosen model did not answer and the spare one did. */
+  spare?: true;
 }
 
 export interface LlmGenerateParams {

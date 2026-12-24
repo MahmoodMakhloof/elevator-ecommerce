@@ -21,6 +21,7 @@ const FACTS: CompanyFacts = {
   businessHours: 'السبت - الخميس',
   address: 'القاهرة',
   emergencyPhone: '+201016180477',
+  managedServices: false,
   returnWindowDays: 14,
   vatPercent: 14,
   serviceFees: { NEW_INSTALLATION: 1500, REPAIR: 500, MAINTENANCE_CONTRACT: 750, MODERNIZATION: 1000 },
@@ -56,7 +57,7 @@ function linkedRoutes(text: string): string[] {
 }
 
 describe('routes the bot links', () => {
-  const texts = [renderCompanyCard(FACTS), ...COMPANY_INFO_TOPICS.map((t) => renderCompanyInfo(t, FACTS))];
+  const texts = [renderCompanyCard(FACTS), ...COMPANY_INFO_TOPICS.map((t) => renderCompanyInfo(t, FACTS)), renderCompanyInfo('services', { ...FACTS, managedServices: true })];
   const routes = [...new Set(texts.flatMap(linkedRoutes))].sort();
 
   it('reads the customer app from this checkout', () => {
@@ -65,7 +66,7 @@ describe('routes the bot links', () => {
 
   it('parses the routes out of the text', () => {
     expect(linkedRoutes(`راجع ${SITE}/warranty). و${SITE}/services/book، تم`)).toEqual(['/services/book', '/warranty']);
-    expect(routes).toEqual(expect.arrayContaining(['/studio', '/services/book', '/how-it-works']));
+    expect(routes).toEqual(expect.arrayContaining(['/studio', '/technicians/request', '/used/new', '/services/book', '/how-it-works']));
   });
 
   it.each(routes.map((r) => [r]))('%s exists under frontend-client/app', (route) => {

@@ -30,6 +30,8 @@ const PAGES: Array<[RegExp, ((m: RegExpExecArray) => string) | null, Title]> = [
 const VAGUE = /^(?:ال)?(?:رابط|رابط مباشر|صفحة|هنا|من هنا|اضغط هنا|افتح|لينك|link|here|click here|page)$/iu;
 /** What is left of a line once its link is taken out: «رابط الدليل:», «للمزيد من التفاصيل:», «- ». */
 const LEAD_IN = /^[\s\-•*>\d.]*(?:[\p{L}\p{N}\s«»"'،,()]{0,60}[:：])?[\s.،,()*_\-–—\p{Extended_Pictographic}\uFE0F]*$/u;
+/** A line that only points at the link on the next one: «من هنا:», «الرابط:». */
+const POINTER = /^[\s\-•*>]*(?:(?:من|على|في)\s+)?(?:هنا|(?:ال)?(?:رابط|لينك|صفحة)(?:\s+(?:ده|دي|التالي|التالية))?|here|link)\s*[:：]\s*$/iu;
 
 /** «[label](address)» as «label: address», where an answer is plain text only (WhatsApp, a business account). */
 export const plainLinks = (text: string): string => text.replace(/\[([^\]\n]{1,120})\]\((https?:\/\/[^\s)]+)\)/g, '$1: $2');
@@ -76,6 +78,7 @@ export function linksToCards(text: string, siteUrl: string, locale: AgentLocale)
       .replace(/ {2,}/g, ' ')
       .trimEnd();
   });
-  const out = lines.filter((l): l is string => l !== null).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  const kept = lines.filter((l, i) => l !== null && !(POINTER.test(l) && lines.slice(i + 1).find((next) => next === null || next.trim()) === null));
+  const out = kept.join('\n').replace(/\n{3,}/g, '\n\n').trim();
   return { text: out || text, cards: boundCards(cards) as InfoCard[] };
 }

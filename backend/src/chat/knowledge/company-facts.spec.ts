@@ -1,4 +1,5 @@
 import {
+  CARD_MAX_CHARS,
   COMPANY_INFO_TOPICS,
   CompanyFacts,
   DEFAULT_SITE_URL,
@@ -22,6 +23,7 @@ const FACTS: CompanyFacts = {
   businessHours: 'السبت - الخميس، 9 ص إلى 6 م',
   address: 'القاهرة، مصر',
   emergencyPhone: '+201016180477',
+  managedServices: false,
   returnWindowDays: 14,
   vatPercent: 14,
   serviceFees: { NEW_INSTALLATION: 1500, REPAIR: 500, MAINTENANCE_CONTRACT: 750, MODERNIZATION: 1000 },
@@ -96,14 +98,14 @@ describe('renderCompanyCard', () => {
       LINK,
       '14 يوم',
       'ضريبة القيمة المضافة 14%',
-      'https://montralift.com/services/book',
+      'https://montralift.com/technicians/request',
       'https://montralift.com/studio',
       'https://montralift.com/projects/new',
       'get_company_info',
     ]) {
       expect(card).toContain(needle);
     }
-    expect(card.length).toBeLessThanOrEqual(1000);
+    expect(card.length).toBeLessThanOrEqual(CARD_MAX_CHARS);
   });
 
   it('says FULL only, and never "عربون", when deposits are off', () => {
@@ -121,9 +123,9 @@ describe('renderCompanyCard', () => {
 });
 
 describe('get_company_info topics', () => {
-  it('lists exactly the nine topics', () => {
+  it('lists exactly the ten topics', () => {
     expect([...COMPANY_INFO_TOPICS]).toEqual([
-      'payment', 'shipping', 'returns_warranty', 'services', 'cabins', 'studio', 'projects', 'platform', 'contact',
+      'payment', 'shipping', 'returns_warranty', 'services', 'used_market', 'cabins', 'studio', 'projects', 'platform', 'contact',
     ]);
     expect(isCompanyInfoTopic('payment')).toBe(true);
     expect(isCompanyInfoTopic('prices')).toBe(false);
@@ -181,8 +183,23 @@ describe('get_company_info topics', () => {
     expect(text).toContain('ماعندناش مدة توصيل ثابتة');
   });
 
-  it('services: fee per type, governorate note, deposit, credited fee, booking link', () => {
+  it('services: Montra does not do the work, and no fee of its own is named', () => {
     const text = renderCompanyInfo('services', FACTS);
+    expect(text).toContain('مش بتركّب ولا بتصين بنفسها');
+    expect(text).toContain('https://montralift.com/technicians/request');
+    expect(text).toContain('عقد الصيانة الدورية مع شركة');
+    expect(text).not.toMatch(/ج\.م|\d%|services\/book|إيصال/);
+    expect(renderCompanyInfo('contact', FACTS)).not.toContain('طوارئ');
+  });
+
+  it('used_market: anyone sells and buys, and the deal is between them', () => {
+    const text = renderCompanyInfo('used_market', FACTS);
+    expect(text).toContain('https://montralift.com/used/new');
+    expect(text).toContain('مش طرف في البيع');
+  });
+
+  it('services while Montra books the work itself: fee per type, governorate note, deposit, credited fee, booking link', () => {
+    const text = renderCompanyInfo('services', { ...FACTS, managedServices: true });
     expect(text).toContain('تركيب مصعد جديد: 1,500 ج.م');
     expect(text).toContain('إصلاح عطل: 500 ج.م');
     expect(text).toContain('حسب المحافظة');
@@ -198,12 +215,13 @@ describe('get_company_info topics', () => {
     expect(text).toContain('https://montralift.com/returns');
   });
 
-  it('cabins: deposit share and the Cabin Studio page, no factory named', () => {
+  it('cabins: deposit share, the Cabin Studio page, quotes from factories, and who installs', () => {
     const text = renderCompanyInfo('cabins', FACTS);
     expect(text).toContain('عربون 40%');
     expect(text).toContain('https://montralift.com/studio');
     expect(text).not.toContain('/design-cabin');
-    expect(text).not.toMatch(/مصنع/);
+    expect(text).toContain('عروض أسعار من مصانع الكبائن');
+    expect(text).toContain('التركيب مش داخل');
   });
 
   it('studio: what the customer can do there, and no price or factory', () => {
@@ -216,17 +234,18 @@ describe('get_company_info topics', () => {
 
   it('platform: one line per customer area, every page linked', () => {
     const text = renderCompanyInfo('platform', FACTS);
-    for (const route of ['/categories', '/items', '/prices', '/guides', '/blog', '/services', '/services/book', '/service-requests', '/studio', '/cabin-orders', '/projects', '/orders', '/returns', '/warranty', '/wallet', '/rewards', '/support', '/how-it-works']) {
+    for (const route of ['/categories', '/items', '/prices', '/market', '/technicians/request', '/technicians', '/used', '/used/new', '/guides', '/fault-codes', '/blog', '/studio', '/projects', '/tenders/new', '/requests', '/orders', '/returns', '/warranty', '/wallet', '/rewards', '/support', '/how-it-works']) {
       expect(text).toContain(`https://montralift.com${route}`);
     }
   });
 
   it('the card names every service line and points to the platform topic', () => {
     const card = renderCompanyCard(FACTS);
-    for (const needle of ['https://montralift.com/categories', 'https://montralift.com/services', 'https://montralift.com/studio', 'https://montralift.com/guides', 'platform']) {
-      expect(card).toContain(needle);
+    for (const page of ['categories', 'market', 'technicians/request', 'used', 'studio', 'guides', 'fault-codes']) {
+      expect(card).toContain(`https://montralift.com/${page}`);
     }
-    expect(card.length).toBeLessThanOrEqual(1000);
+    expect(card).toContain('platform');
+    expect(card.length).toBeLessThanOrEqual(CARD_MAX_CHARS);
   });
 
   it('projects and contact link their pages', () => {
@@ -265,10 +284,10 @@ describe('worst-case admin free text', () => {
     },
   };
 
-  it('keeps the card within 1000 characters and never cuts a URL', () => {
+  it('keeps the card within its cap and never cuts a URL', () => {
     const card = renderCompanyCard(huge);
-    expect(card.length).toBeLessThanOrEqual(1000);
-    expect(card).toContain('https://montralift.com/services/book');
+    expect(card.length).toBeLessThanOrEqual(CARD_MAX_CHARS);
+    expect(card).toContain('https://montralift.com/fault-codes)');
     expect(card).toContain('get_company_info');
     expect(card).toContain(LINK);
   });

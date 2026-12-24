@@ -69,6 +69,13 @@ describe('ChatController.sendImage', () => {
     expect(await summaryFor('ملخص')).toBe('ملخص');
   });
 
+  it("a guest is answered in the interface's language", async () => {
+    await controller.sendMessage(undefined, { messages: [{ role: 'user', text: 'door lock' }], locale: 'en' } as any);
+    await controller.sendImage(undefined, file(PNG, 'image/png'), 'x', undefined, undefined, undefined, undefined, 'en');
+    await controller.sendMessage(undefined, { messages: [{ role: 'user', text: 'كالون' }] } as any);
+    expect(chatService.sendMessage.mock.calls.map((c: any[]) => c[0].locale)).toEqual(['en', 'en', 'ar']);
+  });
+
   it('accepts model turns in the image history', async () => {
     const history = JSON.stringify([{ role: 'user', text: 'a' }, { role: 'model', text: 'b' }]);
     await controller.sendImage(undefined, file(PNG, 'image/png'), 'x', history);

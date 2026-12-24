@@ -321,6 +321,21 @@ describe('ChatService — the answer is checked before it is sent', () => {
     expect(call(0).history[1].text).toBe('ا فين مكانك؟');
   });
 
+  it('someone stuck in the elevator gets the safety steps at once, on every channel', async () => {
+    for (const channel of ['web', 'whatsapp'] as const) {
+      const res = await ask('انا محبوس في الاسانسير', { channel });
+      expect(res.reply).toContain('ماتفتحش الباب بالقوة');
+      expect(res.parts).toEqual([]);
+    }
+    expect(llm.generate).not.toHaveBeenCalled();
+  });
+
+  it('says when the spare model had to answer, and only then', async () => {
+    llm.generate.mockResolvedValueOnce({ toolCalls: [{ name: 'search_parts', args: { query: 'كالون' }, id: 's1' }], spare: true }).mockResolvedValue({ text: 'مالقيتش 😊' });
+    expect(await ask('محتاج حاجة للباب')).toMatchObject({ spare: true, reply: 'مالقيتش' });
+    expect(await ask('محتاج حاجة للباب')).not.toHaveProperty('spare');
+  });
+
   it("hands a thinking model's notes back with its tool calls", async () => {
     const reasoning = { model: 'google/gemini-3.8-flash', details: [{ type: 'reasoning.encrypted', data: 'x' }] };
     llm.generate.mockResolvedValueOnce({ toolCalls: [{ name: 'search_parts', args: { query: 'كالون' }, id: 's1' }], reasoning }).mockResolvedValueOnce({ text: 'مالقيتش.' });

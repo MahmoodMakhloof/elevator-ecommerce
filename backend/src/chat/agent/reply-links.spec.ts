@@ -12,6 +12,14 @@ describe('linksToCards', () => {
     expect(run(`اختار فني.\nللمزيد من التفاصيل: [هنا](${S}/technicians/request).`)).toMatchObject({ text: 'اختار فني.', cards: [{ title: 'اطلب فنيًا' }] });
   });
 
+  it('so does the line that only pointed at it', () => {
+    expect(run(`اطلب فني وهيوصلك عروض.\nمن هنا:\n[اطلب فني](${S}/technicians/request)`)).toMatchObject({ text: 'اطلب فني وهيوصلك عروض.', cards: [{ title: 'اطلب فني' }] });
+    expect(run(`تمام.\n\nالرابط:\n\n${S}/guides/الأوفرلود`).text).toBe('تمام.');
+    // With words of its own it stays: the card is right under it.
+    expect(run(`تقدر تطلب فني من هنا:\n[اطلب فني](${S}/technicians/request)`).text).toBe('تقدر تطلب فني من هنا:');
+    expect(run('من هنا:\nالمعادي').text).toBe('من هنا:\nالمعادي');
+  });
+
   it('inside a sentence its words stay', () => {
     const r = run(`تقدر تشوف [دليل الأوفرلود](${S}/guides/الأوفرلود) وتكلمنا.`);
     expect(r.text).toBe('تقدر تشوف دليل الأوفرلود وتكلمنا.');
