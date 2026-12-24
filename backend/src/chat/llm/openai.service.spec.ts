@@ -220,4 +220,58 @@ describe('OpenAiLlmService', () => {
 
     expect(mockedAxios.post.mock.calls[0][1]).toMatchObject({ model: 'test-model' });
   });
+
+  describe('what each model family needs (OpenRouter)', () => {
+    const ok = (message: object) => ({ data: { choices: [{ message }] } }) as any;
+    const withModel = (model?: string) =>
+      new OpenAiLlmService({ get: jest.fn((k: string) => (k === 'LLM_API_KEY' ? 'sk-or-v1-placeholder' : k === 'LLM_MODEL' ? model : null)) } as any);
+    const ask = { system: 's', history: [{ role: 'user' as const, text: 'hi' }], tools: [] };
+    const body = (n: number) => (mockedAxios.post.mock.calls[n] as any[])[1];
+
+    it('Qwen is sampled low, with no thinking', async () => {
+      mockedAxios.post.mockResolvedValue(ok({ content: 'ok' }));
+      await withModel().generate(ask);
+      expect(body(0)).toMatchObject({ temperature: 0.3, max_tokens: 900 });
+      expect(body(0).reasoning).toBeUndefined();
+    });
+
+    it('a Gemini 3 model thinks briefly, with room for it on top of the answer, and no temperature', async () => {
+      mockedAxios.post.mockResolvedValue(ok({ content: 'ok' }));
+      await withModel('google/gemini-3.8-flash').generate(ask);
+      expect(body(0)).toMatchObject({ model: 'google/gemini-3.8-flash', reasoning: { effort: 'low' }, max_tokens: 2500 });
+      expect(body(0).temperature).toBeUndefined();
+    });
+
+    it("keeps the model's reasoning_details and sends them back unchanged with its tool calls", async () => {
+      const details = [{ type: 'reasoning.encrypted', id: 'call-1', data: 'opaque', index: 0 }];
+      mockedAxios.post
+        .mockResolvedValueOnce(ok({ reasoning_details: details, tool_calls: [{ id: 'call-1', function: { name: 'search_parts', arguments: '{}' } }] }))
+        .mockResolvedValueOnce(ok({ content: 'ok' }));
+      const svc = withModel('google/gemini-3.8-flash');
+      const turn = await svc.generate(ask);
+      expect(turn.reasoning).toEqual({ model: 'google/gemini-3.8-flash', details });
+
+      await svc.generate({ ...ask, history: [...ask.history, { role: 'model', toolCalls: turn.toolCalls, reasoning: turn.reasoning }, { role: 'user', toolResults: [{ name: 'search_parts', id: 'call-1', response: [] }] }] });
+      expect(body(1).messages[2]).toMatchObject({ role: 'assistant', reasoning_details: details });
+    });
+
+    it('the spare model answers when the chosen one is refused, without the other one\'s notes', async () => {
+      mockedAxios.post.mockRejectedValueOnce({ response: { status: 404 } }).mockResolvedValueOnce(ok({ content: 'ok' }));
+      const history = [...ask.history, { role: 'model' as const, toolCalls: [{ id: 'c', name: 't', args: {} }], reasoning: { model: 'google/gemini-3.8-flash', details: [1] } }];
+      await expect(withModel('google/gemini-3.8-flash').generate({ ...ask, history })).resolves.toEqual({ text: 'ok' });
+      expect(body(1).model).toBe('qwen/qwen3-30b-a3b-instruct-2507');
+      expect(body(1).messages[2].reasoning_details).toBeUndefined();
+    });
+
+    it('a wrong key is not a reason to try another model; nor does the spare stand in for itself', async () => {
+      mockedAxios.post.mockRejectedValue({ response: { status: 401 } });
+      await expect(withModel('google/gemini-3.8-flash').generate(ask)).rejects.toEqual({ response: { status: 401 } });
+      expect(mockedAxios.post).toHaveBeenCalledTimes(1);
+
+      mockedAxios.post.mockReset();
+      mockedAxios.post.mockRejectedValue({ response: { status: 503 } });
+      await expect(withModel('qwen/qwen3-30b-a3b-instruct-2507').generate(ask)).rejects.toEqual({ response: { status: 503 } });
+      expect(mockedAxios.post).toHaveBeenCalledTimes(1);
+    });
+  });
 });
