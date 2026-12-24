@@ -659,7 +659,8 @@ export function UsedEmpty({ title, body, action }: { title: string; body: string
   );
 }
 
-export function SafetyNotice() {
+/** `documents`: how many files the seller uploaded. Montra may only say it reviewed what is there. */
+export function SafetyNotice({ documents }: { documents: number }) {
   const c = useUsedCopy();
   return (
     <div className="flex gap-3 rounded bg-signal-soft p-4 text-sm text-signal-soft-foreground">
@@ -668,9 +669,12 @@ export function SafetyNotice() {
         <p className="font-bold">{c.L("قطعة أمان مستعملة", "Used safety component")}</p>
         <p className="leading-relaxed">
           {c.L(
-            "قطع الأمان تؤثر مباشرة في سلامة الركاب. لا تركّبها إلا بعد فحصها واعتمادها من فني أو جهة فحص مختصة. راجعت مونترا شهادة الفحص المرفوعة فقط، ولا تضمن حالة القطعة.",
-            "Safety components directly affect passenger safety. Install only after a qualified technician or inspection body has checked and approved it. Montra only reviewed the uploaded inspection certificate and does not guarantee the part.",
-          )}
+            "قطع الأمان تؤثر مباشرة في سلامة الركاب. لا تركّبها إلا بعد فحصها واعتمادها من فني أو جهة فحص مختصة.",
+            "Safety components directly affect passenger safety. Install only after a qualified technician or inspection body has checked and approved it.",
+          )}{" "}
+          {documents
+            ? c.L("راجعت مونترا المستندات المرفوعة فقط، ولا تضمن حالة القطعة.", "Montra only reviewed the uploaded documents and does not guarantee the part.")
+            : c.L("لم يرفع البائع شهادة فحص، ولا تضمن مونترا حالة القطعة.", "The seller uploaded no inspection certificate, and Montra does not guarantee the part.")}
         </p>
       </div>
     </div>
