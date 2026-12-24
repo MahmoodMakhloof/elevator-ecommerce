@@ -88,6 +88,37 @@ describe('ChatToolsService', () => {
     });
   });
 
+  describe('with the catalogue search', () => {
+    const catalog = { search: jest.fn() };
+    beforeEach(() => {
+      catalog.search.mockReset();
+      pricing.getItemPrice.mockResolvedValue({ finalPrice: 0, stockAvailability: { totalStock: 0 } });
+      prisma.item.findMany.mockResolvedValue([
+        { id: 'b', name: 'B', nameAr: 'ب', images: [], category: null },
+        { id: 'a', name: 'A', nameAr: 'أ', images: [], category: null },
+      ]);
+      service = new ChatToolsService(prisma as any, pricing as any, companyCard as any, catalog as any);
+    });
+
+    it('a match of one word only is marked as near', async () => {
+      catalog.search.mockImplementation(async (q: string) => ({ ids: q === 'مروحة' ? ['a', 'b'] : [] }));
+      const near = await service.searchParts({ query: 'مروحة شفط 380 فولت' });
+      expect(near.map((p) => [p.itemId, p.loose])).toEqual([['a', true], ['b', true]]);
+
+      catalog.search.mockResolvedValue({ ids: ['a', 'b'] });
+      expect((await service.searchParts({ query: 'مروحة كابينة' })).every((p) => p.loose === undefined)).toBe(true);
+    });
+
+    it('partsNamed asks for names only, whole phrase, without falling back to one word', async () => {
+      catalog.search.mockResolvedValue({ ids: [] });
+      expect(await service.partsNamed('مروحة شفط 380 فولت')).toEqual([]);
+      expect(catalog.search.mock.calls.every(([q, o]) => q !== 'مروحة' && o.named === true)).toBe(true);
+
+      catalog.search.mockResolvedValue({ ids: ['a', 'b'] });
+      expect((await service.partsNamed('كالون باب')).map((p) => p.itemId)).toEqual(['a', 'b']);
+    });
+  });
+
   describe('getPartDetails', () => {
     it('returns the part with priced suppliers, or null when missing', async () => {
       prisma.item.findFirst.mockResolvedValue({

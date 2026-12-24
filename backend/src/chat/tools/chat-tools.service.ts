@@ -18,6 +18,8 @@ export interface ChatPart {
   category: string | null;
   /** Arabic SEO slug of the product page (`/items/{slug}`); null before backfill. */
   slug?: string | null;
+  /** Found by one word of the question only («مروحة» of «مروحة شفط 380 فولت»): near it, not it. */
+  loose?: true;
 }
 
 export interface SearchPartsArgs {
@@ -44,8 +46,8 @@ export interface PartKnowledgeResult {
   guides: { slug: string; titleAr: string; url: string }[];
 }
 
-/** Query variants tried in order until the catalogue answers (see `searchParts`). */
-export function searchVariants(query: string): string[] {
+/** The whole question, as typed, then with brands as the catalogue spells them, then without sizes and units. */
+export function wholeVariants(query: string): string[] {
   const latin = (query || '').replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).trim();
   const out: string[] = [latin];
   // Brand names typed in Arabic → as the catalogue spells them.
@@ -55,10 +57,13 @@ export function searchVariants(query: string): string[] {
   // Without the units and numbers («10 حصان», «630 كجم»): the part type and brand stay.
   const bare = translit.replace(/\d+([.,]\d+)?\s*(حصان|hp|كيلو ?وات|kw|كجم|كيلو|kg|مم|mm|متر|m)?/gi, ' ').replace(/\s+/g, ' ').trim();
   if (bare) out.push(bare);
-  // Each long word alone, brand words first.
-  const words = bare.split(' ').filter((w) => w.length >= 4);
-  out.push(...words);
   return [...new Set(out.filter(Boolean))];
+}
+
+/** Query variants tried in order until the catalogue answers (see `searchParts`): the whole question, then each long word alone. */
+export function searchVariants(query: string): string[] {
+  const whole = wholeVariants(query);
+  return [...new Set([...whole, ...(whole[whole.length - 1] ?? '').split(' ').filter((w) => w.length >= 4)])];
 }
 
 const BRAND_ALIASES: Array<[string, string]> = [
@@ -105,11 +110,28 @@ export class ChatToolsService {
    * brand names in Arabic, without units, word by word) so «جيربوكس ١٠ حصان» or
    * «ماكينة مونتناري» still find the catalogue's items. Null: not available here.
    */
-  private async findIds(query: string): Promise<string[] | null> {
+  private async findIds(query: string): Promise<{ ids: string[]; loose: boolean } | null> {
     if (!this.catalog) return null;
+    const whole = new Set(wholeVariants(query));
     for (const v of searchVariants(query)) {
       const res = await this.catalog.search(v).catch(() => null);
-      if (res?.ids.length) return res.ids;
+      if (res?.ids.length) return { ids: res.ids, loose: !whole.has(v) };
+    }
+    return { ids: [], loose: false };
+  }
+
+  /**
+   * The parts a message names, looked up before the model is asked (agent/part-request.ts):
+   * every word has to be in the part's name, so an ordinary sentence finds nothing.
+   */
+  async partsNamed(phrase: string): Promise<ChatPart[]> {
+    if (!this.catalog) return [];
+    for (const v of wholeVariants(phrase)) {
+      const res = await this.catalog.search(v, { named: true }).catch(() => null);
+      if (!res?.ids.length) continue;
+      const top = res.ids.slice(0, 5);
+      const rows: any[] = await this.prisma.item.findMany({ where: { id: { in: top }, isActive: true }, include: { category: true } });
+      return this.withPrices(rows.sort((a, b) => top.indexOf(a.id) - top.indexOf(b.id)));
     }
     return [];
   }
@@ -136,9 +158,9 @@ export class ChatToolsService {
     }
 
     let items: any[] = [];
-    const ids = args.query ? await this.findIds(args.query) : null;
-    if (ids && ids.length) {
-      const top = ids.slice(0, 12);
+    const found = args.query ? await this.findIds(args.query) : null;
+    if (found?.ids.length) {
+      const top = found.ids.slice(0, 12);
       const filtered: any = { id: { in: top }, isActive: true };
       if (args.category) filtered.category = where.category;
       if (args.brand) filtered.brand = where.brand;
@@ -154,6 +176,11 @@ export class ChatToolsService {
     }
     if (!items.length && args.query) void this.notes?.recordMissedSearch(args.query);
 
+    const parts = await this.withPrices(items);
+    return found?.loose ? parts.map((p) => ({ ...p, loose: true as const })) : parts;
+  }
+
+  private withPrices(items: any[]): Promise<ChatPart[]> {
     return Promise.all(
       items.map(async (item: any) => {
         const pricing = await this.pricing

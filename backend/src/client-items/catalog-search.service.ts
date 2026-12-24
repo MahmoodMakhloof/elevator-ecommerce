@@ -1,10 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import {
+  catalogueWord,
   editDistance,
   foldSounds,
   maxTypoDistance,
   meaningfulTokens,
+  queryTokens,
   searchTokens,
   skeleton,
   stripArticle,
@@ -49,7 +51,7 @@ function onlyVowelsDropped(short: string, word: string): boolean {
 
 /** Lower is better. An item's rank is its worst-matching query word. */
 enum MatchRank {
-  /** A name word is the query word ("باب" in "باب أتوماتيك"). */
+  /** A name word is the query word ("باب" in "باب أتوماتيك"), or the catalogue's word for it ("واير" → "حبل"). */
   NameWord = 0,
   /** A name word starts with it ("فيرما" → "فيرماتور"). */
   NamePrefix = 1,
@@ -99,11 +101,13 @@ export class CatalogSearchService {
 
   constructor(private prisma: PrismaService) {}
 
-  async search(query: string): Promise<CatalogSearchResult | null> {
-    const tokens = meaningfulTokens(searchTokens(query)).slice(0, MAX_QUERY_TOKENS);
+  /** `named`: only parts whose name has every word as written; no guess by sound, typo or description. */
+  async search(query: string, opts: { named?: boolean } = {}): Promise<CatalogSearchResult | null> {
+    const tokens = meaningfulTokens(queryTokens(query)).slice(0, MAX_QUERY_TOKENS);
     if (!tokens.length) return null;
 
     const index = await this.getIndex();
+    if (opts.named) return { ids: this.match(index, tokens, MatchRank.NamePrefix) };
     const ids = this.match(index, tokens);
     if (ids.length) return { ids };
 
@@ -123,13 +127,13 @@ export class CatalogSearchService {
     };
   }
 
-  private match(index: SearchIndex, tokens: string[]): string[] {
+  private match(index: SearchIndex, tokens: string[], loosest: MatchRank = MatchRank.Description): string[] {
     const ranked: { id: string; rank: number; order: number; categoryId: string | null }[] = [];
     index.items.forEach((item, order) => {
       let worst: number = MatchRank.NameWord;
       for (const token of tokens) {
         const rank = this.rankToken(item, token);
-        if (rank === null) return;
+        if (rank === null || rank > loosest) return;
         worst = Math.max(worst, rank);
       }
       ranked.push({ id: item.id, rank: worst, order, categoryId: item.categoryId });
@@ -156,6 +160,8 @@ export class CatalogSearchService {
     if (item.nameWords.some((w) => w === token || stripArticle(w) === bare)) {
       return MatchRank.NameWord;
     }
+    const named = catalogueWord(token);
+    if (named && item.nameWords.some((w) => w === named || stripArticle(w) === named)) return MatchRank.NameWord;
     if (item.nameWords.some(startsWithToken)) return MatchRank.NamePrefix;
 
     const sk = skeleton(token);

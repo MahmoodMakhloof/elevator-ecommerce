@@ -156,6 +156,15 @@ replaced by the real catalogue matches. So is one that says «مافيش في ا
 found parts and names none of them. Log lines: `Assistant answer sent back` and `Assistant answer replaced` (counts only).
 A first message that is only a greeting gets a fixed answer (`chat/agent/greeting.ts`), with no model call.
 
+**A plain question about a part is looked up before the model is asked** (`chat/agent/part-request.ts`):
+«عايز كالون باب», «بكام موتور 10 حصان». The parts whose own name has every word go into the prompt and
+under the answer, so the customer sees them even when the model only asks which brand. Work, faults,
+orders and general questions are left to the model.
+
+**Workshop words.** The catalogue search (site, apps, assistant) knows that a «موتور» is named «ماكينة» in
+the catalogue, a «واير» is «حبل», a «جفرنير» is «منظم سرعة»… The list is `WORKSHOP_WORDS` in
+`common/arabic-search.util.ts`: check what a word finds in the live catalogue before adding it.
+
 **What the assistant may do.** For a signed-in CUSTOMER / TRADER / CABIN_MANUFACTURER it calls
 the same services as the REST endpoints, as that user (`chat/agent/account-tools.ts` lists the
 tools, their roles and risk). Reads run at once; anything that spends money, notifies other

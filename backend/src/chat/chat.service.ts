@@ -32,8 +32,10 @@ import {
   UNCLEAR_REPLY,
   agentPromptFor,
   capToolResult,
+  foundBlock,
 } from './agent/agent-prompt';
-import { correctionFor, deniesWhatWasFound, dropSentences, hasProblems, isInvented, knownFacts, plainPunctuation, reviewReply, stripForeign } from './agent/reply-guard';
+import { askedPart } from './agent/part-request';
+import { correctionFor, deniesIt, deniesWhatWasFound, dropSentences, hasProblems, isInvented, knownFacts, plainPunctuation, reviewReply, stripForeign } from './agent/reply-guard';
 import { greetingReply } from './agent/greeting';
 import { t } from '../i18n/i18n';
 import { AssistantNotesService } from './learning/assistant-notes.service';
@@ -256,7 +258,20 @@ export class ChatService {
     // Web: language + guest/account rules (per role, so still cache-friendly after the static part).
     const agentRules = channel === 'web' ? agentPromptFor({ signedIn: !!params.userId, role: params.account?.role, memberRole: params.account?.memberRole ?? null, locale }) : '';
     const learned = this.notes ? await this.notes.promptBlock().catch(() => '') : '';
-    const system = [staticPromptFor(channel), SALES_STYLE_RULES, agentRules, learned, card, buildMemoryBlock(summary, recentProducts, siteUrl, previousUserQuestion(history))]
+    // A plain question about a part is looked up before the model is asked: it often answered with a
+    // question of its own instead of searching, and the customer saw no product.
+    const lastUser = [...params.messages].reverse().find((m) => m.role === 'user');
+    const asked = lastUser?.image ? null : askedPart(lastUser?.text, { first: !summary && params.messages.filter((m) => m.role === 'user').length === 1 });
+    const looked = asked ? await this.tools.partsNamed(asked.phrase).catch(() => [] as ChatPart[]) : [];
+    const system = [
+      staticPromptFor(channel),
+      SALES_STYLE_RULES,
+      agentRules,
+      learned,
+      card,
+      buildMemoryBlock(summary, recentProducts, siteUrl, previousUserQuestion(history)),
+      asked && looked.length ? foundBlock(asked.phrase, looked) : '',
+    ]
       .filter(Boolean)
       .join('\n\n');
 
@@ -264,12 +279,16 @@ export class ChatService {
     const actions: ChatResult['actions'] = [];
     const toolCallsLog: { name: string; args: unknown }[] = [];
     const cards: ChatCard[] = [];
-    const lastUserText = [...params.messages].reverse().find((m) => m.role === 'user')?.text ?? '';
+    const lastUserText = lastUser?.text ?? '';
 
     // What this turn's answer may quote: the conversation, the card and memory, and what the tools returned.
     const said = params.messages.filter((m) => m.role === 'user').map((m) => m.text ?? '');
     const given = [card, learned, buildMemoryBlock(summary, recentProducts), ...params.messages.filter((m) => m.role === 'model').map((m) => m.text ?? '')];
     const toolData: unknown[] = [];
+    if (asked && looked.length) {
+      toolData.push(asked, looked);
+      toolCallsLog.push({ name: 'search_parts', args: { query: asked.phrase } });
+    }
     const review = (text: string) => reviewReply(text, knownFacts(said, given, toolData));
 
     // Only a greeting, and nothing said before it: the fixed answer, with no model call.
@@ -367,6 +386,8 @@ export class ChatService {
       }
     }
     if (extra?.drainCards) cards.push(...extra.drainCards());
+    // The model's own search wins; without one, what the server looked up is shown.
+    if (!parts.length) parts.push(...looked);
 
     const fallbackText =
       channel !== 'web'
@@ -381,7 +402,6 @@ export class ChatService {
       allowedTags: ['b', 'i', 'em', 'strong', 'p', 'br', 'ul', 'ol', 'li'],
       allowedAttributes: {},
     });
-    const lastUser = [...params.messages].reverse().find((m) => m.role === 'user');
     let conversationId = params.conversationId ?? '';
     // Anonymous visitors have no userId, and a ChatConversation requires a
     // non-null owning user — so we only persist for signed-in customers.
@@ -426,10 +446,13 @@ export class ChatService {
       }
       return PRICE_UNSURE_REPLY[ctx.locale][ctx.parts.length ? 'found' : 'none'];
     }
-    if (deniesWhatWasFound(clean, ctx.parts)) {
-      this.logger.warn(`Assistant answer replaced: it denied ${ctx.parts.length} found part(s)`);
+    const close = ctx.parts.filter((p) => !p.loose);
+    if (deniesWhatWasFound(clean, close)) {
+      this.logger.warn(`Assistant answer replaced: it denied ${close.length} found part(s)`);
       return PRICE_UNSURE_REPLY[ctx.locale].found;
     }
+    // It says there is none and only near things were found: they are not shown as if they were it.
+    if (!close.length && deniesIt(clean)) ctx.parts.length = 0;
     return dropSentences(clean, problems.foreign) || UNCLEAR_REPLY[ctx.locale];
   }
 

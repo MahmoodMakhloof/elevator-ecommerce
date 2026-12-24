@@ -3,7 +3,7 @@ import { AGENT_LIMITS, LLM_DOWN_REPLY, PRICE_UNSURE_REPLY, UNCLEAR_REPLY, agentP
 
 /** The assistant loop as the account agent uses it: limits, cards, LLM-down fallback. */
 describe('ChatService — account agent loop', () => {
-  const tools = { searchParts: jest.fn(), getPartDetails: jest.fn(), listCategories: jest.fn(), addToCart: jest.fn() } as any;
+  const tools = { searchParts: jest.fn(), partsNamed: jest.fn(), getPartDetails: jest.fn(), listCategories: jest.fn(), addToCart: jest.fn() } as any;
   const llm = { generate: jest.fn() } as any;
   let service: ChatService;
 
@@ -15,6 +15,7 @@ describe('ChatService — account agent loop', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    tools.partsNamed.mockResolvedValue([]);
     const persistence = { recordTurn: jest.fn().mockResolvedValue({ conversationId: 'c1' }), loadHistory: jest.fn().mockResolvedValue(null) };
     const companyCard = { getCompanyCard: jest.fn().mockResolvedValue(''), getSiteUrl: jest.fn().mockResolvedValue('https://montralift.com') };
     const summarizer = { summarize: jest.fn().mockResolvedValue(null) };
@@ -92,7 +93,7 @@ describe('ChatService — account agent loop', () => {
 
 /** Found on the live assistant, 2026-12-24: a Chinese word in the reply, and products with prices that do not exist. */
 describe('ChatService — the answer is checked before it is sent', () => {
-  const tools = { searchParts: jest.fn(), getPartDetails: jest.fn(), listCategories: jest.fn(), addToCart: jest.fn() } as any;
+  const tools = { searchParts: jest.fn(), partsNamed: jest.fn(), getPartDetails: jest.fn(), listCategories: jest.fn(), addToCart: jest.fn() } as any;
   const llm = { generate: jest.fn() } as any;
   const persistence = { recordTurn: jest.fn(), loadHistory: jest.fn() };
   const part = { itemId: 'i1', name: 'Door lock', nameAr: 'كالون باب', price: 350, inStock: true, image: null, category: null };
@@ -103,6 +104,7 @@ describe('ChatService — the answer is checked before it is sent', () => {
     persistence.recordTurn.mockResolvedValue({ conversationId: 'c1' });
     persistence.loadHistory.mockResolvedValue(null);
     tools.searchParts.mockResolvedValue([]);
+    tools.partsNamed.mockResolvedValue([]);
     const companyCard = { getCompanyCard: jest.fn().mockResolvedValue('الشحن: 75 ج.م'), getSiteUrl: jest.fn().mockResolvedValue('https://montralift.com') };
     service = new ChatService(llm, tools, persistence as any, companyCard as any, { summarize: jest.fn() } as any);
   });
@@ -173,6 +175,49 @@ describe('ChatService — the answer is checked before it is sent', () => {
     expect(llm.generate).toHaveBeenCalledTimes(2);
     expect(res.reply).toBe(PRICE_UNSURE_REPLY.ar.found);
     expect(res.parts.map((p) => p.itemId)).toEqual(['i1']);
+  });
+
+  it('near things are not shown as if they were it when the model says there is none', async () => {
+    tools.searchParts.mockResolvedValue([{ ...part, nameAr: 'مروحة كابينة', loose: true }]);
+    llm.generate
+      .mockResolvedValueOnce({ toolCalls: [{ name: 'search_parts', args: { query: 'مروحة شفط' }, id: 's1' }] })
+      .mockResolvedValueOnce({ text: 'مافيش مروحة شفط في الكتالوج دلوقتي. أطلب لك عرض سعر من التجار؟' });
+    const res = await ask('عندكم مروحة شفط 380؟');
+    expect(res.reply).toBe('مافيش مروحة شفط في الكتالوج دلوقتي. أطلب لك عرض سعر من التجار؟');
+    expect(res.parts).toEqual([]);
+  });
+
+  describe('a plain question about a part is looked up before the model is asked', () => {
+    beforeEach(() => tools.partsNamed.mockResolvedValue([part]));
+
+    it('the model gets what was found, in one call, and the customer sees it even when the answer is a question', async () => {
+      llm.generate.mockResolvedValue({ text: 'عندنا كوالين. محتاجها لباب أوتوماتيك ولا نص أوتوماتيك؟' });
+      const res = await ask('عايز كالون باب');
+      expect(tools.partsNamed).toHaveBeenCalledWith('كالون باب');
+      expect(llm.generate).toHaveBeenCalledTimes(1);
+      expect(call(0).system).toContain('نتيجة البحث عن «كالون باب»');
+      expect(call(0).system).toContain('"itemId":"i1"');
+      expect(res.reply).toBe('عندنا كوالين. محتاجها لباب أوتوماتيك ولا نص أوتوماتيك؟');
+      expect(res.parts.map((p) => p.itemId)).toEqual(['i1']);
+    });
+
+    it('a found price may be quoted, and a search of the model’s own replaces what was looked up', async () => {
+      llm.generate.mockResolvedValueOnce({ text: 'كالون باب بـ 350 ج.م.' });
+      expect((await ask('بكام كالون باب')).reply).toBe('كالون باب بـ 350 ج.م.');
+
+      tools.searchParts.mockResolvedValue([{ ...part, itemId: 'i2', nameAr: 'كالون باب بنز' }]);
+      llm.generate
+        .mockResolvedValueOnce({ toolCalls: [{ name: 'search_parts', args: { query: 'كالون باب بنز' }, id: 's1' }] })
+        .mockResolvedValueOnce({ text: 'لقيت كالون باب بنز.' });
+      expect((await ask('عايز كالون باب')).parts.map((p) => p.itemId)).toEqual(['i2']);
+    });
+
+    it('other questions are not looked up', async () => {
+      llm.generate.mockResolvedValue({ text: 'الشحن 75 ج.م.' });
+      expect((await ask('الشحن بكام')).parts).toEqual([]);
+      expect(tools.partsNamed).not.toHaveBeenCalled();
+      expect(call(0).system).not.toContain('نتيجة البحث عن');
+    });
   });
 
   it('does not push a question about work into the catalogue', async () => {

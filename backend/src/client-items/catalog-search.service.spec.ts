@@ -141,6 +141,49 @@ describe('CatalogSearchService', () => {
     );
   });
 
+  describe('what the workshop calls a part', () => {
+    const SHOP = [
+      { ...item('oil', 'زيت موتور 5 كجم'), categoryId: 'oils' },
+      { ...item('m10', 'ماكينة مصعد مونتناري 10 حصان سرعتين'), categoryId: 'machines' },
+      { ...item('m7', 'ماكينة مصعد سيكور 7.5 حصان'), categoryId: 'machines' },
+      { ...item('rope', 'حبل صلب مصعد 8 مم — إيطالي'), categoryId: 'ropes' },
+      { ...item('remote', 'جهاز أكسس ريموت وايرلس للمصعد'), categoryId: 'access' },
+      { ...item('governor', 'منظم سرعة براشوت طارة علوية'), categoryId: 'governors' },
+      { ...item('lock', 'كالون باب مصعد'), categoryId: 'locks' },
+      { ...item('shoe', 'طقم كرسي حركة 16 مم'), categoryId: 'shoes' },
+      { ...item('bare', 'ماكينة مصعد بدون كرسي'), categoryId: 'machines' },
+    ];
+    beforeEach(() => prisma.item.findMany.mockResolvedValue(SHOP));
+    const ids = async (q: string) => (await service.search(q))!.ids;
+
+    it.each([
+      ['موتور 10 حصان', ['m10']],
+      ['ماتور 7.5 حصان', ['m7']],
+      ['واير 8 مم', ['rope']],
+      ['سلك الجر', ['rope']],
+      ['جفرنير', ['governor']],
+      ['قفل باب', ['lock']],
+      ['جايد شوز', ['shoe']],
+    ])('«%s»', async (q, found) => expect(await ids(q)).toEqual(found));
+
+    it('«موتور» leads with the machines, and «زيت موتور» is still the oil', async () => {
+      expect((await ids('موتور')).slice(0, 3).sort()).toEqual(['bare', 'm10', 'm7']);
+      expect(await ids('زيت موتور')).toEqual(['oil']);
+    });
+
+    it('named: every word has to be in the name, with no guess', async () => {
+      const named = async (q: string) => (await service.search(q, { named: true }))!.ids;
+      expect(await named('واير 8 مم')).toEqual(['rope']);
+      expect(await named('ابواب')).toEqual(['lock']);
+      expect(await named('قلون')).toEqual([]);
+      expect((await service.search('كالوم', { named: true }))!.didYouMean).toBeUndefined();
+    });
+
+    it('a word that only starts like it comes after', async () => {
+      expect(await ids('واير')).toEqual(['rope', 'remote']);
+    });
+  });
+
   describe('real-world phrasing', () => {
     const LIVE = [
       { ...item('sheave', 'طارة جر مونتناري 5 حبل'), categoryId: 'sheaves' },
