@@ -23,10 +23,10 @@ const ASKING = words(`
 const AROUND = words(`
   لو سمحت سمحتم سمحتوا من فضلك فضلكم ممكن انا إحنا احنا كنت حضرتك حضرتكم يا باشا هندسه بشمهندس معلم اخي استاذ ريس
   السلام عليكم ورحمه الله وبركاته صباح مساء الخير النور اهلا هلا مرحبا ازيك ازيكم هاي هلو
-  للمصعد للاسانسير للأسانسير للاصانصير المصعد مصعد اسانسير الاسانسير أسانسير الأسانسير بتاع بتاعت بتاعي بتاعتي
+  للمصعد للاسانسير للأسانسير للاصانصير المصعد مصعد المصاعد مصاعد اسانسير الاسانسير أسانسير الأسانسير اسانسيرات الاسانسيرات كامل وش شو بتاع بتاعت بتاعي بتاعتي
   هل فيه في موجود موجوده متوفر متوفره متاح متاحه جديد جديده كويس كويسه واحد واحده اي أي نوع حاجه كام ثمن تمن عن على
   دلوقتي النهارده ضروري بسرعه شكرا
-  hi hello please a an the for of elevator lift do you i we am how much is me some any
+  hi hello please a an the for of elevator elevators lift lifts do does you your i we am are how much is me some any there
 `);
 
 /** Another kind of question: the words above do not make it a request for a part. */
