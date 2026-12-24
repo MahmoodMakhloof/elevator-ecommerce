@@ -4,7 +4,7 @@ export const validation = {
   invalidEmail: "اكتب بريدًا إلكترونيًا صحيحًا",
   invalidPhone: "اكتب رقم هاتف صحيحًا",
   minLength: "يجب ألا يقل عن {min} حروف",
-  maxLength: "أقصى عدد {max} حرف",
+  maxLength: "الحد الأقصى {max#حرف}",
   passwordMin: "يجب ألا تقل كلمة المرور عن {min} حروف",
   passwordsMismatch: "كلمتا المرور غير متطابقتين",
   samePassword: "يجب أن تختلف كلمة المرور الجديدة عن الحالية",

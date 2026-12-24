@@ -6,6 +6,7 @@
 "use client";
 
 import { useI18n } from "./context";
+import { counted } from "./nouns";
 
 const ar = {
   title: "تقرير أدائك",
@@ -14,13 +15,15 @@ const ar = {
   current: "هذا الشهر",
   previous: "الشهر الماضي",
   headline: (r: Numbers) =>
-    `وصلك ${r.received} طلب، شاهدت منها ${r.seen}، ورددت على ${r.replied}، واختارك العملاء في ${r.chosen}.`,
+    r.received
+      ? `وصلك ${counted("طلب", String(r.received))}. شاهدت ${r.seen}، ورددت على ${r.replied}، واختارك العملاء في ${r.chosen}.`
+      : "لم يصلك أي طلب في هذه الفترة.",
   received: "طلبات وصلتك",
   seen: "شاهدتها",
   replied: "رددت عليها",
   chosen: "اختاروك",
   speed: "متوسط سرعة ردك",
-  minutes: (n: number) => `${n} دقيقة`,
+  minutes: (n: number) => (n ? counted("دقيقة", String(n)) : "أقل من دقيقة"),
   rank: "ترتيبك بين تجار قسمك",
   rankOf: (rank: number, of: number) => `${rank} من ${of}`,
   rankIn: (name: string) => `في قسم ${name} ببلدك`,
@@ -29,7 +32,7 @@ const ar = {
   replyRate: (n: number) => `نسبة الرد ${n}%`,
   missedTitle: "طلبات فاتتك",
   missedHint: "وصلتك ولم ترسل عليها عرضًا حتى انتهت. الرد السريع يرفع ترتيبك ويزيد اختيار العملاء لك.",
-  missedMore: (n: number) => `و${n} طلبات أخرى`,
+  missedMore: (n: number) => `و${counted("طلب آخر", String(n))}`,
   missedNone: "لم يفتك أي طلب في هذه الفترة.",
   closed: "أُغلق",
   expired: "انتهى",
@@ -51,13 +54,16 @@ const en: Dict = {
   link: "Monthly report",
   current: "This month",
   previous: "Last month",
-  headline: (r) => `You received ${r.received} requests, saw ${r.seen}, replied to ${r.replied}, and customers chose you in ${r.chosen}.`,
+  headline: (r) =>
+    r.received
+      ? `${counted("request", String(r.received))} reached you. You saw ${r.seen}, replied to ${r.replied}, and customers chose you in ${r.chosen}.`
+      : "No request reached you in this period.",
   received: "Requests received",
   seen: "Seen",
   replied: "Replied",
   chosen: "Chose you",
   speed: "Median reply time",
-  minutes: (n) => `${n} min`,
+  minutes: (n) => (n ? `${n} min` : "under a minute"),
   rank: "Your rank in your category",
   rankOf: (rank, of) => `${rank} of ${of}`,
   rankIn: (name) => `in ${name}, in your country`,

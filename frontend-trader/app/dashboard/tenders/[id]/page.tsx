@@ -18,6 +18,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { tendersApi } from "@/lib/tenders/api";
 import type { BidderTender, TenderFile, TenderService } from "@/lib/tenders/types";
+import { counted } from "@/lib/i18n/nouns";
 import { FollowUpBox, TeaserTrust } from "@/components/tenders/trust";
 import { AttachmentsInput, FeePanel, FileList, ServiceChips, TenderStatusBadge, apiError, useTenders } from "@/components/tenders/kit";
 import { OutcomeBanner, SealedBid } from "@/components/tenders/BidMotion";
@@ -310,7 +311,7 @@ function TraderTender() {
                     {d.myBid.executionDays != null && (
                       <div className="flex items-baseline justify-between gap-3 text-sm">
                         <span className="text-muted-foreground">{L("مدة التنفيذ", "Delivery time")}</span>
-                        <span>{L(`${d.myBid.executionDays} يوم`, `${d.myBid.executionDays} days`)}</span>
+                        <span>{L(counted("يوم", String(d.myBid.executionDays)), counted("day", String(d.myBid.executionDays)))}</span>
                       </div>
                     )}
                     <FileList files={d.myBid.files} />

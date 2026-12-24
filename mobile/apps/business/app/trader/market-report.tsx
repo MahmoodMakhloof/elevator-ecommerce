@@ -114,7 +114,7 @@ export default function TraderMarketReportScreen() {
                 {monthLabel(r.month)}
               </Text>
               <Text variant="bodyStrong">
-                {t('trader.monthReport.headline', { received: r.received, seen: r.seen, replied: r.replied, chosen: r.chosen })}
+                {t('trader.monthReport.headline', { count: r.received, seen: r.seen, replied: r.replied, chosen: r.chosen })}
               </Text>
               {r.replyRate != null ? (
                 <Text variant="small" tone="muted">
@@ -128,7 +128,7 @@ export default function TraderMarketReportScreen() {
               {tile(t('trader.monthReport.seen'), String(r.seen))}
               {tile(t('trader.monthReport.replied'), String(r.replied))}
               {tile(t('trader.monthReport.chosen'), String(r.chosen))}
-              {tile(t('trader.monthReport.speed'), r.responseMinutes == null ? '—' : t('trader.monthReport.minutes', { n: r.responseMinutes }))}
+              {tile(t('trader.monthReport.speed'), r.responseMinutes == null ? '—' : t('trader.monthReport.minutes', { count: r.responseMinutes }))}
               {tile(
                 t('trader.monthReport.rank'),
                 r.rank ? t('trader.monthReport.rankOf', { rank: r.rank.rank, of: r.rank.of }) : '—',

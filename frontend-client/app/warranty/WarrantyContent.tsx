@@ -44,7 +44,7 @@ export function WarrantyContent() {
     },
     {
       icon: RotateCcw,
-      title: L("إرجاع خلال 14 يوم", "Returns within 14 days"),
+      title: L("إرجاع خلال 14 يومًا", "Returns within 14 days"),
       description: L(
         "يمكنك طلب إرجاع أي قطعة خلال 14 يومًا من تاريخ الاستلام إذا كانت معيوبة، تالفة، أو غير مطابقة للمواصفات المعلنة.",
         "You can request a return of any part within 14 days of delivery if it is defective, damaged, or not matching the listed specifications."
@@ -82,7 +82,7 @@ export function WarrantyContent() {
       "Parts that have been opened, installed, or modified (except in cases of manufacturing defects)."
     ),
     L(
-      "طلبات الإرجاع بعد مرور 14 يوم من تاريخ الاستلام.",
+      "طلبات الإرجاع بعد مرور 14 يومًا من تاريخ الاستلام.",
       "Return requests submitted more than 14 days after delivery."
     ),
   ];
@@ -100,7 +100,7 @@ export function WarrantyContent() {
       icon: RotateCcw,
       title: L("اطلب إرجاع أو استبدال", "Request a return or exchange"),
       description: L(
-        "اضغط «طلب إرجاع»، اختر القطعة والسبب، وارفع صورًا إن أمكن — كل ذلك خلال 14 يوم من الاستلام.",
+        "اضغط «طلب إرجاع»، اختر القطعة والسبب، وارفع صورًا إن أمكن — كل ذلك خلال 14 يومًا من الاستلام.",
         "Click “Request return”, choose the part and reason, and upload photos if available — all within 14 days of delivery."
       ),
     },
@@ -130,7 +130,7 @@ export function WarrantyContent() {
             </h1>
             <p className="mx-auto max-w-2xl text-lg leading-relaxed text-ink-foreground/75">
               {L(
-                "كل طلب من متجر مونترا محمي: إرجاع واستبدال خلال 14 يوم، ضمان الأصالة، ومتابعة مونترا لأي مشكلة في طلبك. وطلبات الكبائن تُحفظ عربونها (40%) في حساب ضمان حتى التسليم.",
+                "كل طلب من متجر مونترا محمي: إرجاع واستبدال خلال 14 يومًا، ضمان الأصالة، ومتابعة مونترا لأي مشكلة في طلبك. وطلبات الكبائن تُحفظ عربونها (40%) في حساب ضمان حتى التسليم.",
                 "Every Montra store order is protected: 14-day returns and exchanges, an authenticity guarantee, and Montra follows up on any problem. Cabin order deposits (40%) are held in escrow until delivery."
               )}
             </p>

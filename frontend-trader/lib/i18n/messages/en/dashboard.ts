@@ -54,19 +54,19 @@ export const dashboard: typeof Ar = {
   colYourAmount: "You're owed",
   colYourPrice: "Your price",
   colStatus: "Status",
-  itemsCount: "{count} items",
+  itemsCount: "{count#item}",
 
   salesChartTitle: "Your sales",
   salesChartDescription: "Delivered orders at your prices",
   salesChartEmptyTitle: "No sales in this period",
   salesChartEmptyDescription: "Try a longer period, or wait for your first delivery.",
   chartSalesSeries: "Your sales",
-  chartOrdersCount: "{count} orders",
+  chartOrdersCount: "{count#order}",
 
   topProducts: "Best sellers",
   topProductsDescription: "By your sales value in the period",
   topProductsEmpty: "No sales in this period yet",
-  unitsSold: "{count} units",
+  unitsSold: "{count#unit}",
 
   lowStockTitle: "Stock to top up",
   lowStockDescription: "Update stock so you don't miss orders",

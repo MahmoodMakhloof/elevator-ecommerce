@@ -106,8 +106,8 @@ export const listings = {
   importing: "جاري قراءة الملف…",
   importPreviewTitle: "راجع الملف قبل اعتماده",
   importPreviewSubtitle: "لم يُحفظ شيء بعد. يمكنك تعديل السعر والمخزون أو إلغاء تحديد أي صف قبل الاعتماد.",
-  importSkipped: "تم تجاهل {n} صنف بدون سعر",
-  importUnchanged: "{n} منتج سعره ومخزونه كما هما",
+  importSkipped: "تم تجاهل {n#صنف:gen} بدون سعر",
+  importUnchanged: "منتجات لم يتغير سعرها ولا مخزونها: {n}",
   importNothingChanged: "لا توجد تغييرات في هذا الملف.",
   importFilterAll: "الكل",
   importFilterNew: "جديد",
@@ -119,7 +119,7 @@ export const listings = {
   importColPrice: "سعرك",
   importColStock: "المخزون",
   importNow: "الآن:",
-  importPieces: "{n} قطعة",
+  importPieces: "{n#قطعة}",
   importSelectAll: "تحديد الكل",
   importSelectNone: "إلغاء التحديد",
   importSelectedCount: "تم تحديد {n} من {total} صف",
@@ -155,9 +155,9 @@ export const listings = {
   importVerdictError: "به خطأ",
   importSummaryFlagged: "سيُعلَّق {n} صف للمراجعة بسبب فرق السعر.",
   importNothingToApply: "لا توجد صفوف سليمة للتطبيق",
-  importResult: "تم تطبيق الملف: {created} منتج جديد و{updated} تم تحديثه",
+  importResult: "تم تطبيق الملف. منتجات جديدة: {created}، ومحدّثة: {updated}",
   importResultFlagged: "، منها {n} معلّقة للمراجعة",
-  importResultErrors: "، و{n} صف به أخطاء لم يُطبَّق",
+  importResultErrors: "، وصفوف بها أخطاء لم تُطبَّق: {n}",
   importFailed: "تعذّرت قراءة الملف. تأكد أنه ملف Excel صحيح وحاول مجددًا.",
   importApplyFailed: "تعذّر تطبيق الملف. حاول مجددًا.",
   importErrors: {
@@ -170,7 +170,7 @@ export const listings = {
   },
 
   // Grouped list
-  categoryCount: "{n} منتج",
+  categoryCount: "{n#منتج}",
 
   // Quick edit
   quickEdit: {
@@ -215,9 +215,9 @@ export const listings = {
     expand: "افتح القسم {name}",
     categoryProgress: "{priced} من {total} مسعّر",
     // Warnings
-    warnNoPrice: "{n} صنف كتبت مخزونه بدون سعر — لن يُحفظوا حتى تكتب السعر.",
-    warnNoStock: "{n} صنف لها سعر بدون مخزون — ستُحفظ بمخزون 0 ولن تُطلب حتى تزيد المخزون.",
-    warnCleared: "{n} منتج مسحت سعره — لن يُحفظ. إذا أردت إيقافه فاستخدم «إيقاف» من منتجاتي.",
+    warnNoPrice: "كتبت مخزونًا بدون سعر في {n#صنف:gen}. لن يُحفظ حتى تكتب السعر.",
+    warnNoStock: "كتبت سعرًا بدون مخزون في {n#صنف:gen}. يُحفظ بمخزون 0، ولا يمكن طلبه حتى تزيد المخزون.",
+    warnCleared: "مسحت السعر في {n#منتج:gen}. لن يُحفظ هذا التعديل. لإيقاف البيع استخدم «إيقاف» من منتجاتي.",
     showThem: "عرضها",
     // Save bar
     pending: "{n} تعديل بانتظار الحفظ",
@@ -237,11 +237,11 @@ export const listings = {
     savedFlagged: "، منها {n} معلّقة للمراجعة",
     savedErrors: "، و{n} صف به أخطاء لم يُحفظ",
     confirmTitle: "هل تريد حفظ التعديلات؟",
-    confirmNew: "{n} منتج جديد",
-    confirmUpdate: "{n} منتج سيُحدَّث",
+    confirmNew: "{n#منتج جديد}",
+    confirmUpdate: "منتجات ستُحدَّث: {n}",
     confirmReview: "{n} سعر بعيد عن السوق سيُعلَّق للمراجعة",
     confirmErrors: "{n} صف به أخطاء ولن يُحفظ",
-    confirmNoStock: "{n} منتج سيُحفظ بمخزون 0",
+    confirmNoStock: "منتجات ستُحفظ بمخزون 0: {n}",
     confirmSave: "حفظ",
     // Draft
     draftRestored: "استعدنا تعديلاتك التي لم تحفظها في المرة السابقة.",
@@ -251,15 +251,15 @@ export const listings = {
     pickerTitle: "أضف كتالوج مونترا للتعديل",
     pickerDescription: "ستظهر الأصناف في الصفحة فارغة لتكتب سعرك ومخزونك. ولن يتكرر ما لديك بالفعل.",
     pickerAll: "كل الكتالوج",
-    pickerAllHint: "{n} صنف في {c} قسم",
+    pickerAllHint: "{n#صنف} في {c#قسم:gen}",
     pickerOrCategories: "أو اختر أقسامًا معينة",
-    pickerCategoryCount: "{n} صنف",
+    pickerCategoryCount: "{n#صنف}",
     pickerSearch: "ابحث عن قسم…",
     pickerNothingLeft: "أضفت كل أصناف الكتالوج بالفعل.",
-    pickerAdd: "إضافة {n} صنف",
+    pickerAdd: "إضافة {n#صنف:gen}",
     pickerAddNone: "اختر قسمًا أو أكثر",
     pickerCancel: "إلغاء",
-    added: "تمت إضافة {n} صنف. اكتب سعرك ومخزونك أمام ما تبيعه.",
+    added: "تمت إضافة {n#صنف:gen}. اكتب سعرك ومخزونك أمام ما تبيعه.",
     details: "التفاصيل",
     detailsAria: "عرض تفاصيل {name}",
     detailsTitle: "تفاصيل الصنف",
@@ -293,7 +293,7 @@ export const listings = {
   // Item picker
   pickerLoading: "جاري تحميل الأصناف…",
   pickerNoResults: "لا توجد أصناف بهذا الاسم",
-  pickerRefine: "يظهر أول {shown} من {total} صنف. اكتب أكثر لتضييق البحث.",
+  pickerRefine: "يظهر أول {shown} من {total#صنف:gen}. اكتب أكثر لتضييق البحث.",
   pickerListLabel: "الأصناف",
   pickerChange: "تغيير الصنف",
 

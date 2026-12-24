@@ -101,7 +101,7 @@ export interface ImportReport {
 /** Arabic text for every problem code the backend can return. */
 export const PROBLEM_AR: Record<string, string> = {
   CODE_REQUIRED: "الكود فاضي",
-  CODE_TOO_LONG: "الكود أطول من 40 حرف",
+  CODE_TOO_LONG: "الكود أطول من 40 حرفًا",
   CODE_NO_SLUG: "الكود لازم يكون فيه حروف أو أرقام",
   MEANING_REQUIRED: "المعنى بالعربي فاضي",
   MEANING_TOO_LONG: "المعنى طويل جدًا",
