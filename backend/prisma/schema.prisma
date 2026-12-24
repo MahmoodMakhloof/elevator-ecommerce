@@ -3285,6 +3285,7 @@ enum PurgeTargetKind {
   TRADER
   USER
   ORDER
+  LEFTOVERS // clean-up of what older deletes left behind (superadmin/leftovers.service.ts)
 }
 
 enum PurgeMode {

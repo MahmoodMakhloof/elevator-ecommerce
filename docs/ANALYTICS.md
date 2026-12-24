@@ -102,6 +102,29 @@ The SDKs also derive funnel steps from routes (`ROUTE_EVENTS` in each SDK), so s
   `setUsageOptOut(true)`; `NEXT_PUBLIC_USAGE_TRACKING=0` / `EXPO_PUBLIC_USAGE_TRACKING=0` per build;
   `analytics.enabled = 0` stops all recording server-side. There is no in-app consent toggle yet.
 - Retention: events older than `analytics.retentionDays` are deleted every 6 h (distributed lock).
+- Deleted accounts: see below.
+
+## Deleted accounts
+
+Admin **منطقة الخطر** (`/dashboard/danger-zone`, superadmin). «حذف نهائي» of a user, trader or order also removes what
+names them without a foreign key, so no number still counts them:
+
+- **usage events**: those of the user, those about their requests / jobs / tenders / listings / orders (an offer or a
+  payment is recorded without a user), and the guest events of a device that only deleted accounts used;
+- **rows**: tenders and bids, confirmed deals, used listings and ads, contracts, referrals, reports, subscriptions,
+  charges, WhatsApp chats, sign-in codes… One list, `backend/src/superadmin/footprint/refs.ts`, says for each column
+  whether the row goes with the account, stays and stops naming it, or is left as it is. `refs.spec.ts` fails when a new
+  table names an account and is in none of the three;
+- notices that only open what is gone, and private files (identity papers, voice notes, tender and request attachments);
+- the ratings and counters of the accounts that stay are worked out again.
+
+Deletes made before 2026-12-24 left those rows behind. The card **«بقايا الحسابات المحذوفة»** on the same page counts
+them (`GET /superadmin/purge/leftovers`) and removes them after a confirmation (`POST …/leftovers/clean`), with a JSON
+archive in «سجل العمليات» like any other permanent delete. It only takes rows whose account no longer exists.
+
+«إخفاء الهوية» (and deleting your own account in the app) keeps the records on purpose, so they still count.
+
+Not covered: `activity_logs` (the audit trail), QR scan totals, and Google Analytics, which keeps its own data.
 
 ## Delivery
 

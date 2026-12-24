@@ -135,7 +135,7 @@ export function trackUsage(name: UsageEventName, props?: Props): void {
  * [pattern, event, prop that receives the first capture group].
  */
 const ROUTE_EVENTS: ReadonlyArray<readonly [RegExp, UsageEventName, string?]> = [
-  [/^\/(?:dashboard\/)?market\/(?!plan|settings)([^/]+)\/?$/, "market.request_viewed", "requestId"],
+  [/^\/(?:dashboard\/)?market\/(?!plan|settings|report|chat|featured)([^/]+)\/?$/, "market.request_viewed", "requestId"],
   [/^\/dashboard\/used\/new\/?$/, "used.listing_form_opened"],
   [/^\/dashboard\/used\/(?!new|mine|contacts|favorites|wanted|seller)([^/]+)\/?$/, "used.listing_viewed", "listingId"],
   [/^\/dashboard\/tenders\/([^/]+)\/?$/, "tenders.viewed", "tenderId"],

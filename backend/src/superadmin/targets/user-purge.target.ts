@@ -1,11 +1,23 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { PurgeTargetKind } from '@prisma/client';
-import { Blocker, PurgeCounts, PurgeTarget, PurgeTx, pruneCounts } from '../purge.types';
+import { Blocker, PurgeCounts, PurgeTarget, PurgeTx, pruneCounts, userLabel } from '../purge.types';
 import { UserOwned, collectUserOwned, purgeUserOwned, snapshotUserOwned } from './user-owned';
+import {
+  Footprint,
+  StoredFile,
+  applyRecount,
+  collectFootprint,
+  footprintCounts,
+  purgeFootprint,
+  snapshotFootprint,
+} from '../footprint/footprint';
+import { sharedContractsWarning } from '../footprint/warnings';
 import { anonymizeUserAccount } from '../../users/account-anonymizer';
 
 export interface UserScope {
   owned: UserOwned;
+  /** Market, services, tenders, used market, usage events…: what names the user without a foreign key. */
+  footprint: Footprint;
 }
 
 @Injectable()
@@ -13,9 +25,9 @@ export class UserPurgeTarget implements PurgeTarget<UserScope> {
   readonly kind = PurgeTargetKind.USER;
 
   async label(tx: PurgeTx, id: string): Promise<string> {
-    const user = await tx.user.findUniqueOrThrow({ where: { id }, select: { email: true, loginPhone: true } });
-    // Phone-only accounts (WhatsApp OTP sign-in) have no email: confirm with the phone.
-    return user.email ?? user.loginPhone ?? id;
+    return userLabel(
+      await tx.user.findUniqueOrThrow({ where: { id }, select: { id: true, email: true, loginPhone: true, anonymizedAt: true } }),
+    );
   }
 
   async collect(tx: PurgeTx, id: string): Promise<UserScope> {
@@ -26,7 +38,7 @@ export class UserPurgeTarget implements PurgeTarget<UserScope> {
     // removed from a live team.
     const account = await tx.user.findUniqueOrThrow({
       where: { id },
-      select: { role: true, isActive: true, isSuperAdmin: true },
+      select: { role: true, isActive: true, isSuperAdmin: true, loginPhone: true, phone: true, whatsappPhone: true },
     });
     if (account.isSuperAdmin) {
       throw new BadRequestException('Superadmin accounts cannot be purged.');
@@ -51,7 +63,13 @@ export class UserPurgeTarget implements PurgeTarget<UserScope> {
       );
     }
 
-    return { owned: await collectUserOwned(tx, id) };
+    const owned = await collectUserOwned(tx, id);
+    const footprint = await collectFootprint(tx, {
+      live: { User: [id] },
+      missing: { Order: owned.orders.orderIds },
+      phones: [account.loginPhone, account.phone, account.whatsappPhone],
+    });
+    return { owned, footprint };
   }
 
   counts(s: UserScope): PurgeCounts {
@@ -72,6 +90,7 @@ export class UserPurgeTarget implements PurgeTarget<UserScope> {
       cabinOrders: o.cabinOrderIds.length,
       wallets: o.walletId ? 1 : 0,
       foreignCommissionRecords: o.foreignCommissionRecordIds.length,
+      ...footprintCounts(s.footprint),
     });
   }
 
@@ -167,15 +186,25 @@ export class UserPurgeTarget implements PurgeTarget<UserScope> {
       });
     }
 
+    const contracts = await sharedContractsWarning(tx, s.footprint);
+    if (contracts) found.push(contracts);
+
     return found;
   }
 
-  snapshot(tx: PurgeTx, s: UserScope): Promise<Record<string, unknown>> {
-    return snapshotUserOwned(tx, s.owned);
+  async snapshot(tx: PurgeTx, s: UserScope): Promise<Record<string, unknown>> {
+    return { ...(await snapshotUserOwned(tx, s.owned)), footprint: await snapshotFootprint(tx, s.footprint) };
+  }
+
+  files(s: UserScope): StoredFile[] {
+    return s.footprint.files;
   }
 
   async purge(tx: PurgeTx, s: UserScope): Promise<PurgeCounts> {
-    return pruneCounts(await purgeUserOwned(tx, s.owned));
+    const footprint = await purgeFootprint(tx, s.footprint);
+    const owned = await purgeUserOwned(tx, s.owned);
+    await applyRecount(tx, s.footprint.recount);
+    return pruneCounts({ ...owned, ...footprint });
   }
 
   async anonymize(tx: PurgeTx, s: UserScope): Promise<PurgeCounts> {

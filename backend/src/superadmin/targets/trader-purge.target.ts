@@ -8,12 +8,24 @@ import {
   snapshotOrderSubtree,
 } from './order-subtree';
 import { UserOwned, collectUserOwned, purgeUserOwned, snapshotUserOwned } from './user-owned';
+import {
+  Footprint,
+  StoredFile,
+  applyRecount,
+  collectFootprint,
+  footprintCounts,
+  purgeFootprint,
+  snapshotFootprint,
+} from '../footprint/footprint';
+import { sharedContractsWarning } from '../footprint/warnings';
 
 export interface TraderScope {
   traderId: string;
   companyName: string;
   userId: string;
   userOwned: UserOwned;
+  /** Market, tenders, used market, subscriptions, usage events…: what names the trader without a foreign key. */
+  footprint: Footprint;
 
   /** Orders this trader is the SOLE supplier of — deleted outright. */
   soleOrders: OrderSubtree;
@@ -60,7 +72,14 @@ export class TraderPurgeTarget implements PurgeTarget<TraderScope> {
   async collect(tx: PurgeTx, id: string): Promise<TraderScope> {
     const trader = await tx.traderProfile.findUniqueOrThrow({
       where: { id },
-      select: { id: true, companyName: true, userId: true },
+      select: {
+        id: true,
+        companyName: true,
+        userId: true,
+        phone: true,
+        whatsappPhone: true,
+        user: { select: { loginPhone: true, phone: true, whatsappPhone: true } },
+      },
     });
 
     // An Order names one supplier, but may carry sub-orders from several. An
@@ -100,11 +119,19 @@ export class TraderPurgeTarget implements PurgeTarget<TraderScope> {
       await tx.cabinDesign.findMany({ where: { manufacturerId: id }, select: { id: true } }),
     );
 
+    const userOwned = await collectUserOwned(tx, trader.userId);
+    const footprint = await collectFootprint(tx, {
+      live: { User: [trader.userId], TraderProfile: [trader.id] },
+      missing: { Order: [...soleOrderIds, ...userOwned.orders.orderIds] },
+      phones: [trader.phone, trader.whatsappPhone, trader.user.loginPhone, trader.user.phone, trader.user.whatsappPhone],
+    });
+
     return {
       traderId: trader.id,
       companyName: trader.companyName,
       userId: trader.userId,
-      userOwned: await collectUserOwned(tx, trader.userId),
+      userOwned,
+      footprint,
       soleOrders,
       sharedOrderIds,
       sharedSubOrderIds,
@@ -162,6 +189,7 @@ export class TraderPurgeTarget implements PurgeTarget<TraderScope> {
       traderSections: s.traderSectionIds.length,
       reviews: s.reviewIds.length,
       projectsDetached: s.foreignProjectIds.length,
+      ...footprintCounts(s.footprint),
     });
   }
 
@@ -248,6 +276,9 @@ export class TraderPurgeTarget implements PurgeTarget<TraderScope> {
       });
     }
 
+    const contracts = await sharedContractsWarning(tx, s.footprint);
+    if (contracts) found.push(contracts);
+
     return found;
   }
 
@@ -269,7 +300,12 @@ export class TraderPurgeTarget implements PurgeTarget<TraderScope> {
       supplierListings: await tx.supplierListing.findMany({ where: { id: { in: s.listingIds } } }),
       cabinOrders: await tx.cabinOrder.findMany({ where: { id: { in: s.cabinOrderIds } } }),
       owner: await snapshotUserOwned(tx, s.userOwned),
+      footprint: await snapshotFootprint(tx, s.footprint),
     };
+  }
+
+  files(s: TraderScope): StoredFile[] {
+    return s.footprint.files;
   }
 
   async purge(tx: PurgeTx, s: TraderScope): Promise<PurgeCounts> {
@@ -278,6 +314,9 @@ export class TraderPurgeTarget implements PurgeTarget<TraderScope> {
       counts[key] = (counts[key] ?? 0) + n;
     };
     const trader = s.traderId;
+
+    // First: a commission payment restricts the invoice it pays.
+    for (const [k, v] of Object.entries(await purgeFootprint(tx, s.footprint))) add(k, v);
 
     // CommissionLedgerEntry restricts both CommissionRecord and
     // CommissionInvoice, so it has to go before either of them.
@@ -455,6 +494,7 @@ export class TraderPurgeTarget implements PurgeTarget<TraderScope> {
     add('traderProfiles', (await tx.traderProfile.deleteMany({ where: { id: trader } })).count);
 
     for (const [k, v] of Object.entries(await purgeUserOwned(tx, s.userOwned))) add(k, v);
+    await applyRecount(tx, s.footprint.recount);
 
     return pruneCounts(counts);
   }

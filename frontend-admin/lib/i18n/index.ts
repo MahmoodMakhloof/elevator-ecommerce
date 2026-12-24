@@ -96,7 +96,7 @@ const labels: Record<string, string> = {
   // Project quotations
   SUPERSEDED: "تم استبداله",
   // Superadmin purge
-  USER: "مستخدم", ORDER: "طلب", PURGE: "حذف نهائي", ANONYMIZE: "إخفاء الهوية",
+  USER: "مستخدم", ORDER: "طلب", PURGE: "حذف نهائي", ANONYMIZE: "إخفاء الهوية", LEFTOVERS: "بقايا حسابات محذوفة",
   // WhatsApp channel
   BOT: "المساعد الآلي", HUMAN: "موظف", IN: "وارد", OUT: "صادر", AI: "ذكاء اصطناعي", AGENT: "موظف الدعم",
   NOTIFICATION: "إشعار", SYSTEM: "النظام", QUEUED: "في الانتظار", SENT: "تم الإرسال",
@@ -151,6 +151,7 @@ export function arabicName(
 }
 
 const errorMessages: Record<string, string> = {
+  "There is more to delete than you reviewed. Check the list again.": "زادت السجلات عما راجعته. راجع القائمة الجديدة ثم احذف.",
   "Invalid credentials": "البريد الإلكتروني أو كلمة المرور غير صحيحة",
   "Unauthorized": "يرجى تسجيل الدخول مرة أخرى",
   "Forbidden": "ليس لديك صلاحية لتنفيذ هذا الإجراء",

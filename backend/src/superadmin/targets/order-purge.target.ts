@@ -7,11 +7,14 @@ import {
   purgeOrderSubtree,
   snapshotOrderSubtree,
 } from './order-subtree';
+import { Footprint, collectFootprint, footprintCounts, purgeFootprint, snapshotFootprint } from '../footprint/footprint';
 
 export interface OrderScope {
   orderId: string;
   orderNumber: string;
   subtree: OrderSubtree;
+  /** Its usage events (order placed, order paid) and the notices that open it. */
+  footprint: Footprint;
 }
 
 @Injectable()
@@ -35,6 +38,7 @@ export class OrderPurgeTarget implements PurgeTarget<OrderScope> {
       orderId: order.id,
       orderNumber: order.orderNumber,
       subtree: await collectOrderSubtree(tx, [order.id]),
+      footprint: await collectFootprint(tx, { missing: { Order: [order.id] } }),
     };
   }
 
@@ -47,6 +51,7 @@ export class OrderPurgeTarget implements PurgeTarget<OrderScope> {
       commissionRecords: s.subtree.commissionRecordIds.length,
       returnRequests: s.subtree.returnRequestIds.length,
       deliveryNotes: s.subtree.deliveryNoteIds.length,
+      ...footprintCounts(s.footprint),
     });
   }
 
@@ -107,12 +112,12 @@ export class OrderPurgeTarget implements PurgeTarget<OrderScope> {
     return found;
   }
 
-  snapshot(tx: PurgeTx, s: OrderScope): Promise<Record<string, unknown>> {
-    return snapshotOrderSubtree(tx, s.subtree);
+  async snapshot(tx: PurgeTx, s: OrderScope): Promise<Record<string, unknown>> {
+    return { ...(await snapshotOrderSubtree(tx, s.subtree)), footprint: await snapshotFootprint(tx, s.footprint) };
   }
 
   async purge(tx: PurgeTx, s: OrderScope): Promise<PurgeCounts> {
-    const counts: PurgeCounts = {};
+    const counts: PurgeCounts = await purgeFootprint(tx, s.footprint);
 
     // Ledger entries restrict the commission records this order carries, and
     // they belong to the supplying trader — the blocker above says so.

@@ -16,9 +16,10 @@ import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { SuperAdminGuard } from '../common/guards/super-admin.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { PurgeService } from './purge.service';
+import { LeftoversService } from './leftovers.service';
 import { AdminAccountsService } from './admin-accounts.service';
 import { TotpService } from '../auth/totp/totp.service';
-import { PurgeExecuteDto, PurgePreviewDto } from './dto/purge.dto';
+import { CleanLeftoversDto, PURGE_TARGETS, PurgeExecuteDto, PurgePreviewDto } from './dto/purge.dto';
 import { CreateAdminDto, UpdateAdminStatusDto } from './dto/admin-account.dto';
 
 @ApiTags('Superadmin')
@@ -28,6 +29,7 @@ import { CreateAdminDto, UpdateAdminStatusDto } from './dto/admin-account.dto';
 export class SuperadminController {
   constructor(
     private readonly purgeService: PurgeService,
+    private readonly leftovers: LeftoversService,
     private readonly adminAccounts: AdminAccountsService,
     private readonly totp: TotpService,
   ) {}
@@ -85,11 +87,24 @@ export class SuperadminController {
   @Get('purge/targets')
   @ApiOperation({ summary: 'Find purge targets by name, email, phone or order number' })
   targets(@Query('kind') kind: string, @Query('q') q?: string, @Query('limit') limit?: string) {
-    if (!Object.values(PurgeTargetKind).includes(kind as PurgeTargetKind)) {
+    if (!PURGE_TARGETS.includes(kind as PurgeTargetKind)) {
       throw new BadRequestException('kind must be TRADER, USER or ORDER');
     }
     const take = Math.min(Number(limit) > 0 ? Number(limit) : 20, 50);
     return this.purgeService.searchTargets(kind as PurgeTargetKind, (q ?? '').slice(0, 100), take);
+  }
+
+  @Get('purge/leftovers')
+  @ApiOperation({ summary: 'What earlier permanent deletes left behind, by kind. Deletes nothing.' })
+  previewLeftovers() {
+    return this.leftovers.preview();
+  }
+
+  @Post('purge/leftovers/clean')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Delete those leftovers, keeping an archive. Refused when there is more than the operator saw.' })
+  cleanLeftovers(@Body() dto: CleanLeftoversDto, @CurrentUser() user: any) {
+    return this.leftovers.clean(dto.seen, { id: user.id, email: user.email });
   }
 
   @Get('purge/audits')
