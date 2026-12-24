@@ -123,10 +123,20 @@ export interface PurgeResult {
   archiveAvailable: boolean;
 }
 
+/** What older permanent deletes left behind (rows whose account no longer exists). */
+export interface PurgeLeftovers {
+  counts: Record<string, number>;
+  total: number;
+  /** Averages and counters of remaining accounts to work out again. */
+  recounted: number;
+  /** Accounts closed with their identity hidden: not deleted, still in the statistics. */
+  anonymized: { users: number; traders: number };
+}
+
 export interface PurgeAudit {
   id: string;
   performedByEmail: string;
-  targetKind: PurgeKind;
+  targetKind: PurgeKind | "LEFTOVERS";
   targetId: string;
   targetLabel: string;
   mode: PurgeMode;
@@ -2739,6 +2749,15 @@ class ApiClient {
 
   async purgeAudits(params?: { limit?: number; kind?: PurgeKind }) {
     return (await this.client.get("/superadmin/purge/audits", { params })).data as PurgeAudit[];
+  }
+
+  async purgeLeftovers() {
+    return (await this.client.get("/superadmin/purge/leftovers")).data as PurgeLeftovers;
+  }
+
+  /** `seen`: the total on the operator's screen. The server refuses to delete more than that. */
+  async cleanPurgeLeftovers(seen: number) {
+    return (await this.client.post("/superadmin/purge/leftovers/clean", { seen })).data as { auditId: string | null; counts: Record<string, number> };
   }
 
   async purgeArchive(auditId: string) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   apiClient,
@@ -28,8 +28,10 @@ import {
 import { AlertTriangle, Download, Loader2, ShieldX, Search, X } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { apiErrorText } from "@/lib/i18n";
-import { formatNumber } from "@/lib/format/format";
 import { PageHeader, ResponsiveTable, EmptyState, DateText } from "@/components/admin";
+import { CountGrid } from "@/components/purge/count-grid";
+import { LeftoversCard } from "@/components/purge/leftovers-card";
+import { TargetLabel } from "@/components/purge/target-label";
 
 const KIND_LABELS: Record<PurgeKind, string> = {
   TRADER: "تاجر / مصنّع كبائن",
@@ -38,66 +40,14 @@ const KIND_LABELS: Record<PurgeKind, string> = {
 };
 
 const KIND_HINTS: Record<PurgeKind, string> = {
-  TRADER: "يشمل عروضه وطلباته وفواتيره وعمولاته ودفتر حسابه وبيانات الكبائن الخاصة به.",
-  USER: "يشمل طلباته وفواتيره ومحفظته ومشاريعه وتصميماته وعناوينه ومحادثاته.",
+  TRADER: "يشمل عروضه وطلباته وفواتيره وعمولاته ودفتر حسابه وبيانات الكبائن الخاصة به، وأرقامه في الإحصائيات.",
+  USER: "يشمل طلباته وعروضه وعقوده ومناقصاته وإعلاناته وفواتيره ومحفظته ومحادثاته، وأرقامه في الإحصائيات.",
   ORDER: "يشمل أصناف الطلب والطلبات الفرعية والفاتورة وسجلات العمولة وإذن التسليم.",
 };
-
-/** Arabic names for the row-count keys the API returns. */
-const COUNT_LABELS: Record<string, string> = {
-  traderProfiles: "ملفات التجار",
-  users: "المستخدمون",
-  orders: "الطلبات",
-  ordersDetached: "طلبات تم فصلها (لم تُحذف)",
-  orderItems: "أصناف الطلبات",
-  subOrders: "الطلبات الفرعية",
-  invoices: "الفواتير",
-  commissionRecords: "سجلات العمولة",
-  commissionInvoices: "فواتير العمولة",
-  commissionLedgerEntries: "قيود دفتر العمولات",
-  traderLedgers: "فترات دفتر التاجر",
-  returnRequests: "طلبات المرتجع",
-  deliveryNotes: "أذون التسليم",
-  supplierListings: "عروض التوريد",
-  cabinOrders: "طلبات الكبائن",
-  cabinDesigns: "تصميمات الكبائن",
-  itemRequests: "طلبات إضافة أصناف",
-  traderSections: "مناطق التاجر",
-  reviews: "التقييمات",
-  projectsDetached: "مشاريع تم فصلها (لم تُحذف)",
-  wallets: "المحافظ",
-  walletTransactions: "حركات المحفظة",
-  projects: "المشاريع",
-  foreignCommissionRecords: "سجلات عمولة تخص تجارًا آخرين",
-  addresses: "العناوين",
-  favorites: "المفضلة",
-  supportTickets: "تذاكر الدعم",
-  chatConversations: "المحادثات",
-  notifications: "الإشعارات",
-};
-
-const countLabel = (key: string) => COUNT_LABELS[key] ?? key;
 
 const PAGE_TITLE = "منطقة الخطر";
 const PAGE_DESCRIPTION =
   "حذف نهائي لا يمكن التراجع عنه. راجع أثر العملية قبل التنفيذ، واستخدم «إخفاء الهوية» إذا كان السجل المالي مطلوبًا للمحاسبة.";
-
-/** Row-count grid shared by the preview and the result. */
-function CountGrid({ counts }: { counts: Record<string, number> }) {
-  return (
-    <div className="grid gap-2 sm:grid-cols-2">
-      {Object.entries(counts).map(([key, value]) => (
-        <div
-          key={key}
-          className="flex items-center justify-between rounded-md border border-border px-3 py-2 text-sm"
-        >
-          <span className="text-muted-foreground">{countLabel(key)}</span>
-          <span className="font-semibold tabular-nums">{formatNumber(value)}</span>
-        </div>
-      ))}
-    </div>
-  );
-}
 
 const SEARCH_PLACEHOLDERS: Record<PurgeKind, string> = {
   TRADER: "اسم الشركة أو البريد أو الهاتف",
@@ -126,6 +76,7 @@ export default function DangerZonePage() {
   const [executing, setExecuting] = useState(false);
   const [result, setResult] = useState<PurgeResult | null>(null);
   const [audits, setAudits] = useState<PurgeAudit[]>([]);
+  const pickerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (isSuperAdmin()) void loadAudits();
@@ -248,6 +199,16 @@ export default function DangerZonePage() {
     }
   };
 
+  /** Accounts closed with their identity hidden all carry this name: list them, ready for a permanent delete. */
+  const showAnonymized = (of: PurgeKind) => {
+    setKind(of);
+    setSelected(null);
+    setMode("PURGE");
+    setQuery("حساب محذوف");
+    resetPreview();
+    pickerRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
   const blocking = preview?.blockers.filter((b) => b.severity === "BLOCK") ?? [];
   const warnings = preview?.blockers.filter((b) => b.severity === "WARN") ?? [];
   const confirmationMatches = preview !== null && confirmation === preview.targetLabel;
@@ -257,7 +218,9 @@ export default function DangerZonePage() {
     <div className="mx-auto max-w-4xl space-y-6">
       <PageHeader title={PAGE_TITLE} description={PAGE_DESCRIPTION} className="mb-0" />
 
-      <Card>
+      <LeftoversCard onCleaned={loadAudits} onShowAnonymized={showAnonymized} />
+
+      <Card ref={pickerRef} className="scroll-mt-20">
         <CardHeader>
           <CardTitle className="text-base">1. اختر العنصر</CardTitle>
         </CardHeader>
@@ -291,7 +254,7 @@ export default function DangerZonePage() {
               {selected ? (
                 <div className="flex items-center gap-2 rounded-md border border-border bg-muted px-3 py-2">
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold">{selected.label}</p>
+                    <p className="truncate text-sm font-semibold"><TargetLabel>{selected.label}</TargetLabel></p>
                     {selected.detail && (
                       <p className="truncate text-xs text-muted-foreground">{selected.detail}</p>
                     )}
@@ -344,7 +307,7 @@ export default function DangerZonePage() {
                         }}
                       >
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-medium">{o.label}</p>
+                          <p className="truncate text-sm font-medium"><TargetLabel>{o.label}</TargetLabel></p>
                           <p className="truncate text-xs text-muted-foreground">{o.detail}</p>
                         </div>
                         {o.inactive && <Badge variant="outline">موقوف</Badge>}
@@ -399,7 +362,7 @@ export default function DangerZonePage() {
         <Card className="border-destructive/40">
           <CardHeader>
             <CardTitle className="text-base">
-              2. أثر العملية على «{preview.targetLabel}»
+              2. أثر العملية على «<TargetLabel>{preview.targetLabel}</TargetLabel>»
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-5">
@@ -441,12 +404,13 @@ export default function DangerZonePage() {
 
             <div className="space-y-2">
               <Label>
-                للتأكيد، اكتب <span className="font-mono font-semibold">{preview.targetLabel}</span>
+                للتأكيد، اكتب <TargetLabel className="font-mono font-semibold">{preview.targetLabel}</TargetLabel>
               </Label>
               <Input
                 value={confirmation}
                 onChange={(e) => setConfirmation(e.target.value)}
                 placeholder={preview.targetLabel}
+                dir="auto"
               />
             </div>
 
@@ -465,7 +429,7 @@ export default function DangerZonePage() {
       {result && (
         <Card className="border-success/40">
           <CardHeader>
-            <CardTitle className="text-base">تمت العملية على «{result.targetLabel}»</CardTitle>
+            <CardTitle className="text-base">تمت العملية على «<TargetLabel>{result.targetLabel}</TargetLabel>»</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             <CountGrid counts={result.counts} />
@@ -495,7 +459,7 @@ export default function DangerZonePage() {
               {
                 key: "target",
                 header: "العنصر",
-                cell: (a) => <span className="font-medium">{a.targetLabel}</span>,
+                cell: (a) => <TargetLabel className="font-medium">{a.targetLabel}</TargetLabel>,
                 mobile: "title",
               },
               {
@@ -511,7 +475,7 @@ export default function DangerZonePage() {
                 ),
                 mobile: "badge",
               },
-              { key: "kind", header: "النوع", cell: (a) => KIND_LABELS[a.targetKind], mobile: "subtitle" },
+              { key: "kind", header: "النوع", cell: (a) => (a.targetKind === "LEFTOVERS" ? "تنظيف" : KIND_LABELS[a.targetKind]), mobile: "subtitle" },
               {
                 key: "by",
                 header: "بواسطة",

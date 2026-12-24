@@ -2,11 +2,14 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma, PurgeMode, PurgeTargetKind } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { Blocker, PurgeCounts, PurgeTarget, PurgeTx } from './purge.types';
+import { StorageService } from '../storage/storage.service';
+import { removeStoredFiles } from './footprint/files';
+import { Blocker, PurgeCounts, PurgeTarget, PurgeTx, userLabel } from './purge.types';
 import { TraderPurgeTarget } from './targets/trader-purge.target';
 import { UserPurgeTarget } from './targets/user-purge.target';
 import { OrderPurgeTarget } from './targets/order-purge.target';
@@ -49,10 +52,12 @@ export interface Performer {
  */
 @Injectable()
 export class PurgeService {
+  private readonly logger = new Logger(PurgeService.name);
   private readonly targets: Map<PurgeTargetKind, PurgeTarget<any>>;
 
   constructor(
     private readonly prisma: PrismaService,
+    private readonly storage: StorageService,
     traderTarget: TraderPurgeTarget,
     userTarget: UserPurgeTarget,
     orderTarget: OrderPurgeTarget,
@@ -100,7 +105,7 @@ export class PurgeService {
   ): Promise<PurgeResult> {
     const target = this.targetFor(kind);
 
-    return this.prisma.$transaction(
+    const { files, ...result } = await this.prisma.$transaction(
       async (tx) => {
         const scope = await this.collectOrThrow(target, tx, kind, id);
         const targetLabel = await target.label(tx, id);
@@ -155,12 +160,16 @@ export class PurgeService {
           counts,
           forced: blocking.length > 0,
           archiveAvailable: snapshot !== undefined,
+          files: mode === PurgeMode.PURGE ? target.files?.(scope) ?? [] : [],
         };
       },
       // A trader with a long history touches dozens of tables; the 5s
       // interactive default is not enough.
       { timeout: 120_000, maxWait: 20_000 },
     );
+    // After the commit: a deleted object cannot be rolled back.
+    await removeStoredFiles(this.storage, files, this.logger);
+    return result;
   }
 
   async listAudits(limit: number, kind?: PurgeTargetKind) {
@@ -239,11 +248,11 @@ export class PurgeService {
         },
         orderBy: { createdAt: 'desc' },
         take: limit,
-        select: { id: true, email: true, loginPhone: true, name: true, role: true, isActive: true },
+        select: { id: true, email: true, loginPhone: true, name: true, role: true, isActive: true, anonymizedAt: true },
       });
       return users.map((u) => ({
         id: u.id,
-        label: u.email ?? u.loginPhone ?? u.id,
+        label: userLabel(u),
         detail: u.name,
         tag: u.role,
         inactive: !u.isActive,

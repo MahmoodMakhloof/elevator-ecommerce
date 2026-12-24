@@ -1,4 +1,6 @@
 import { Prisma, PurgeTargetKind } from '@prisma/client';
+import { DELETED_ACCOUNT_NAME } from '../users/account-anonymizer';
+import type { StoredFile } from './footprint/footprint';
 
 /** The interactive-transaction client every purge step runs on. */
 export type PurgeTx = Prisma.TransactionClient;
@@ -47,8 +49,21 @@ export interface PurgeTarget<Scope> {
   /** Irreversible hard delete, leaf-first. */
   purge(tx: PurgeTx, scope: Scope): Promise<PurgeCounts>;
 
+  /** Stored files a purge removes, once its transaction has committed. */
+  files?(scope: Scope): StoredFile[];
+
   /** Identity scrubbed, financial history left attached. */
   anonymize(tx: PurgeTx, scope: Scope): Promise<PurgeCounts>;
+}
+
+/**
+ * How a user is named in the list and retyped to confirm: e-mail, else sign-in
+ * phone. An anonymized account has neither (its placeholder e-mail is a UUID
+ * nobody can type on a phone), so it goes by its new name and four letters.
+ */
+export function userLabel(u: { id: string; email: string | null; loginPhone: string | null; anonymizedAt: Date | null }): string {
+  if (u.anonymizedAt) return `${DELETED_ACCOUNT_NAME} ${u.id.slice(0, 4)}`;
+  return u.email ?? u.loginPhone ?? u.id;
 }
 
 /** Sums a list of deleteMany results into a counts map under one key. */
