@@ -55,6 +55,15 @@ describe('AnalyticsService.ingest', () => {
     );
   });
 
+  it('a crawler is not a visitor: nothing is recorded, and it is told so politely', async () => {
+    const prisma = makePrisma();
+    const svc = new AnalyticsService(prisma as any, cronLock as any);
+    const body = { surface: 'WEB_CLIENT', events: [{ name: 'app_opened' }] };
+    expect(await svc.ingest(body, null, NOW, 'Mozilla/5.0 (compatible; Googlebot/2.1)')).toEqual({ accepted: 0, rejected: 0, bot: true });
+    expect(prisma.analyticsEvent.createMany).not.toHaveBeenCalled();
+    expect(await svc.ingest(body, null, NOW, 'Mozilla/5.0 (iPhone) Safari/604.1')).toMatchObject({ accepted: 1 });
+  });
+
   it('records nothing when tracking is switched off in settings', async () => {
     const prisma = makePrisma({ 'analytics.enabled': '0' });
     const svc = new AnalyticsService(prisma as any, cronLock as any);

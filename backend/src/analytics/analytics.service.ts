@@ -15,6 +15,7 @@ import {
   normalizeCountry,
 } from './event-catalogue';
 import { ServerEventInput, setAnalyticsSink } from './track';
+import { isBot } from './bots';
 
 export const ANALYTICS_SETTING_KEYS = {
   enabled: 'analytics.enabled',
@@ -146,8 +147,9 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
    * body). Client surfaces may send only client events (catalogue `sources`),
    * so the deal / funnel events behind the north-star cannot be forged.
    */
-  async ingest(body: IngestBody, userId: string | null, now = new Date()) {
+  async ingest(body: IngestBody, userId: string | null, now = new Date(), userAgent?: string | null) {
     if (!(CLIENT_SURFACES as readonly string[]).includes(body?.surface)) throw new BadRequestException('Unknown surface');
+    if (isBot(userAgent)) return { accepted: 0, rejected: 0, bot: true };
     const events = Array.isArray(body.events) ? body.events : [];
     if (events.length > MAX_BATCH) throw new BadRequestException(`At most ${MAX_BATCH} events per batch`);
     const s = await this.settings();

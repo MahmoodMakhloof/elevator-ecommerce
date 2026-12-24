@@ -20,10 +20,3 @@ export const LEGACY_PAGES: readonly string[] = [
   "projects/[id]/page.tsx",
   "traders/[id]/page.tsx",
 ];
-
-/** Redirect-only routes — never scanned. */
-export const REDIRECT_STUBS: readonly string[] = [
-  "settings/company/page.tsx",
-  "settings/system/page.tsx",
-  "shipping-rates/page.tsx",
-];

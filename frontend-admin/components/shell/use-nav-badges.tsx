@@ -3,68 +3,65 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { apiClient } from "@/lib/api/client";
+import { buildNeedsAction } from "@/lib/dashboard/needs-action";
+import { waitingByPath } from "@/lib/nav/waiting";
 import { withdrawalsApi } from "@/lib/seller-ops";
 
 interface NavBadges {
-  serviceActions: number;
-  /** Wallet withdrawals waiting for finance (FINANCE and ADMIN). */
-  withdrawals: number;
+  /** How many rows wait for a decision, by page path (the same queues as «تحتاج إجراء» on the home page). */
+  waiting: Record<string, number>;
   unread: number;
   refresh: () => void;
 }
 
-const NavBadgesContext = createContext<NavBadges>({ serviceActions: 0, withdrawals: 0, unread: 0, refresh: () => {} });
+const NavBadgesContext = createContext<NavBadges>({ waiting: {}, unread: 0, refresh: () => {} });
 
-/** Polls the sidebar counts; mount a single instance in the dashboard layout. */
+const UNREAD_MS = 44_220;
+/** The inbox counts every queue, so it is asked for less often than the bell. */
+const WAITING_MS = 120_000;
+
+/** Polls the menu's counts; mount a single instance in the dashboard layout. */
 export function NavBadgesProvider({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, isAdmin, isStaff } = useAuthStore();
   const [unread, setUnread] = useState(0);
-  const [serviceActions, setServiceActions] = useState(0);
-  const [withdrawals, setWithdrawals] = useState(0);
+  const [waiting, setWaiting] = useState<Record<string, number>>({});
 
-  const loadUnreadCount = useCallback(async () => {
+  const loadUnread = useCallback(async () => {
     try {
-      const data = await apiClient.getUnreadNotificationsCount();
-      setUnread(data.count || 0);
+      setUnread((await apiClient.getUnreadNotificationsCount()).count || 0);
     } catch (error) {
       console.error("Error loading unread count:", error);
     }
   }, []);
 
-  const loadServiceActionCount = useCallback(async () => {
+  const loadWaiting = useCallback(async () => {
     try {
-      const data = await apiClient.getServiceRequestActionCount();
-      setServiceActions(data.count || 0);
+      // FINANCE has no access to the inbox: only its own queue.
+      if (isAdmin()) setWaiting(waitingByPath(buildNeedsAction(await apiClient.getOpsInbox())));
+      else setWaiting({ "/dashboard/wallet/withdrawals": (await withdrawalsApi.list("PENDING")).length });
     } catch (error) {
-      console.error("Error loading service request action count:", error);
+      console.error("Error loading waiting counts:", error);
     }
-  }, []);
-
-  const loadWithdrawalCount = useCallback(async () => {
-    try {
-      setWithdrawals((await withdrawalsApi.list("PENDING")).length);
-    } catch (error) {
-      console.error("Error loading withdrawal count:", error);
-    }
-  }, []);
+  }, [isAdmin]);
 
   const refresh = useCallback(() => {
-    loadUnreadCount();
-    loadWithdrawalCount();
-    // Service requests are an ADMIN-only API.
-    if (isAdmin()) loadServiceActionCount();
-  }, [loadUnreadCount, loadServiceActionCount, loadWithdrawalCount, isAdmin]);
+    void loadUnread();
+    void loadWaiting();
+  }, [loadUnread, loadWaiting]);
 
   useEffect(() => {
-    if (isAuthenticated && isStaff()) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- initial fetch, state is set after the async call resolves
-      refresh();
-      const interval = setInterval(refresh, 44220);
-      return () => clearInterval(interval);
-    }
-  }, [isAuthenticated, isStaff, refresh]);
+    if (!isAuthenticated || !isStaff()) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- first load, state is set after the requests answer
+    refresh();
+    const bell = setInterval(() => void loadUnread(), UNREAD_MS);
+    const queues = setInterval(() => void loadWaiting(), WAITING_MS);
+    return () => {
+      clearInterval(bell);
+      clearInterval(queues);
+    };
+  }, [isAuthenticated, isStaff, refresh, loadUnread, loadWaiting]);
 
-  const value = useMemo(() => ({ serviceActions, withdrawals, unread, refresh }), [serviceActions, withdrawals, unread, refresh]);
+  const value = useMemo(() => ({ waiting, unread, refresh }), [waiting, unread, refresh]);
   return <NavBadgesContext.Provider value={value}>{children}</NavBadgesContext.Provider>;
 }
 

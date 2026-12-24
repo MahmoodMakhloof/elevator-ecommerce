@@ -530,7 +530,7 @@
 | `/dashboard/returns/analytics` | أدمن | تحليلات المرتجعات | بحث سريع فقط | 🔀 تندمج: المرتجعات (تبويب تحليلات) |
 | `/dashboard/reviews` | أدمن | تقييمات العملاء للطلبات | المحتوى | ✅ تبقى ← متجر |
 | `/dashboard/shipping-estimates` | أدمن | تقدير الشحن مقابل الفعلي | المالية | ✅ تبقى ← متجر |
-| `/dashboard/shipping-rates` | أدمن | redirect لإعدادات الشحن | — | ❌ تُشال: |
+| `/dashboard/shipping-rates` | أدمن | redirect لإعدادات الشحن | — | ✅ أُزيلت 2026-12-24 (التحويل في `frontend-admin/lib/nav/legacy-redirects.ts`) |
 | `/dashboard/stock` | أدمن | المخزون | الكتالوج | ✅ تبقى ← كتالوج |
 
 ### الأسواق (13)
@@ -566,11 +566,11 @@
 | `/dashboard/providers/subscriptions` | أدمن | اشتراكات المزوّدين (إيصالات) | بحث سريع فقط | 🔀 تندمج: «صندوق العمليات» (إيصالات) ← فلوس |
 | `/dashboard/providers/reports` | أدمن | بلاغات الفنيين | بحث سريع فقط | 🔀 تندمج: «صندوق العمليات» (بلاغات) ← خدمات |
 | `/dashboard/providers/settings` | أدمن | إعدادات مرحلة الفنيين | بحث سريع فقط | 🔀 تندمج: إعدادات المنصة ← منصة |
-| `/dashboard/service-requests` | أدمن | طلبات خدمة مونترا (تركيب/معاينة) | العمليات (شارة) | ✅ تبقى ← خدمات |
-| `/dashboard/service-requests/[id]` | أدمن | طلب خدمة | القائمة | ✅ تبقى ← خدمات |
-| `/dashboard/maintenance` | أدمن | عقود صيانة مونترا (اسم مكرر مع providers/contracts) | العمليات | 🔀 تندمج: خدمات (مع عقود المزوّدين، تبويبان) |
-| `/dashboard/maintenance/[id]` | أدمن | عقد | القائمة | ✅ تبقى ← خدمات |
-| `/dashboard/service-coverage` | أدمن | تغطية المحافظات للخدمات | النظام | ✅ تبقى ← خدمات |
+| `/dashboard/service-requests` | أدمن | طلبات خدمة مونترا (تركيب/معاينة) | العمليات (شارة) | ✅ أُزيلت 2026-12-24 (التحويل في `frontend-admin/lib/nav/legacy-redirects.ts`) |
+| `/dashboard/service-requests/[id]` | أدمن | طلب خدمة | القائمة | ✅ أُزيلت 2026-12-24 (التحويل في `frontend-admin/lib/nav/legacy-redirects.ts`) |
+| `/dashboard/maintenance` | أدمن | عقود صيانة مونترا (اسم مكرر مع providers/contracts) | العمليات | ✅ أُزيلت 2026-12-24 (التحويل في `frontend-admin/lib/nav/legacy-redirects.ts`) |
+| `/dashboard/maintenance/[id]` | أدمن | عقد | القائمة | ✅ أُزيلت 2026-12-24 (التحويل في `frontend-admin/lib/nav/legacy-redirects.ts`) |
+| `/dashboard/service-coverage` | أدمن | تغطية المحافظات للخدمات | النظام | ✅ أُزيلت 2026-12-24 (التحويل في `frontend-admin/lib/nav/legacy-redirects.ts`) |
 
 ### الكابينة (8)
 
@@ -626,7 +626,7 @@
 | `/dashboard/financial/margins` | أدمن | الهامش المعروض والفعلي | المالية | ✅ تبقى ← فلوس |
 | `/dashboard/financial/traders` | أدمن | أرصدة التجار | المالية | ✅ تبقى ← فلوس |
 | `/dashboard/financial/traders/[id]` | أدمن | رصيد تاجر | القائمة | ✅ تبقى ← فلوس |
-| `/dashboard/financial-reviews` | أدمن | مراجعة مبالغ الإلغاء | المالية | ✅ تبقى ← فلوس |
+| `/dashboard/financial-reviews` | أدمن | مراجعة مبالغ الإلغاء | المالية | ✅ أُزيلت 2026-12-24 (التحويل في `frontend-admin/lib/nav/legacy-redirects.ts`) |
 | `/dashboard/wallet` | أدمن | محافظ العملاء | المالية | ✅ تبقى ← فلوس |
 | `/dashboard/wallet/[userId]` | أدمن | محفظة عميل | القائمة | ✅ تبقى ← فلوس |
 
@@ -665,11 +665,11 @@
 | المسار | مين | بتعمل إيه | بيوصلها منين | القرار |
 |---|---|---|---|---|
 | `/dashboard/settings` | أدمن | الإعدادات (تبويبات + «كل الإعدادات») | النظام | ✅ تبقى ← منصة |
-| `/dashboard/settings/company` | أدمن | redirect لتبويب الشركة | — | ❌ تُشال: |
-| `/dashboard/settings/system` | أدمن | redirect لتبويب النظام | — | ❌ تُشال: |
+| `/dashboard/settings/company` | أدمن | redirect لتبويب الشركة | — | ✅ أُزيلت 2026-12-24 (التحويل في `frontend-admin/lib/nav/legacy-redirects.ts`) |
+| `/dashboard/settings/system` | أدمن | redirect لتبويب النظام | — | ✅ أُزيلت 2026-12-24 (التحويل في `frontend-admin/lib/nav/legacy-redirects.ts`) |
 | `/dashboard/countries` | أدمن | الدول | النظام | ✅ تبقى ← منصة |
 | `/dashboard/countries/[code]` | أدمن | دولة: عملة، ضريبة، مناطق | القائمة | ✅ تبقى ← منصة |
-| `/dashboard/sections` | أدمن | المناطق/المحافظات (نظام قديم) | المحتوى | 🔀 تندمج: الدول (تحت دولة ← مناطق) — تُحذف بعد نقل regionId (المرحلة 5) |
-| `/dashboard/sections/new` | أدمن | منطقة جديدة | القائمة | 🔀 تندمج: الدول |
-| `/dashboard/sections/[id]/edit` | أدمن | تعديل منطقة | القائمة | 🔀 تندمج: الدول |
+| `/dashboard/sections` | أدمن | المناطق/المحافظات (نظام قديم) | المحتوى | ✅ أُزيلت 2026-12-24 (التحويل في `frontend-admin/lib/nav/legacy-redirects.ts`) |
+| `/dashboard/sections/new` | أدمن | منطقة جديدة | القائمة | ✅ أُزيلت 2026-12-24 (التحويل في `frontend-admin/lib/nav/legacy-redirects.ts`) |
+| `/dashboard/sections/[id]/edit` | أدمن | تعديل منطقة | القائمة | ✅ أُزيلت 2026-12-24 (التحويل في `frontend-admin/lib/nav/legacy-redirects.ts`) |
 | `/dashboard/danger-zone` | سوبر أدمن | عمليات خطرة | النظام | ✅ تبقى ← منصة |

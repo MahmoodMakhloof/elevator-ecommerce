@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync, existsSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { LEGACY_PAGES, REDIRECT_STUBS } from "../legacy-pages";
+import { LEGACY_PAGES } from "../legacy-pages";
 
 const ROOT = fileURLToPath(new URL("../../../app/dashboard", import.meta.url));
 
@@ -48,7 +48,7 @@ function violations(rel: string): string[] {
   return hits;
 }
 
-const ALL = pages(ROOT).filter((p) => !REDIRECT_STUBS.includes(p));
+const ALL = pages(ROOT);
 
 test("migrated pages follow ADMIN_DESIGN_SYSTEM.md", () => {
   const bad = ALL.filter((p) => !LEGACY_PAGES.includes(p)).flatMap(violations);
@@ -57,7 +57,7 @@ test("migrated pages follow ADMIN_DESIGN_SYSTEM.md", () => {
 
 test("legacy allowlist has no stale or duplicate entries", () => {
   assert.equal(new Set(LEGACY_PAGES).size, LEGACY_PAGES.length, "duplicate entry");
-  for (const p of [...LEGACY_PAGES, ...REDIRECT_STUBS]) assert.ok(existsSync(join(ROOT, p)), `${p} does not exist`);
+  for (const p of LEGACY_PAGES) assert.ok(existsSync(join(ROOT, p)), `${p} does not exist`);
 });
 
 test("legacy pages are still dirty (remove a page from the list once migrated)", () => {

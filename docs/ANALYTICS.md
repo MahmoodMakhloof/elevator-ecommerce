@@ -28,6 +28,15 @@ Admin: **لوحة التحكم ← المؤشرات** (`/dashboard/metrics`), AP
 
 `GET /api/v1/admin/metrics/catalogue` returns the catalogue and funnel definitions.
 
+**Counting start.** Trial visits before launch are kept but not added up: the page counts from
+`analytics.countFrom` (a row of `system_settings`; first set on 2026-12-24 by the migration
+`20261224160000_metrics_count_from`). «ابدأ العدّ من الآن» (`POST /api/v1/admin/metrics/restart`) moves it to this
+moment; «اعرض الأرقام السابقة أيضًا» (`?all=1`) shows everything recorded. Nothing is deleted by either.
+
+**Crawlers are not visitors.** Batches from search and SEO crawlers, link previews, speed and uptime checks and test
+browsers are answered 202 and not stored (`backend/src/analytics/bots.ts`). Until 2026-12-24 they were counted, which
+is most of the difference between «مستخدمون نشطون» of the site and Google Analytics before that day.
+
 ## Pieces
 
 | Piece | Where |

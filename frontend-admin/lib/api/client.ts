@@ -14,15 +14,6 @@ import {
   ItemSearchParams,
   Paged,
 } from "../types/index";
-import {
-  AdminCoverageRow,
-  RecordServiceReportInput,
-  ScheduleServiceVisitInput,
-  ServiceRequest,
-  ServiceRequestListParams,
-  UpsertCoverageEntry,
-  UpsertServiceQuoteInput,
-} from "../service-requests";
 import type {
   AdminCompletedProject,
   AdminOrderReviewPage,
@@ -30,10 +21,6 @@ import type {
   CompletedProjectInput,
   ShowcaseClientInput,
 } from "../trust";
-import type {
-  MaintenanceListParams,
-  MaintenanceSubscription,
-} from "../maintenance";
 import type {
   PartnerApplication,
   PartnerApplicationListParams,
@@ -1829,40 +1816,6 @@ class ApiClient {
     return response.data;
   }
 
-  async getSection(id: string) {
-    const response = await this.client.get(`/sections/${id}`);
-    return response.data;
-  }
-
-  async createSection(data: {
-    name: string;
-    nameAr?: string;
-    countryId: string;
-    latitude: number;
-    longitude: number;
-    isActive?: boolean;
-  }) {
-    const response = await this.client.post("/sections", data);
-    return response.data;
-  }
-
-  async updateSection(id: string, data: {
-    name?: string;
-    nameAr?: string;
-    countryId?: string;
-    latitude?: number;
-    longitude?: number;
-    isActive?: boolean;
-  }) {
-    const response = await this.client.patch(`/sections/${id}`, data);
-    return response.data;
-  }
-
-  async deleteSection(id: string) {
-    const response = await this.client.delete(`/sections/${id}`);
-    return response.data;
-  }
-
   async getCountries() {
     const response = await this.client.get("/sections/countries/all");
     return response.data;
@@ -2471,23 +2424,6 @@ class ApiClient {
     return response.data;
   }
 
-  // Money left by cancelled service requests / maintenance contracts
-  async getFinancialDispositions(status?: string) {
-    const q = status && status !== "open" ? `?status=${status}` : "";
-    return (await this.client.get(`/admin/financial-dispositions${q}`)).data;
-  }
-
-  async decideFinancialDisposition(
-    id: string,
-    body: { decision: "REFUND_DUE" | "RETAINED" | "NO_FUNDS_RECEIVED"; refundAmount?: number; note: string },
-  ) {
-    return (await this.client.patch(`/admin/financial-dispositions/${id}/decide`, body)).data;
-  }
-
-  async completeFinancialDisposition(id: string, reference: string) {
-    return (await this.client.patch(`/admin/financial-dispositions/${id}/complete`, { reference })).data;
-  }
-
   // Customer wallet methods
   async getWalletTopups(status?: string) {
     const q = status && status !== "all" ? `?status=${status}` : "";
@@ -2527,183 +2463,9 @@ class ApiClient {
     return (await this.client.post(`/admin/wallet/adjustments/${id}/reject`, { reason })).data;
   }
 
-  // --- Maintenance contracts (admin) ----------------------------------------
-
-  async getMaintenanceContracts(params: MaintenanceListParams = {}): Promise<Paged<MaintenanceSubscription>> {
-    const qs = new URLSearchParams();
-    Object.entries(params).forEach(([key, value]) => {
-      if (value !== undefined && value !== null && value !== "") qs.set(key, String(value));
-    });
-    return (await this.client.get(`/admin/maintenance?${qs.toString()}`)).data;
-  }
-
-  async getMaintenanceContract(id: string): Promise<MaintenanceSubscription> {
-    return (await this.client.get(`/admin/maintenance/${id}`)).data;
-  }
-
-  async confirmMaintenanceInvoice(id: string, invoiceId: string): Promise<MaintenanceSubscription> {
-    return (await this.client.patch(`/admin/maintenance/${id}/invoices/${invoiceId}/confirm`)).data;
-  }
-
-  async rejectMaintenanceInvoice(id: string, invoiceId: string, reason: string): Promise<MaintenanceSubscription> {
-    return (await this.client.patch(`/admin/maintenance/${id}/invoices/${invoiceId}/reject`, { reason })).data;
-  }
-
-  async addMaintenanceVisit(id: string, dto: { scheduledFor: string; technicianName?: string }): Promise<MaintenanceSubscription> {
-    return (await this.client.post(`/admin/maintenance/${id}/visits`, dto)).data;
-  }
-
-  async updateMaintenanceVisit(
-    id: string,
-    visitId: string,
-    dto: { scheduledFor?: string; technicianName?: string },
-  ): Promise<MaintenanceSubscription> {
-    return (await this.client.patch(`/admin/maintenance/${id}/visits/${visitId}`, dto)).data;
-  }
-
-  async completeMaintenanceVisit(
-    id: string,
-    visitId: string,
-    dto: { report: string; photoUrls?: string[]; technicianName?: string },
-  ): Promise<MaintenanceSubscription> {
-    return (await this.client.patch(`/admin/maintenance/${id}/visits/${visitId}/complete`, dto)).data;
-  }
-
-  async missMaintenanceVisit(id: string, visitId: string): Promise<MaintenanceSubscription> {
-    return (await this.client.patch(`/admin/maintenance/${id}/visits/${visitId}/missed`)).data;
-  }
-
-  async setMaintenanceContractState(
-    id: string,
-    action: "pause" | "resume" | "cancel",
-    reason?: string,
-  ): Promise<MaintenanceSubscription> {
-    return (await this.client.patch(`/admin/maintenance/${id}/${action}`, action === "cancel" ? { reason } : undefined)).data;
-  }
-
-  // --- Service requests (admin) ---------------------------------------------
-
-  async getServiceRequests(
-    params: ServiceRequestListParams = {},
-  ): Promise<Paged<ServiceRequest>> {
-    const qs = new URLSearchParams();
-    Object.entries(params).forEach(([key, value]) => {
-      if (value !== undefined && value !== null && value !== "") {
-        qs.set(key, String(value));
-      }
-    });
-    const response = await this.client.get(
-      `/admin/service-requests?${qs.toString()}`,
-    );
-    return response.data;
-  }
-
-  async getServiceRequest(id: string): Promise<ServiceRequest> {
-    return (await this.client.get(`/admin/service-requests/${id}`)).data;
-  }
-
-  /** Every queue waiting on an admin (counts + oldest-waiting age): the home «تحتاج إجراء» box. */
+  /** Every queue waiting on an admin (counts + oldest-waiting age): the home «تحتاج إجراء» box and the menu's counts. */
   async getOpsInbox() {
     return (await this.client.get("/admin/ops-inbox")).data;
-  }
-
-  /** What the sidebar badge counts: receipts waiting for a human. */
-  async getServiceRequestActionCount(): Promise<{ count: number }> {
-    return (await this.client.get(`/admin/service-requests/action-count`)).data;
-  }
-
-  async confirmServicePayment(id: string): Promise<ServiceRequest> {
-    return (
-      await this.client.patch(`/admin/service-requests/${id}/confirm-payment`)
-    ).data;
-  }
-
-  async rejectServiceReceipt(id: string, reason: string): Promise<ServiceRequest> {
-    return (
-      await this.client.patch(`/admin/service-requests/${id}/reject-receipt`, {
-        reason,
-      })
-    ).data;
-  }
-
-  async scheduleServiceVisit(
-    id: string,
-    dto: ScheduleServiceVisitInput,
-  ): Promise<ServiceRequest> {
-    return (
-      await this.client.patch(`/admin/service-requests/${id}/schedule`, dto)
-    ).data;
-  }
-
-  async recordServiceReport(
-    id: string,
-    dto: RecordServiceReportInput,
-  ): Promise<ServiceRequest> {
-    return (
-      await this.client.patch(`/admin/service-requests/${id}/report`, dto)
-    ).data;
-  }
-
-  async upsertServiceQuote(
-    id: string,
-    dto: UpsertServiceQuoteInput,
-  ): Promise<ServiceRequest> {
-    return (await this.client.put(`/admin/service-requests/${id}/quote`, dto))
-      .data;
-  }
-
-  async confirmServiceDeposit(id: string): Promise<ServiceRequest> {
-    return (
-      await this.client.patch(`/admin/service-requests/${id}/confirm-deposit`)
-    ).data;
-  }
-
-  async rejectServiceDeposit(id: string, reason: string): Promise<ServiceRequest> {
-    return (
-      await this.client.patch(`/admin/service-requests/${id}/reject-deposit`, {
-        reason,
-      })
-    ).data;
-  }
-
-  async completeServiceRequest(id: string): Promise<ServiceRequest> {
-    return (
-      await this.client.patch(`/admin/service-requests/${id}/complete`)
-    ).data;
-  }
-
-  async cancelServiceRequest(id: string, reason: string): Promise<ServiceRequest> {
-    return (
-      await this.client.patch(`/admin/service-requests/${id}/cancel`, {
-        reason,
-      })
-    ).data;
-  }
-
-  // --- Service coverage (governorates × service types, admin) --------------
-
-  async getServiceCoverage(): Promise<AdminCoverageRow[]> {
-    return (await this.client.get(`/admin/service-requests/coverage`)).data;
-  }
-
-  async upsertServiceCoverage(
-    entries: UpsertCoverageEntry[],
-  ): Promise<AdminCoverageRow[]> {
-    return (
-      await this.client.put(`/admin/service-requests/coverage`, { entries })
-    ).data;
-  }
-
-  async setServiceCoverageOrdersEnabled(
-    sectionId: string,
-    ordersEnabled: boolean,
-  ): Promise<AdminCoverageRow[]> {
-    return (
-      await this.client.patch(`/admin/service-requests/coverage/orders`, {
-        sectionId,
-        ordersEnabled,
-      })
-    ).data;
   }
 
   // Generic HTTP methods for flexibility

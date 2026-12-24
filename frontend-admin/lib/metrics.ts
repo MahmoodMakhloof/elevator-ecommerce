@@ -41,6 +41,8 @@ export interface FunnelStep {
 
 export interface MetricsOverview {
   window: { from: string; to: string; countryCode: string | null };
+  /** When counting was started afresh (null: everything counts). */
+  countFrom: string | null;
   northStar: {
     series: NorthStarWeek[];
     total: number;
@@ -57,6 +59,9 @@ export interface MetricsOverview {
 }
 
 export const metricsAdmin = {
-  overview: (q: { from?: string; to?: string; countryCode?: string }) =>
+  /** `all: "1"` also shows what came before the counting start. */
+  overview: (q: { from?: string; to?: string; countryCode?: string; all?: "1" }) =>
     http.get<MetricsOverview>("/admin/metrics", { params: q }).then((r) => r.data),
+  /** Count from this moment; the earlier activity stays recorded. */
+  restart: () => http.post<{ countFrom: string }>("/admin/metrics/restart").then((r) => r.data),
 };
