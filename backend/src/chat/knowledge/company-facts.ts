@@ -46,12 +46,14 @@ export const COMPANY_INFO_TOPICS = [
   'payment',
   'shipping',
   'returns_warranty',
+  'quotes',
   'services',
   'used_market',
   'cabins',
   'studio',
   'projects',
   'platform',
+  'join',
   'contact',
 ] as const;
 export type CompanyInfoTopic = (typeof COMPANY_INFO_TOPICS)[number];
@@ -74,6 +76,7 @@ const SHIPPING_LABELS: Record<ShippingClass, string> = {
 };
 
 const pct = (fraction: number) => Math.round(fraction * 100);
+const days = (n: number) => `${n} ${n >= 3 && n <= 10 ? 'أيام' : 'يوم'}`;
 const egp = (n: number) => `${Math.round(n).toLocaleString('en-US')} ج.م`;
 type Line = string | false | null | undefined | { opt: string };
 
@@ -197,7 +200,7 @@ export function renderCompanyCard(raw: CompanyFacts): string {
     f.businessHours && { opt: `- مواعيد العمل: ${f.businessHours}` },
     `- في ${f.name}: قطع غيار (${site}/categories)، عروض أسعار من التجار (${site}/market)، فنيون وشركات للتركيب والإصلاح والصيانة (${site}/technicians/request)، بيع وشراء المستعمل (${site}/used)، تصميم الكبائن (${site}/studio)، مشروعات وقوائم كميات (${site}/projects/new)، أدلة صيانة (${site}/guides)، أكواد أعطال (${site}/fault-codes).`,
     `- ${paymentLine(f)}`,
-    `- الإرجاع: خلال ${f.returnWindowDays} يوم من الاستلام (${site}/warranty).`,
+    `- الإرجاع: خلال ${days(f.returnWindowDays)} من الاستلام (${site}/warranty).`,
     `- الفواتير شاملة ضريبة القيمة المضافة ${f.vatPercent}%.`,
     '- التفاصيل بأداة get_company_info، وكل صفحات المنصة بالموضوع platform.',
   ], CARD_MAX_CHARS);
@@ -258,12 +261,29 @@ export function renderCompanyInfo(topic: CompanyInfoTopic, raw: CompanyFacts): s
     case 'returns_warranty':
       return join([
         `الإرجاع والضمان في ${f.name}:`,
-        `- تقدر تطلب إرجاع أي قطعة خلال ${f.returnWindowDays} يوم من الاستلام لو معيوبة أو تالفة أو مش مطابقة للمواصفات المعلنة.`,
+        `- تقدر تطلب إرجاع أي قطعة خلال ${days(f.returnWindowDays)} من الاستلام لو معيوبة أو تالفة أو مش مطابقة للمواصفات المعلنة.`,
         '- الاستبدال (لو القطعة سليمة بس مش مناسبة، مقاس أو موديل مختلف) في نفس المدة، بشرط تكون بحالتها الأصلية وبغلافها.',
         '- مش بيدخل في الإرجاع: التلف من سوء التركيب أو الاستخدام بعد الاستلام، والقطع اللي اتفتحت أو اتركبت أو اتعدّل عليها (إلا العيوب المصنعية)، والطلبات بعد انتهاء المدة.',
         `- إزاي: من صفحة طلباتك (${site}/orders) اختار الطلب واضغط «طلب إرجاع»، وتابع طلبات الإرجاع من ${site}/returns.`,
         `- ${f.name} بتتابع أي مشكلة بنفسها لحد ما تتحل، وبنتابع الموضوع معاك مباشرة.`,
         `- تفاصيل الضمان والشروط: ${site}/warranty`,
+      ]);
+    case 'quotes':
+      return join([
+        `عروض الأسعار من التجار في ${f.name} — الطلب من ${site}/market`,
+        '- الطلب مجاني ومن غير رسوم خدمة. ممكن يكون فيه أكتر من قطعة، بصور ومواصفات، ولقطع مش موجودة في الكتالوج كمان.',
+        '- بيوصل للتجار اللي شغالين في نفس القسم، وكل تاجر بيبعت عرضه: السعر والضمان ومدة التوريد، وبيوصل إشعار بكل عرض.',
+        '- العميل بيقارن ويختار، ويدوس «تواصل» فيظهر رقم التاجر، ويتفق ويدفع له مباشرة، ويقيّمه بعدها. أرقام التجار مش بتظهر غير كده.',
+        `- قطع الكتالوج اللي من غير سعر بتتضاف للسلة، وتتبعت كلها طلب واحد من ${site}/cart/quote`,
+        `- متابعة الطلبات والعروض: ${site}/market/requests — لمشروع كامل: مناقصة ${site}/tenders/new`,
+      ]);
+    case 'join':
+      return join([
+        `الانضمام لـ ${f.name}:`,
+        `- تاجر قطع غيار أو مصنع كبائن: من ${site}/join يكتب بيانات الشركة ورقم الموبايل والأقسام. بعدها بتوصله طلبات العملاء، ويبعت عروضه من لوحة التاجر أو تطبيق الأعمال.`,
+        `- فني أو شركة تركيب وصيانة: يسجّل من ${site}/register ويختار «فني» أو «شركة»، ويرفع أوراق التوثيق من ${site}/profile/verification. بعد الموافقة يكمّل ملفه (الخدمات والمناطق)، فتوصله الطلبات ويبعت عروضه برسومه وأسعاره.`,
+        '- شارة «موثّق» بتظهر بعد مراجعة البيانات، والعملاء بيقيّموا بعد التعامل.',
+        `- إزاي ${f.name} بتشتغل: ${site}/how-it-works`,
       ]);
     case 'services':
       // The open market (owner, 2026-12-06): Montra does not do the work and takes no fee for it.

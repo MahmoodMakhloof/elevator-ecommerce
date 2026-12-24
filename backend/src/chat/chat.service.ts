@@ -42,7 +42,7 @@ import { forModel } from './agent/part-view';
 import { correctionFor, deniesIt, deniesWhatWasFound, dropSentences, hasProblems, isInvented, knownFacts, plainPunctuation, reviewReply, stripForeign, withoutEmoji } from './agent/reply-guard';
 import { trappedReply } from './agent/emergency';
 import { greetingReply } from './agent/greeting';
-import { linksToCards, plainLinks } from './agent/reply-links';
+import { fullLinks, linksToCards, mayLink, plainLinks } from './agent/reply-links';
 import { t } from '../i18n/i18n';
 import { AssistantNotesService } from './learning/assistant-notes.service';
 
@@ -445,9 +445,11 @@ export class ChatService {
       }
       pages = faultAnswer.links;
     }
+    const site = pages.length || mayLink(answer) ? await this.companyCard.getSiteUrl().catch(() => '') : '';
+    answer = fullLinks(answer, site);
     if (channel === 'web' && !business) {
       // Montra's pages as cards to tap: an address in the text is only text there.
-      const shownAs = linksToCards([answer, ...pages.map((p) => `[${p.title}](${p.url})`)].filter(Boolean).join('\n'), pages.length || /https?:/.test(answer) ? await this.companyCard.getSiteUrl().catch(() => '') : '', locale);
+      const shownAs = linksToCards([answer, ...pages.map((p) => `[${p.title}](${p.url})`)].filter(Boolean).join('\n'), site, locale);
       answer = shownAs.text;
       cards.push(...shownAs.cards.filter((c) => !cards.some((x) => x.kind === 'link' && x.link?.web === c.link?.web)));
     } else answer = [plainLinks(answer), ...pages.filter((p) => !answer.includes(p.url)).map((p) => p.url)].filter(Boolean).join('\n');

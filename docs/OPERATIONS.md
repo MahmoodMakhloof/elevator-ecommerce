@@ -175,7 +175,7 @@ A first message that is only a greeting gets a fixed answer (`chat/agent/greetin
 So does someone stuck in an elevator («أنا محبوس في الاسانسير»): the safety steps of the site's own article,
 at once (`chat/agent/emergency.ts`).
 
-**What it may say about Montra** is `chat/knowledge/company-facts.ts`: the short card in every prompt and the ten
+**What it may say about Montra** is `chat/knowledge/company-facts.ts`: the short card in every prompt and the twelve
 topics of `get_company_info`. They follow the site: technicians and companies do the work and set their own fees
 (the old booking fees are told only while the admin switch `services.managedEnabled` is on), anyone can sell in
 the used market, factories quote for a cabin design. When a page or a rule changes, change it there too.
