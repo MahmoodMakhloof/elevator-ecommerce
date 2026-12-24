@@ -72,7 +72,8 @@ describe('Picture studio (e2e)', () => {
       job = (await http().get(`${S}/jobs/${started.body.jobId}`).set(auth(admin)).expect(200)).body;
     }
     expect(job).toMatchObject({ status: 'DONE', costUsd: 0.02, picture: { mime: 'image/png', base64: PNG.toString('base64') } });
-    expect(calls).toEqual([old, 'meta/muse-image-2', 'recraft/remove-background']);
+    // The photo was read from inside the server, whatever its public address is.
+    expect(calls).toEqual([expect.stringMatching(/^http:\/\/127\.0\.0\.1:\d+\/uploads\//), 'meta/muse-image-2', 'recraft/remove-background']);
 
     const done = await http()
       .post(`${S}/pictures`)

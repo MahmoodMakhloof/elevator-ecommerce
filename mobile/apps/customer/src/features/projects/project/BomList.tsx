@@ -76,7 +76,7 @@ export function BomList({
             const qty = `${line.quantity} ${t(`projects.spec.unit.${line.unit}`)}`;
             const content = (
               <>
-                <View style={[styles.thumb, { backgroundColor: c.muted, borderRadius: theme.radius.md }]}>
+                <View style={[styles.thumb, { backgroundColor: img ? c.photo : c.muted, borderRadius: theme.radius.md }]}>
                   {img ? (
                     <Image source={{ uri: img }} style={styles.thumb} accessibilityIgnoresInvertColors />
                   ) : (

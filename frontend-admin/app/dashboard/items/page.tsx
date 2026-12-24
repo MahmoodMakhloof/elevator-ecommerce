@@ -12,6 +12,7 @@ import {
 } from "@/lib/types";
 import { apiClient } from "@/lib/api/client";
 import { formatNumber } from "@/lib/format/format";
+import { rememberItemsAddress, rememberItemsOrder } from "@/lib/items/list-memory";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -53,6 +54,10 @@ function apiMessage(error: unknown): string | undefined {
   return typeof message === "string" ? message : undefined;
 }
 const ALL = "all";
+/** A filter from the address (?orphan=1 from the category tree, ?brandId=… from the brands table, or this page's own). */
+const fromAddress = (name: string, fallback: string): string =>
+  (typeof window !== "undefined" && new URLSearchParams(window.location.search).get(name)) || fallback;
+const SORTS: ItemSortField[] = ["createdAt", "updatedAt", "name", "nameAr", "category"];
 
 export default function ItemsPage() {
   const [items, setItems] = useState<Item[]>([]);
@@ -67,32 +72,21 @@ export default function ItemsPage() {
   const [exporting, setExporting] = useState(false);
 
   // Filters
-  const [searchInput, setSearchInput] = useState("");
-  const [search, setSearch] = useState("");
-  const [mainCategoryId, setMainCategoryId] = useState<string>(ALL);
-  const [subCategoryId, setSubCategoryId] = useState<string>(ALL);
-  const [status, setStatus] = useState<string>(ALL);
-  // Honours ?orphan=1, which the category tree links to when a main category is
-  // found holding products directly.
-  const [orphanOnly, setOrphanOnly] = useState(
-    () =>
-      typeof window !== "undefined" &&
-      new URLSearchParams(window.location.search).get("orphan") === "1"
-  );
-  // Honours ?brandId=…, which the brands table links to from its product count.
+  const [searchInput, setSearchInput] = useState(() => fromAddress("q", ""));
+  const [search, setSearch] = useState(searchInput);
+  const [mainCategoryId, setMainCategoryId] = useState(() => fromAddress("main", ALL));
+  const [subCategoryId, setSubCategoryId] = useState(() => fromAddress("sub", ALL));
+  const [status, setStatus] = useState(() => fromAddress("status", ALL));
+  const [pictures, setPictures] = useState(() => fromAddress("pictures", ALL));
+  const [orphanOnly, setOrphanOnly] = useState(() => fromAddress("orphan", "") === "1");
   // "none" is the API's sentinel for products with no brand linked.
-  const [brandId, setBrandId] = useState<string>(
-    () =>
-      (typeof window !== "undefined" &&
-        new URLSearchParams(window.location.search).get("brandId")) ||
-      ALL
-  );
+  const [brandId, setBrandId] = useState(() => fromAddress("brandId", ALL));
 
   // Sorting and paging
-  const [sortBy, setSortBy] = useState<ItemSortField>("createdAt");
-  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
-  const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(50);
+  const [sortBy, setSortBy] = useState<ItemSortField>(() => SORTS.find((f) => f === fromAddress("sort", "")) ?? "createdAt");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">(() => (fromAddress("dir", "") === "asc" ? "asc" : "desc"));
+  const [page, setPage] = useState(() => Math.max(1, Number(fromAddress("page", "1")) || 1));
+  const [limit, setLimit] = useState(() => PAGE_SIZES.find((n) => String(n) === fromAddress("limit", "")) ?? 50);
 
   // Selection. `selectAllMatching` escalates a page-sized selection to every
   // product the filter matches, which is sent as a filter rather than as ids.
@@ -102,12 +96,23 @@ export default function ItemsPage() {
 
   // Debounce typing so each keystroke does not hit the API.
   useEffect(() => {
+    if (searchInput === search) return;
     const timer = setTimeout(() => {
       setSearch(searchInput);
       setPage(1);
     }, 300);
     return () => clearTimeout(timer);
-  }, [searchInput]);
+  }, [searchInput, search]);
+
+  // The filter lives in the address, so coming back from a product finds the same list.
+  useEffect(() => {
+    const defaults: Record<string, string> = { page: "1", limit: "50", sort: "createdAt", dir: "desc" };
+    const state = { q: search, main: mainCategoryId, sub: subCategoryId, status, pictures, orphan: orphanOnly ? "1" : "", brandId, page: String(page), limit: String(limit), sort: sortBy, dir: sortDir };
+    const query = new URLSearchParams(Object.entries(state).filter(([k, v]) => v && v !== ALL && v !== defaults[k])).toString();
+    const address = `/dashboard/items${query ? `?${query}` : ""}`;
+    window.history.replaceState(null, "", address);
+    rememberItemsAddress(address);
+  }, [search, mainCategoryId, subCategoryId, status, pictures, orphanOnly, brandId, page, limit, sortBy, sortDir]);
 
   /** The current filter, shared by the query and by bulk-by-filter. */
   const filterParams = useMemo((): ItemSearchParams => {
@@ -122,6 +127,7 @@ export default function ItemsPage() {
       search: search || undefined,
       categoryId,
       isActive: status === ALL ? undefined : status === "active",
+      pictures: pictures === ALL ? undefined : (pictures as "studio" | "plain"),
       orphanCategory: orphanOnly || undefined,
       brandId: brandId === ALL ? undefined : brandId,
       sortBy,
@@ -132,6 +138,7 @@ export default function ItemsPage() {
     mainCategoryId,
     subCategoryId,
     status,
+    pictures,
     orphanOnly,
     brandId,
     sortBy,
@@ -149,6 +156,7 @@ export default function ItemsPage() {
       });
       setItems(result.data || []);
       setTotal(result.total || 0);
+      rememberItemsOrder((result.data || []).map((i) => i.id));
     } catch (error) {
       console.error("Error loading items:", error);
       setLoadError(error);
@@ -314,6 +322,7 @@ export default function ItemsPage() {
     setMainCategoryId(ALL);
     setSubCategoryId(ALL);
     setStatus(ALL);
+    setPictures(ALL);
     setOrphanOnly(false);
     setBrandId(ALL);
     setPage(1);
@@ -325,6 +334,7 @@ export default function ItemsPage() {
     mainCategoryId !== ALL ||
     subCategoryId !== ALL ||
     status !== ALL ||
+    pictures !== ALL ||
     orphanOnly ||
     brandId !== ALL;
 
@@ -333,7 +343,6 @@ export default function ItemsPage() {
       <PageHeader
         title="الأصناف"
         description="إدارة كتالوج الأصناف وأسعارها وحالة ظهورها"
-        className="mb-0 md:mb-0"
         meta={
           <Badge variant="neutral" className="numeric">
             {formatNumber(total)} صنف في الكتالوج
@@ -439,6 +448,24 @@ export default function ItemsPage() {
                 <SelectItem value={ALL}>جميع الحالات</SelectItem>
                 <SelectItem value="active">النشطة فقط</SelectItem>
                 <SelectItem value="hidden">المخفية فقط</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Select
+              value={pictures}
+              onValueChange={(value) => {
+                setPictures(value);
+                setPage(1);
+                clearSelection();
+              }}
+            >
+              <SelectTrigger className="w-full sm:w-[190px]">
+                <SelectValue placeholder="كل الصور" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ALL}>كل الصور</SelectItem>
+                <SelectItem value="plain">بدون صورة احترافية</SelectItem>
+                <SelectItem value="studio">بصورة احترافية</SelectItem>
               </SelectContent>
             </Select>
 

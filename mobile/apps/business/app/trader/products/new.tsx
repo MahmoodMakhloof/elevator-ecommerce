@@ -66,7 +66,7 @@ function CatalogRow({ item, onPress }: { item: traderApi.CatalogItem; onPress: (
       })}
     >
       {image ? (
-        <Image source={{ uri: assetUrl(image) ?? image }} style={{ width: 44, height: 44, borderRadius: theme.radius.sm, backgroundColor: theme.colors.muted }} contentFit="cover" recyclingKey={image} />
+        <Image source={{ uri: assetUrl(image) ?? image }} style={{ width: 44, height: 44, borderRadius: theme.radius.sm, backgroundColor: theme.colors.photo }} contentFit="cover" recyclingKey={image} />
       ) : (
         <View style={{ width: 44, height: 44, borderRadius: theme.radius.sm, backgroundColor: theme.colors.muted, alignItems: 'center', justifyContent: 'center' }}>
           <Icon name="cube-outline" size={20} color={theme.colors.textMuted} />

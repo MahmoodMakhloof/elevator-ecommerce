@@ -11,6 +11,7 @@ import {
   CategoryTreeNode,
   ImportReport,
   Item,
+  ItemDetails,
   ItemSearchParams,
   Paged,
 } from "../types/index";
@@ -1736,7 +1737,7 @@ class ApiClient {
     return response.data;
   }
 
-  async getItem(id: string) {
+  async getItem(id: string): Promise<ItemDetails> {
     const response = await this.client.get(`/items/${id}`);
     return response.data;
   }

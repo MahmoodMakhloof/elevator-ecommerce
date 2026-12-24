@@ -64,16 +64,27 @@ export function CategoryTree({ tree, onDelete, disabled = false }: CategoryTreeP
                 {isCollapsed ? <ChevronRight className="rtl:rotate-180" /> : <ChevronDown />}
               </Button>
 
-              <FolderTree className="size-4 text-muted-foreground" aria-hidden="true" />
-
-              <div className="min-w-0 flex-1">
-                <div className="font-medium">{main.name}</div>
-                {main.nameAr && (
-                  <div className="text-sm text-muted-foreground" dir="rtl">
-                    {main.nameAr}
-                  </div>
-                )}
-              </div>
+              <Link
+                href={`/dashboard/categories/${main.id}`}
+                className="group flex min-w-0 flex-1 items-center gap-3 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <span className={`flex size-10 shrink-0 items-center justify-center overflow-hidden rounded ${main.image ? "bg-photo" : "bg-muted text-muted-foreground"}`}>
+                  {main.image ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={main.image} alt="" loading="lazy" className="size-full object-contain" />
+                  ) : (
+                    <FolderTree className="size-4" aria-hidden="true" />
+                  )}
+                </span>
+                <span className="min-w-0">
+                  <span className="block font-medium group-hover:underline">{main.name}</span>
+                  {main.nameAr && (
+                    <span className="block text-sm text-muted-foreground" dir="rtl">
+                      {main.nameAr}
+                    </span>
+                  )}
+                </span>
+              </Link>
 
               <Badge variant="outline">
                 {formatNumber(children.length)} تصنيف فرعي
@@ -125,14 +136,17 @@ export function CategoryTree({ tree, onDelete, disabled = false }: CategoryTreeP
                     key={sub.id}
                     className="flex flex-wrap items-center gap-3 py-2 ps-12 pe-3"
                   >
-                    <div className="min-w-0 flex-1">
-                      <div className="text-sm font-medium">{sub.name}</div>
+                    <Link
+                      href={`/dashboard/categories/${sub.id}`}
+                      className="group min-w-0 flex-1 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <span className="block text-sm font-medium group-hover:underline">{sub.name}</span>
                       {sub.nameAr && (
-                        <div className="text-xs text-muted-foreground" dir="rtl">
+                        <span className="block text-xs text-muted-foreground" dir="rtl">
                           {sub.nameAr}
-                        </div>
+                        </span>
                       )}
-                    </div>
+                    </Link>
 
                     <Badge variant="outline">
                       {formatNumber(sub._count?.items ?? 0)} صنف

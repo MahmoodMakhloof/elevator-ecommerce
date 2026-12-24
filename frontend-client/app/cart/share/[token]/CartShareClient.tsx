@@ -170,7 +170,7 @@ function ShareBody({
               return (
                 <div key={line.itemId} className="flex items-center gap-4 p-4">
                   {line.image ? (
-                    <img src={line.image} alt={name} className="size-16 shrink-0 rounded object-cover" />
+                    <img src={line.image} alt={name} className="size-16 shrink-0 rounded bg-photo object-contain" />
                   ) : (
                     <div className="size-16 shrink-0 rounded bg-muted" />
                   )}

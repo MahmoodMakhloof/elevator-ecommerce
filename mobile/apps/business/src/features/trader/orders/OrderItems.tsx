@@ -16,7 +16,7 @@ export function OrderItems({ items }: { items: traderApi.TraderSubOrderItem[] })
         return (
           <View key={line.id} style={{ flexDirection: 'row', gap: theme.spacing.md, alignItems: 'center' }}>
             {image ? (
-              <Image source={{ uri: assetUrl(image) ?? image }} style={{ width: 48, height: 48, borderRadius: theme.radius.sm, backgroundColor: theme.colors.muted }} contentFit="cover" />
+              <Image source={{ uri: assetUrl(image) ?? image }} style={{ width: 48, height: 48, borderRadius: theme.radius.sm, backgroundColor: theme.colors.photo }} contentFit="cover" />
             ) : (
               <View style={{ width: 48, height: 48, borderRadius: theme.radius.sm, backgroundColor: theme.colors.muted, alignItems: 'center', justifyContent: 'center' }}>
                 <Icon name="cube-outline" size={20} color={theme.colors.textMuted} />

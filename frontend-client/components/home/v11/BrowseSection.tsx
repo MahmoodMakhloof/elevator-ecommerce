@@ -59,9 +59,9 @@ export function BrowseSection({ categories: initial, featuredItems, brands }: { 
                   href={categoryPath(cat)}
                   className={cn("focus-ring flex h-full flex-col items-center gap-2 rounded-lg bg-card px-1 py-3 text-center shadow-1 lg:gap-3 lg:px-2 lg:py-5", liftClass)}
                 >
-                  <span className="block size-16 overflow-hidden rounded-md bg-card lg:size-24">
+                  <span className={cn("block size-16 overflow-hidden rounded-md lg:size-24", cat.image ? "bg-photo" : "bg-card")}>
                     {cat.image ? (
-                      <Img src={cat.image} alt={c.ar ? `قطع غيار مصاعد: ${label}` : `Elevator ${label}`} frameClassName="size-full bg-card" />
+                      <Img src={cat.image} alt={c.ar ? `قطع غيار مصاعد: ${label}` : `Elevator ${label}`} frameClassName="size-full bg-photo" />
                     ) : (
                       <ProductImagePlaceholder className="bg-card" iconClassName="size-6" />
                     )}

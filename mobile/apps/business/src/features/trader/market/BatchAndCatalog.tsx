@@ -87,7 +87,7 @@ export function RequestCatalogCard({ request }: { request: TraderMarketRequest }
       {item ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.md }}>
           {image ? (
-            <Image source={{ uri: image }} style={{ width: 64, height: 64, borderRadius: theme.radius.md, backgroundColor: c.muted }} contentFit="contain" />
+            <Image source={{ uri: image }} style={{ width: 64, height: 64, borderRadius: theme.radius.md, backgroundColor: c.photo }} contentFit="contain" />
           ) : (
             <View style={{ width: 64, height: 64, borderRadius: theme.radius.md, backgroundColor: c.muted, alignItems: 'center', justifyContent: 'center' }}>
               <Icon name="cube-outline" size={24} color={c.textMuted} />

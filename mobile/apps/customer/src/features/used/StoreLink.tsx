@@ -67,7 +67,7 @@ export function NewEquivalentCard({ listingId }: { listingId: string }) {
       }}
     >
       <View style={styles.row}>
-        {item.image ? <Image source={{ uri: assetUrl(item.image) ?? item.image }} style={[styles.thumb, { borderRadius: theme.radius.md, backgroundColor: theme.colors.muted }]} /> : null}
+        {item.image ? <Image source={{ uri: assetUrl(item.image) ?? item.image }} style={[styles.thumb, { borderRadius: theme.radius.md, backgroundColor: theme.colors.photo }]} /> : null}
         <View style={styles.flex}>
           <Text variant="bodyStrong" tone="success">{t('used.storeLink.newTitle')}</Text>
           <Text variant="body" numberOfLines={1}>{name}</Text>

@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/dialog";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { apiClient } from "@/lib/api/client";
+import { siteOrigin } from "@/lib/site-origin";
 
 /**
  * The standard cabin catalog.
@@ -649,19 +650,6 @@ const CEILING_PATTERN_IDS = [
   "SUNBURST", "CROSSES", "WAVES", "LEAVES", "BRICKS", "NESTED_DIAMONDS", "QUATREFOIL", "SEED_OF_LIFE",
 ];
 
-/** The storefront's origin, for the studio's material lab preview. */
-function clientOrigin(): string {
-  const api = process.env.NEXT_PUBLIC_API_URL ?? "";
-  try {
-    const u = new URL(api);
-    if (u.hostname.startsWith("api.")) return `${u.protocol}//${u.hostname.slice(4)}`;
-    if (u.hostname === "localhost" || u.hostname === "127.0.0.1") return `${u.protocol}//${u.hostname}:3004`;
-    return u.origin;
-  } catch {
-    return "https://montralift.com";
-  }
-}
-
 function base64Url(value: unknown): string {
   const bytes = new TextEncoder().encode(JSON.stringify(value));
   let bin = "";
@@ -944,7 +932,7 @@ function MaterialEditor({
   const previewHref =
     typeof specs === "string"
       ? null
-      : `${clientOrigin()}/studio/material-lab?name=${encodeURIComponent(name || "Preview")}&spec=${base64Url({
+      : `${siteOrigin()}/studio/material-lab?name=${encodeURIComponent(name || "Preview")}&spec=${base64Url({
           ...specs,
           ...(colorHex ? { colorHex } : {}),
           ...(finish ? { finish } : {}),

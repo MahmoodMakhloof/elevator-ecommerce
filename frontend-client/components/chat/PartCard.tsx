@@ -35,7 +35,7 @@ export function PartCard({ part }: { part: ChatPart }) {
   return (
     <div className="flex items-center gap-3 rounded-lg bg-card shadow-1 p-3" dir="rtl">
       {part.image ? (
-        <img src={part.image} alt={part.nameAr ?? part.name} className="size-14 shrink-0 rounded-md bg-well object-contain" />
+        <img src={part.image} alt={part.nameAr ?? part.name} className="size-14 shrink-0 rounded-md bg-photo object-contain" />
       ) : (
         <div className="size-14 shrink-0 rounded-md bg-well" />
       )}

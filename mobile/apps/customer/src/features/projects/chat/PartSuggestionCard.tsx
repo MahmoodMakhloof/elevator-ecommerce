@@ -24,7 +24,7 @@ export function PartSuggestionCard({ part }: { part: projectsApi.ChatPart }) {
         { borderColor: c.border, backgroundColor: pressed ? c.muted : c.card, borderRadius: theme.radius.lg, gap: theme.spacing.sm },
       ]}
     >
-      <View style={[styles.img, { backgroundColor: c.muted, borderRadius: theme.radius.md }]}>
+      <View style={[styles.img, { backgroundColor: img ? c.photo : c.muted, borderRadius: theme.radius.md }]}>
         {img ? <Image source={{ uri: img }} style={styles.img} accessibilityIgnoresInvertColors /> : <Icon name="cube-outline" size={24} color={c.textMuted} />}
       </View>
       <Text variant="label" numberOfLines={2}>

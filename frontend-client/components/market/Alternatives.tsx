@@ -45,7 +45,7 @@ export function Alternatives({ req }: { req: PartRequestDetail }) {
         <Card key={`${m.line}-${m.item.id}`} className="flex items-center gap-3 p-3">
           {m.item.image && (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={m.item.image} alt="" className="size-14 rounded-md object-cover" />
+            <img src={m.item.image} alt="" className="size-14 rounded-md bg-photo object-contain" />
           )}
           <div className="min-w-0 flex-1">
             <p className="truncate font-medium">{L(m.item.nameAr || m.item.name, m.item.name)}</p>

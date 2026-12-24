@@ -171,6 +171,11 @@ before they reach the model. **LLM down:** web replies fall back to catalog matc
 `chat.<event> tool=… user=<12-char hash> outcome=… risk=… role=… ms=…` — never arguments,
 results, names, phones or addresses.
 
+### Picture studio
+
+`IMAGE_MODEL`, `IMAGE_CUTOUT_MODEL` (GitHub Variables), `IMAGE_RESOLUTION`, `IMAGE_TIMEOUT_MS`, `IMAGE_DAILY_LIMIT`:
+see [IMAGE_STUDIO.md](IMAGE_STUDIO.md). Paid with `LLM_API_KEY`.
+
 ### Store-review sign-in (`REVIEW_LOGIN_PHONES` / `REVIEW_LOGIN_CODE`) — rotation
 
 App Store / Google Play reviewers sign in with a fixed code on dedicated numbers. Rules (enforced in

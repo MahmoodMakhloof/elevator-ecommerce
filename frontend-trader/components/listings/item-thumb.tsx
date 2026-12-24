@@ -20,6 +20,7 @@ export interface ItemThumbProps {
 /**
  * Catalog image with an icon placeholder when the item has no photo or the
  * file fails to load. Resolves server-relative /uploads paths to the API host.
+ * A photo sits on white in both themes (some have no background of their own).
  */
 export function ItemThumb({ images, alt = "", className, fit = "cover" }: ItemThumbProps) {
   const src = firstImageUrl(images);
@@ -33,7 +34,8 @@ export function ItemThumb({ images, alt = "", className, fit = "cover" }: ItemTh
     <span
       className={cn(
         "relative flex size-12 shrink-0 items-center justify-center overflow-hidden rounded border border-border bg-muted text-muted-foreground",
-        className
+        className,
+        src && !failed && "bg-photo"
       )}
     >
       {src && !failed ? (

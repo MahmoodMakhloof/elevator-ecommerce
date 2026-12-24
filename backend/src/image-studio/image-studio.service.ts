@@ -248,8 +248,9 @@ export class ImageStudioService {
    * picture hosted elsewhere is passed on as its link.
    */
   private async reference(url: string, target: Target): Promise<string> {
-    const absolute = url.startsWith('/uploads/') ? `${backendHost().replace(/\/+$/, '')}${url}` : url;
-    const ours = uploadPrefixes([this.storage.config.publicBaseUrl, backendHost()]).some((p) => absolute.startsWith(p));
+    const host = backendHost().replace(/\/+$/, '');
+    const absolute = url.startsWith('/uploads/') ? `${host}${url}` : url;
+    const ours = uploadPrefixes([this.storage.config.publicBaseUrl, host]).some((p) => absolute.startsWith(p));
     if (!ours || absolute.includes('..')) {
       if (target.pictures.includes(url) && url.startsWith('https://')) return url;
       throw new BadRequestException('اختر صورة من الصور الحالية أو ارفع صورة جديدة.');
@@ -257,7 +258,9 @@ export class ImageStudioService {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), REFERENCE_TIMEOUT_MS);
     try {
-      const res = await this.fetchImpl(absolute, { signal: controller.signal });
+      // This server's own uploads are asked for from the inside, not through its public address.
+      const from = absolute.startsWith(`${host}/`) ? `http://127.0.0.1:${process.env.PORT || 4422}${absolute.slice(host.length)}` : absolute;
+      const res = await this.fetchImpl(from, { signal: controller.signal });
       const bytes = res.ok ? Buffer.from(await res.arrayBuffer()) : null;
       const mime = bytes && bytes.length <= MAX_REFERENCE_BYTES ? pictureMime(bytes) : null;
       if (!bytes || !mime) throw new BadRequestException('تعذّرت قراءة صورة المصدر. ارفعها من جديد بصيغة JPG أو PNG أو WebP.');

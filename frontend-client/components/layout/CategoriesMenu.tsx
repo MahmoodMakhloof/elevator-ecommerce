@@ -174,7 +174,7 @@ export function CategoriesMenu() {
                   <li key={c.id} className="flex min-w-0 gap-3">
                     <Link
                       href={categoryPath(c)}
-                      className="relative h-11 w-11 shrink-0 overflow-hidden rounded-md bg-accent text-accent-foreground ring-1 ring-border"
+                      className={cn("relative h-11 w-11 shrink-0 overflow-hidden rounded-md text-accent-foreground ring-1 ring-border", c.image ? "bg-photo" : "bg-accent")}
                       aria-label={name(c)}
                       tabIndex={-1}
                     >

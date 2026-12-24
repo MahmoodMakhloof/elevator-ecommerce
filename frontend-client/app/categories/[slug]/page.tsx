@@ -14,6 +14,7 @@ import {
   fetchCatalogPage,
   fetchCategoryBySlug,
 } from "@/lib/catalog/server";
+import { publicImageUrl } from "@/lib/media/trimmed";
 import { SITE_URL, clampDescription } from "@/lib/seo/site";
 
 /**
@@ -82,7 +83,7 @@ export async function generateMetadata({
       title,
       description,
       url: canonical,
-      ...(category.image ? { images: [{ url: category.image }] } : {}),
+      ...(category.image ? { images: [{ url: publicImageUrl(category.image, SITE_URL) }] } : {}),
     },
   };
 }

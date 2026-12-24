@@ -28,7 +28,7 @@ describe('productPrompt', () => {
   });
 
   it('does not repeat a name that is the same in both languages, and survives missing facts', () => {
-    const p = productPrompt({ name: 'KDL16', nameAr: 'KDL16' }, { hasReference: true });
+    const p = productPrompt({ name: 'KDL16', nameAr: 'KDL16', brand: 'Generic' }, { hasReference: true });
     expect(p).toContain('Part: KDL16.');
     expect(p).not.toMatch(/Brand:|Category:|Details:/);
   });

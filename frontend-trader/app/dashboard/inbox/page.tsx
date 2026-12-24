@@ -325,7 +325,7 @@ export default function InboxPage() {
           <span className="flex items-center gap-3">
             {photo ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={photo} alt="" className="size-10 shrink-0 rounded-lg bg-muted object-cover" loading="lazy" />
+              <img src={photo} alt="" className="size-10 shrink-0 rounded-lg bg-photo object-cover" loading="lazy" />
             ) : (
               <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
                 <Icon className="size-5" strokeWidth={1.75} aria-hidden="true" />

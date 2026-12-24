@@ -336,7 +336,7 @@ export default function OrderDetailsPage() {
                   const href = product?.id ? productPath(product) : null;
                   return (
                     <li key={line.id ?? i} className="flex items-center gap-3 px-4 py-3">
-                      <span className="relative size-14 shrink-0 overflow-hidden rounded-sm bg-surface">
+                      <span className={cn("relative size-14 shrink-0 overflow-hidden rounded-sm", image ? "bg-photo" : "bg-surface")}>
                         {image ? <Image src={image} alt="" fill sizes="56px" className="object-cover" /> : <ProductImagePlaceholder iconClassName="size-6" />}
                       </span>
                       <div className="flex min-w-0 flex-1 flex-col gap-1">

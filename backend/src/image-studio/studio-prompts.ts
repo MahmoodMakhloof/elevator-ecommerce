@@ -31,6 +31,9 @@ export interface PromptOptions {
 const MAX_NOTE = 300;
 const MAX_SPECS = 6;
 
+/** Brand fields that name no brand. */
+const NO_BRAND = /^(generic|other|unknown|none|n\/?a|-+|عام|أخرى|اخرى|غير محدد|بدون)$/i;
+
 const oneLine = (s: unknown): string => String(s ?? '').replace(/\s+/g, ' ').trim();
 const named = (name: string, nameAr?: string | null): string => {
   const [en, ar] = [oneLine(name), oneLine(nameAr)];
@@ -59,11 +62,12 @@ const noteLine = (note?: string | null): string[] => {
 
 export function productPrompt(p: ProductFacts, { hasReference, note }: PromptOptions): string {
   const specs = specLines(p.specifications);
+  const brand = oneLine(p.brand);
   return [
     'Studio product photograph of one elevator spare part for an online store.',
     `Part: ${named(p.name, p.nameAr)}.`,
     ...(oneLine(p.category) ? [`Category: ${oneLine(p.category)}.`] : []),
-    ...(oneLine(p.brand) ? [`Brand: ${oneLine(p.brand)}.`] : []),
+    ...(brand && !NO_BRAND.test(brand) ? [`Brand: ${brand}.`] : []),
     ...(specs.length ? [`Details: ${specs.join('; ')}.`] : []),
     ...(hasReference
       ? [

@@ -711,7 +711,7 @@ finish
 start "env-script: syncs the S3/R2 settings that are set, never STORAGE_DRIVER; values are data, not code"
 mkdir -p "$T/vps"
 printf 'KEEP=1\nS3_ENDPOINT=https://old.example\nSTORAGE_DRIVER=local\nLLM_MODEL=old/model\nLLM_SUMMARY_MODEL=keep/this\n' >"$T/vps/.env"
-env -u S3_PUBLIC_BUCKET -u LLM_API_KEY -u LLM_SUMMARY_MODEL LLM_MODEL=google/gemini-3.8-flash S3_ENDPOINT="https://acc.r2.cloudflarestorage.com" S3_ACCESS_KEY_ID=AKID \
+env -u S3_PUBLIC_BUCKET -u LLM_API_KEY -u LLM_SUMMARY_MODEL -u IMAGE_CUTOUT_MODEL LLM_MODEL=google/gemini-3.8-flash IMAGE_MODEL=meta/muse-image-2 S3_ENDPOINT="https://acc.r2.cloudflarestorage.com" S3_ACCESS_KEY_ID=AKID \
   S3_SECRET_ACCESS_KEY="s3cr3t'\$(touch $T/pwned)" S3_PRIVATE_BUCKET=montra-private \
   STORAGE_PUBLIC_URL=https://media.montralift.com STORAGE_DRIVER=s3 \
   "$REPO/scripts/deploy/vps.sh" env-script "$T/vps" "$T/env.sh" >"$T/out" 2>&1
@@ -731,6 +731,8 @@ assert_lacks "$T/vps/.env" "^S3_PUBLIC_BUCKET="
 assert_has "$T/vps/.env" "^STORAGE_DRIVER=local$"
 assert_has "$T/vps/.env" "^LLM_MODEL=google/gemini-3.8-flash$"
 assert_lacks "$T/vps/.env" "old/model"
+assert_has "$T/vps/.env" "^IMAGE_MODEL=meta/muse-image-2$"
+assert_lacks "$T/vps/.env" "^IMAGE_CUTOUT_MODEL="
 assert_has "$T/vps/.env" "^LLM_SUMMARY_MODEL=keep/this$"
 assert_eq "$(grep -c '^S3_ENDPOINT=' "$T/vps/.env")" 1 "one S3_ENDPOINT line"
 assert_eq "$(stat -c %a "$T/vps/.env")" 600 ".env mode"

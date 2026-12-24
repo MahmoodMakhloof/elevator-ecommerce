@@ -99,7 +99,7 @@ export function ItemPickerSheet({
                   accessibilityLabel={t('projects.picker.pick', { name })}
                   style={({ pressed }) => [styles.row, { gap: theme.spacing.md, backgroundColor: pressed ? c.muted : 'transparent' }]}
                 >
-                  <View style={[styles.thumb, { backgroundColor: c.muted, borderRadius: theme.radius.md }]}>
+                  <View style={[styles.thumb, { backgroundColor: img ? c.photo : c.muted, borderRadius: theme.radius.md }]}>
                     {img ? <Image source={{ uri: img }} style={styles.thumbImg} accessibilityIgnoresInvertColors /> : null}
                   </View>
                   <View style={{ flex: 1, gap: 2 }}>
