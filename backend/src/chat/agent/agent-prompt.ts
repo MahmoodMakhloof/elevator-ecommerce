@@ -112,14 +112,14 @@ export const UNCLEAR_REPLY: Record<AgentLocale, string> = {
   en: 'Tell me exactly what you need: a spare part, a price offer, or a technician or company for installation and maintenance?',
 };
 
-/** Said instead of an answer whose prices are in no catalogue; with matches they are listed under it. */
+/** Said instead of an answer with invented products or prices; the real matches are listed under it. */
 export const PRICE_UNSURE_REPLY: Record<AgentLocale, { found: string; none: string }> = {
   ar: {
-    found: 'دي أقرب حاجات في الكتالوج، والسعر مكتوب على كل واحدة. لو مش هي، قولي الماركة أو الموديل.',
+    found: 'دي أقرب حاجات لقيتها في الكتالوج. لو مش هي، قولي الماركة أو الموديل.',
     none: 'معنديش سعر مؤكد للي بتسأل عنه. أطلب لك عروض أسعار من التجار والشركات الموثّقة، ولا تقولي الماركة أو الموديل وأدوّر في الكتالوج؟',
   },
   en: {
-    found: 'These are the closest matches in the catalogue, each with its price. If none is right, tell me the brand or model.',
+    found: 'These are the closest matches in the catalogue. If none is right, tell me the brand or model.',
     none: 'I have no confirmed price for that. Shall I ask our verified traders and companies for offers, or tell me the brand or model and I will search the catalogue?',
   },
 };

@@ -37,8 +37,8 @@ export interface LlmGenerateParams {
   model?: string;
   /** Overrides the reply-token cap for this call. */
   maxTokens?: number;
-  /** 'none': the tools stay declared (history may hold tool calls) but the model must answer in words. */
-  toolChoice?: 'auto' | 'none';
+  /** 'none': the tools stay declared (history may hold tool calls) but the model must answer in words. { tool }: it must call that one. */
+  toolChoice?: 'auto' | 'none' | { tool: string };
 }
 
 export abstract class LlmService {

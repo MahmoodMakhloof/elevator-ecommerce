@@ -123,7 +123,9 @@ export class OpenAiLlmService extends LlmService {
           messages,
           ...requestParams(model, params.maxTokens ?? this.cfg.maxTokens),
           ...(tools.length > 0 ? { tools } : {}),
-          ...(tools.length > 0 && params.toolChoice ? { tool_choice: params.toolChoice } : {}),
+          ...(tools.length > 0 && params.toolChoice
+            ? { tool_choice: typeof params.toolChoice === 'object' ? { type: 'function', function: { name: params.toolChoice.tool } } : params.toolChoice }
+            : {}),
           // OpenRouter: only route to hosts that honour every parameter sent (tools included).
           ...(tools.length > 0 && this.cfg.provider === 'openrouter' ? { provider: { require_parameters: true } } : {}),
         },

@@ -149,9 +149,10 @@ temperature for Qwen, a short thinking effort for Gemini 3+ and GPT‑5+, and Ge
 
 **Every answer is checked before it is sent** (`chat/agent/reply-guard.ts`, web, apps and WhatsApp):
 letters of another script (Chinese, Russian…), prices that are in no tool result, company card or
-earlier message, and Gulf words. The model gets one chance to fix it; then the sentence in the
-other language is removed, and an answer with an invented price is replaced by the real catalogue
-matches. Log lines: `Assistant answer sent back` and `Assistant answer replaced` (counts only).
+earlier message, «لقيت…» / «متوفر فورًا» before anything was looked up, and Gulf words. The model
+gets one chance to fix it (for invented products it is made to call `search_parts`); then the
+sentence in the other language is removed, and an answer with invented products or prices is
+replaced by the real catalogue matches. Log lines: `Assistant answer sent back` and `Assistant answer replaced` (counts only).
 A first message that is only a greeting gets a fixed answer (`chat/agent/greeting.ts`), with no model call.
 
 **What the assistant may do.** For a signed-in CUSTOMER / TRADER / CABIN_MANUFACTURER it calls

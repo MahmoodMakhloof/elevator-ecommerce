@@ -205,6 +205,17 @@ describe('OpenAiLlmService', () => {
     );
   });
 
+  it('makes the model call one tool when told to', async () => {
+    mockedAxios.post.mockResolvedValue({ data: { choices: [{ message: { content: 'ok' } }] } } as any);
+    const tools = [{ name: 'search_parts', description: 'd', parameters: { type: 'object', properties: {} } }];
+
+    await service.generate({ system: 's', history: [{ role: 'user', text: 'hi' }], tools, toolChoice: { tool: 'search_parts' } });
+    await service.generate({ system: 's', history: [{ role: 'user', text: 'hi' }], tools, toolChoice: 'none' });
+
+    expect(mockedAxios.post.mock.calls[0][1]).toMatchObject({ tool_choice: { type: 'function', function: { name: 'search_parts' } } });
+    expect(mockedAxios.post.mock.calls[1][1]).toMatchObject({ tool_choice: 'none' });
+  });
+
   it('uses a per-call model override when one is given', async () => {
     mockedAxios.post.mockResolvedValue({ data: { choices: [{ message: { content: 'ok' } }] } } as any);
 

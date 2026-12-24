@@ -142,6 +142,8 @@ describe('ChatService — the answer is checked before it is sent', () => {
       .mockResolvedValueOnce({ text: 'لقيت كالون باب بـ 350 ج.م.' });
     const res = await ask('عايز كالون باب');
     expect(call(1).history[2].text).toContain('search_parts');
+    expect(call(1).toolChoice).toEqual({ tool: 'search_parts' });
+    expect(call(2).toolChoice).toBeUndefined();
     expect(res.reply).toBe('لقيت كالون باب بـ 350 ج.م.');
     expect(res.parts.map((p) => p.itemId)).toEqual(['i1']);
   });
@@ -160,6 +162,13 @@ describe('ChatService — the answer is checked before it is sent', () => {
 
     tools.searchParts.mockResolvedValue([]);
     expect((await ask('عايز كالون باب')).reply).toBe(PRICE_UNSURE_REPLY.ar.none);
+  });
+
+  it('does not push a question about work into the catalogue', async () => {
+    llm.generate.mockResolvedValueOnce({ text: 'التركيب بـ 400 ألف جنيه.' }).mockResolvedValueOnce({ text: 'السعر بيحدده الفني بعد المعاينة. أطلب لك عروض؟' });
+    expect((await ask('تركيب اسانسير 6 أدوار بكام')).reply).toBe('السعر بيحدده الفني بعد المعاينة. أطلب لك عروض؟');
+    expect(call(1).toolChoice).toBeUndefined();
+    expect(tools.searchParts).not.toHaveBeenCalled();
   });
 
   it('WhatsApp is checked the same way, and a failed second call does not lose the turn', async () => {

@@ -33,12 +33,15 @@ import {
   agentPromptFor,
   capToolResult,
 } from './agent/agent-prompt';
-import { correctionFor, dropSentences, hasProblems, knownFacts, plainPunctuation, reviewReply, stripForeign } from './agent/reply-guard';
+import { correctionFor, dropSentences, hasProblems, isInvented, knownFacts, plainPunctuation, reviewReply, stripForeign } from './agent/reply-guard';
 import { greetingReply } from './agent/greeting';
 import { t } from '../i18n/i18n';
 import { AssistantNotesService } from './learning/assistant-notes.service';
 
 const MAX_ITERATIONS = AGENT_LIMITS.maxSteps;
+
+/** A question about work, not about a part: catalogue matches would answer something else. */
+const ABOUT_WORK = /تركيب|تركّب|أركب|اركب|صيان|فني|شركة|مشروع|كابين|عقد|install|maint|technician|company|cabin|project/i;
 
 const SYSTEM_PROMPT_INSTRUCTIONS_EXTRA = `
 - عند الاحتجاز أو حركة غير مقصودة أو باب يفتح دون وجود الكابينة، قدّم إرشادات سلامة الركاب وطلب الإنقاذ المؤهل أولاً؛ لا تقترح تجربة التشغيل أو الخروج الذاتي أو شراء قطعة.
@@ -299,10 +302,15 @@ export class ChatService {
         const problems = turn.text && !greeting ? review(turn.text) : null;
         if (!problems || !hasProblems(problems) || corrected || Date.now() > deadline) break;
         corrected = true;
-        this.logger.warn(`Assistant answer sent back: foreign=${problems.foreign.length} prices=${problems.prices.length} dialect=${problems.dialect.length}`);
+        this.logger.warn(
+          `Assistant answer sent back: foreign=${problems.foreign.length} prices=${problems.prices.length} claims=${problems.claims.length} dialect=${problems.dialect.length}`,
+        );
         history.push({ role: 'model', text: turn.text }, { role: 'user', text: correctionFor(problems, turn.text) });
         const lastStep = i === MAX_ITERATIONS - 1 || toolCallCount >= AGENT_LIMITS.maxToolCalls;
-        const again = await this.llm.generate({ system, history, tools: toolDecls, ...(lastStep ? { toolChoice: 'none' as const } : {}) }).catch(() => null);
+        // Products from nowhere and no search yet: the model has to search now, whatever it would rather say.
+        const mustSearch = isInvented(problems) && !ABOUT_WORK.test(lastUserText) && !toolCallsLog.some((c) => c.name === 'search_parts');
+        const toolChoice = lastStep ? ('none' as const) : mustSearch ? { tool: 'search_parts' } : undefined;
+        const again = await this.llm.generate({ system, history, tools: toolDecls, ...(toolChoice ? { toolChoice } : {}) }).catch(() => null);
         // No second answer: the first one goes through safeAnswer() below.
         if (!again?.text && !again?.toolCalls?.length) break;
         turn = again;
@@ -400,8 +408,8 @@ export class ChatService {
 
   /**
    * The answer as it may be sent (agent/reply-guard.ts), after the model had its one chance to fix it:
-   * without the sentences in another script, and never with a price that is in no catalogue —
-   * then the customer gets the real matches instead.
+   * without the sentences in another script, and never with products or prices that are in no
+   * catalogue — then the customer gets the real matches instead.
    */
   private async safeAnswer(
     text: string,
@@ -410,13 +418,11 @@ export class ChatService {
     if (ctx.greeting) return text;
     const clean = plainPunctuation(text);
     const problems = ctx.review(clean);
-    if (problems.prices.length) {
-      this.logger.warn(`Assistant answer replaced: prices=${problems.prices.length}`);
-      // A question about work, not about a part: catalogue matches would answer something else.
-      const aboutWork = /تركيب|تركّب|صيان|فني|شركة|مشروع|كابين|عقد|install|maint|technician|company|cabin|project/i.test(ctx.query);
-      if (!ctx.parts.length && ctx.query.trim() && !aboutWork) {
+    if (isInvented(problems)) {
+      this.logger.warn(`Assistant answer replaced: prices=${problems.prices.length} claims=${problems.claims.length}`);
+      if (!ctx.parts.length && ctx.query.trim() && !ABOUT_WORK.test(ctx.query)) {
         const found = await this.tools.searchParts({ query: ctx.query.trim().slice(0, 120) }).catch(() => [] as ChatPart[]);
-        ctx.parts.push(...(found ?? []).filter((p) => p.price > 0));
+        ctx.parts.push(...(found ?? []));
       }
       return PRICE_UNSURE_REPLY[ctx.locale][ctx.parts.length ? 'found' : 'none'];
     }
