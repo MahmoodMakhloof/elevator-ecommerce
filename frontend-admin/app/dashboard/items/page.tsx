@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { Suspense, useState, useEffect, useCallback, useMemo } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   Brand,
   BulkItemAction,
@@ -54,12 +55,23 @@ function apiMessage(error: unknown): string | undefined {
   return typeof message === "string" ? message : undefined;
 }
 const ALL = "all";
-/** A filter from the address (?orphan=1 from the category tree, ?brandId=… from the brands table, or this page's own). */
-const fromAddress = (name: string, fallback: string): string =>
-  (typeof window !== "undefined" && new URLSearchParams(window.location.search).get(name)) || fallback;
 const SORTS: ItemSortField[] = ["createdAt", "updatedAt", "name", "nameAr", "category"];
 
 export default function ItemsPage() {
+  return (
+    <Suspense fallback={<LoadingState variant="table" />}>
+      <ItemsList />
+    </Suspense>
+  );
+}
+
+function ItemsList() {
+  // The filter the page was opened with: ?orphan=1 from the category tree, ?brandId=… from the brands
+  // table, or this page's own on the way back from a product. (window.location still shows the page
+  // being left while this one first renders.)
+  const address = useSearchParams();
+  const fromAddress = (name: string, fallback: string): string => address.get(name) || fallback;
+
   const [items, setItems] = useState<Item[]>([]);
   const [total, setTotal] = useState(0);
   const [tree, setTree] = useState<CategoryTreeNode[]>([]);
@@ -109,9 +121,9 @@ export default function ItemsPage() {
     const defaults: Record<string, string> = { page: "1", limit: "50", sort: "createdAt", dir: "desc" };
     const state = { q: search, main: mainCategoryId, sub: subCategoryId, status, pictures, orphan: orphanOnly ? "1" : "", brandId, page: String(page), limit: String(limit), sort: sortBy, dir: sortDir };
     const query = new URLSearchParams(Object.entries(state).filter(([k, v]) => v && v !== ALL && v !== defaults[k])).toString();
-    const address = `/dashboard/items${query ? `?${query}` : ""}`;
-    window.history.replaceState(null, "", address);
-    rememberItemsAddress(address);
+    const next = `/dashboard/items${query ? `?${query}` : ""}`;
+    window.history.replaceState(null, "", next);
+    rememberItemsAddress(next);
   }, [search, mainCategoryId, subCategoryId, status, pictures, orphanOnly, brandId, page, limit, sortBy, sortDir]);
 
   /** The current filter, shared by the query and by bulk-by-filter. */
@@ -378,9 +390,10 @@ export default function ItemsPage() {
 
       {/* Filters */}
       <Card>
-        <CardContent className="space-y-3 pt-6">
-          <div className="flex flex-wrap gap-3">
-            <div className="relative min-w-[220px] flex-1">
+        <CardContent className="space-y-3">
+          {/* Two per row on a phone, so the products are not a whole screen below. */}
+          <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap">
+            <div className="relative col-span-2 sm:min-w-[220px] sm:flex-1">
               <Search className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 placeholder="ابحث بالاسم أو الاسم العربي أو العلامة التجارية…"
@@ -400,10 +413,10 @@ export default function ItemsPage() {
               }}
             >
               <SelectTrigger className="w-full sm:w-[210px]">
-                <SelectValue placeholder="جميع التصنيفات الرئيسية" />
+                <SelectValue placeholder="كل التصنيفات" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={ALL}>جميع التصنيفات الرئيسية</SelectItem>
+                <SelectItem value={ALL}>كل التصنيفات</SelectItem>
                 {tree.map((main) => (
                   <SelectItem key={main.id} value={main.id}>
                     {main.name}
@@ -421,10 +434,10 @@ export default function ItemsPage() {
               }}
             >
               <SelectTrigger className="w-full sm:w-[210px]">
-                <SelectValue placeholder="جميع التصنيفات الفرعية" />
+                <SelectValue placeholder="كل الفرعية" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={ALL}>جميع التصنيفات الفرعية</SelectItem>
+                <SelectItem value={ALL}>كل الفرعية</SelectItem>
                 {subCategories.map((sub) => (
                   <SelectItem key={sub.id} value={sub.id}>
                     {sub.name}
@@ -442,10 +455,10 @@ export default function ItemsPage() {
               }}
             >
               <SelectTrigger className="w-full sm:w-[150px]">
-                <SelectValue placeholder="جميع الحالات" />
+                <SelectValue placeholder="كل الحالات" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={ALL}>جميع الحالات</SelectItem>
+                <SelectItem value={ALL}>كل الحالات</SelectItem>
                 <SelectItem value="active">النشطة فقط</SelectItem>
                 <SelectItem value="hidden">المخفية فقط</SelectItem>
               </SelectContent>
@@ -478,10 +491,10 @@ export default function ItemsPage() {
               }}
             >
               <SelectTrigger className="w-full sm:w-[210px]">
-                <SelectValue placeholder="جميع العلامات التجارية" />
+                <SelectValue placeholder="كل العلامات" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={ALL}>جميع العلامات التجارية</SelectItem>
+                <SelectItem value={ALL}>كل العلامات</SelectItem>
                 <SelectItem value="none">بدون علامة تجارية</SelectItem>
                 {brands.map((b) => (
                   <SelectItem key={b.id} value={b.id}>

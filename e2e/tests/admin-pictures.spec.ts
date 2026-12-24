@@ -15,6 +15,30 @@ const item = {
   supplierListings: [],
 };
 
+test("a product opened from a filtered list goes back to the same list", async ({ page }) => {
+  const asked: string[] = [];
+  await page.route("**/api/v1/**", async (route) => {
+    const url = new URL(route.request().url());
+    const path = url.pathname.replace("/api/v1", "");
+    if (path === "/auth/me") return route.fulfill({ json: admin });
+    if (path === "/items/search") {
+      asked.push(url.searchParams.get("pictures") ?? "all");
+      return route.fulfill({ json: { data: [item, { ...item, id: "item-2", nameAr: "واير 8 مم" }], total: 2, page: 1, limit: 50 } });
+    }
+    if (path.startsWith("/items/item-")) return route.fulfill({ json: { ...item, id: path.split("/").pop(), nameAr: path.endsWith("2") ? "واير 8 مم" : item.nameAr } });
+    return route.fulfill({ json: path === "/notifications/unread-count" ? { count: 0 } : [] });
+  });
+  await page.goto(`${ADMIN_URL}/dashboard/items?pictures=plain`);
+  await page.getByRole("table").getByRole("link", { name: "كالون باب" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "كالون باب" })).toBeVisible();
+  await page.getByRole("link", { name: "الصنف التالي" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "واير 8 مم" })).toBeVisible();
+  await page.locator("main").getByRole("link", { name: "الأصناف", exact: true }).click();
+  await expect(page).toHaveURL(/\/dashboard\/items\?pictures=plain$/);
+  await expect(page.getByRole("combobox").filter({ hasText: "بدون صورة احترافية" })).toBeVisible();
+  expect(new Set(asked)).toEqual(new Set(["plain"]));
+});
+
 test("a product gets a professional picture: framed, watermarked, saved when accepted", async ({ page }) => {
   let polls = 0;
   let saved: string | null = null;
