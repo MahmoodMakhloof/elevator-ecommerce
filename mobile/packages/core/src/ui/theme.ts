@@ -55,6 +55,8 @@ export interface ColorTokens {
   ink: string;
   /** Secondary surface on ink (quick-action tiles, avatars on navy). */
   ink2: string;
+  /** A part of an ink surface that is off: the unlit bars of a card's display. */
+  ink3: string;
   /** Text/icons on ink surfaces. */
   onInk: string;
   /** Secondary text on ink. */
@@ -118,6 +120,7 @@ export const lightColors: ColorTokens = {
 
   ink: NAVY,
   ink2: '#17305A',
+  ink3: '#2A4472',
   onInk: '#FFFFFF',
   onInkMuted: '#AFC0D8',
   onInkFaint: '#7F93B3',
@@ -169,6 +172,7 @@ export const darkColors: ColorTokens = {
 
   ink: NAVY,
   ink2: '#17305A',
+  ink3: '#2A4472',
   onInk: '#FFFFFF',
   onInkMuted: '#AFC0D8',
   onInkFaint: '#7F93B3',

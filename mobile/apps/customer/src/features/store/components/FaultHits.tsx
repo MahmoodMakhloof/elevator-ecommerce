@@ -6,7 +6,7 @@
 
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { Icon, SectionHeader, Text, elevation, faultCodesApi, inReadingOrder, joinList, useApi, useI18n, useTheme } from '@montra/core';
+import { Icon, SectionHeader, SegmentTile, Text, elevation, faultCodesApi, inReadingOrder, joinList, useApi, useFaultText, useTheme } from '@montra/core';
 
 const MAX = 3;
 
@@ -15,7 +15,7 @@ const looksLikeCode = (q: string) => q.length <= 10 && /\d/.test(q) && /^[A-Za-z
 
 export function FaultHits({ q, noProducts }: { q: string; noProducts: boolean }) {
   const theme = useTheme();
-  const { t, locale } = useI18n();
+  const { t, lang, meaning: meaningOf, note, board } = useFaultText();
   const c = theme.colors;
   const on = q.length > 1 && (looksLikeCode(q) || noProducts);
   const res = useApi((signal) => faultCodesApi.searchFaultCodes(q, signal), [q], { enabled: on });
@@ -26,25 +26,28 @@ export function FaultHits({ q, noProducts }: { q: string; noProducts: boolean })
       <SectionHeader title={t('guides.faultCodes.title')} action={{ label: t('roleHome.all'), onPress: () => router.push({ pathname: '/fault-codes', params: { q } }) }} />
       <View style={[{ backgroundColor: c.card, borderRadius: theme.radius.lg }, elevation(1)]}>
         {hits.map((h, i) => {
-          const brand = locale === 'ar' && h.brand.nameAr ? h.brand.nameAr : h.brand.name;
-          const meaning = locale === 'en' && h.meaningEn ? h.meaningEn : h.meaningAr;
+          const meaning = meaningOf(h);
           return (
             <Pressable
               key={h.path}
               onPress={() => router.push(`/fault-codes/${encodeURIComponent(h.brand.slug)}/${encodeURIComponent(h.model.slug)}/${encodeURIComponent(h.codeSlug)}`)}
               accessibilityRole="button"
-              accessibilityLabel={joinList([h.code, brand, h.model.name, meaning], locale)}
+              accessibilityLabel={joinList([h.code, board(h), meaning], lang)}
               style={({ pressed }) => [styles.row, i > 0 && { borderTopWidth: 1, borderTopColor: c.divider }, pressed && styles.pressed]}
             >
-              <View style={[styles.tile, { backgroundColor: c.actionSoft, borderRadius: theme.radius.sm }]}>
-                <Icon name="hardware-chip-outline" size={22} color={c.actionText} />
-              </View>
+              {h.segments || note(h) ? (
+                <SegmentTile lit={h.segments ?? ''} flashing={!h.segments} label={h.segments ? t('common.faults.shapeOf', { code: h.code }) : note(h)} />
+              ) : (
+                <View style={[styles.tile, { backgroundColor: c.actionSoft, borderRadius: theme.radius.sm }]}>
+                  <Icon name="hardware-chip-outline" size={22} color={c.actionText} />
+                </View>
+              )}
               <View style={styles.text}>
                 <Text variant="bodyStrong" numberOfLines={1} style={styles.code}>
                   {meaning}
                 </Text>
                 <Text variant="small" tone="muted" numberOfLines={1}>
-                  {inReadingOrder([h.code, brand, h.model.name].filter(Boolean).join(' · '), locale)}
+                  {inReadingOrder([h.code, board(h)].join(' · '), lang)}
                 </Text>
               </View>
               <Icon name="chevron-forward" size={20} color={c.tabInactive} flipRTL />
