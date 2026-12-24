@@ -1,4 +1,4 @@
-import { correctionFor, deniesWhatWasFound, dropSentences, hasProblems, knownFacts, moneyIn, plainPunctuation, reviewReply, stripForeign } from './reply-guard';
+import { correctionFor, deniesIt, deniesWhatWasFound, dropSentences, hasProblems, knownFacts, moneyIn, plainPunctuation, reviewReply, stripForeign } from './reply-guard';
 import { greetingReply } from './greeting';
 
 /** Answers the live assistant gave on 2026-12-24 (the first one is the owner's report). */
@@ -146,6 +146,7 @@ describe('deniesWhatWasFound', () => {
 
   it('nothing was found: the denial is true', () => {
     expect(deniesWhatWasFound('مافيش واير 8 مم في الكتالوج دلوقتي.', [])).toBe(false);
+    expect(deniesIt('مافيش واير 8 مم في الكتالوج دلوقتي.')).toBe(true);
   });
 
   it('an answer that offers what was found may say what is missing', () => {

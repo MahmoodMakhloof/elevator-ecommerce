@@ -151,6 +151,61 @@ const LIFT_WORDS = new Set([
 ]);
 
 /**
+ * What the workshop calls a part → the word our catalogue names it with.
+ * Checked on the live catalogue (1,195 parts, 2026-12-24): «موتور 10 حصان» found engine oil and
+ * «واير 8 مم» a wireless remote, because the machines are named «ماكينة» and the ropes «حبل».
+ * Add a word only after checking what it finds there.
+ */
+const WORKSHOP_WORDS: ReadonlyMap<string, string> = new Map(
+  (
+    [
+      ['موتور ماتور مواتير محرك', 'ماكينة'],
+      ['واير وير', 'حبل'],
+      ['سكة سكك قضيب قضبان دلائل', 'دليل'],
+      ['جفرنير جفرنور جافرنير جفرنر حاكم', 'منظم'],
+      ['كارتة بورد بوردة بوردات كروت', 'كارت'],
+      ['قفل أقفال كوالين', 'كالون'],
+      ['بافر مصد', 'سوستة'],
+      ['ثقل أثقال', 'تقل'],
+      ['رسكيو ريسكيو', 'طوارئ'],
+      ['درايف درايفر', 'انفرتر'],
+      ['محول محولات', 'ترانس'],
+      ['بريكر بريكرات', 'قاطع'],
+      ['شاشة', 'مبين'],
+      ['زراير', 'زرار'],
+      ['فلات', 'مرن'],
+      ['بكرة بكر طارات', 'طارة'],
+      ['ريليه ريليهات', 'ريلاي'],
+      ['كونتاكتورات', 'كونتاكتور'],
+      ['انفرترات', 'انفرتر'],
+      ['بطاريات', 'بطارية'],
+      ['بوتونيرات', 'بوتونيرة'],
+      ['قواطع', 'قاطع'],
+      ['ماكينات', 'ماكينة'],
+      ['كابلات', 'كابل'],
+      ['أبواب', 'باب'],
+      ['كراسي', 'كرسي'],
+      ['أسلاك', 'سلك'],
+      ['كامات', 'كامة'],
+      ['مفاتيح', 'مفتاح'],
+    ] as const
+  ).flatMap(([said, named]) => said.split(' ').map((w) => [normalizeSearchText(w), normalizeSearchText(named)] as [string, string])),
+);
+
+/** The same for a pair of words that mean one part together. */
+const WORKSHOP_PAIRS: ReadonlyArray<[RegExp, string]> = [
+  [/(?:^| )سلك (?:ال)?جر(?= |$)/g, ' حبل'],
+  [/(?:^| )(?:جايد شوز|شوز)(?= |$)/g, ' طقم كرسي'],
+];
+
+/** The catalogue's word for ONE normalised query word, or null when it needs none. */
+export const catalogueWord = (word: string): string | null => WORKSHOP_WORDS.get(word) ?? WORKSHOP_WORDS.get(stripArticle(word)) ?? null;
+
+/** A query's words, with the pairs the workshop says as one part turned into the catalogue's name. */
+export const queryTokens = (query: string): string[] =>
+  searchTokens(WORKSHOP_PAIRS.reduce((text, [said, named]) => text.replace(said, named), normalizeSearchText(query)));
+
+/**
  * Query words without the filler. Falls back to the original words when the
  * query is nothing but filler, so "اسانسير" alone still searches something.
  */

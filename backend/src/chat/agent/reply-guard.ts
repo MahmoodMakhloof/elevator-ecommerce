@@ -170,9 +170,12 @@ const DENIAL = new RegExp(
   'iu',
 );
 
-/** The answer says there is nothing, although the search found parts, and names none of them. */
+/** The answer says the shop does not have it. */
+export const deniesIt = (reply: string): boolean => DENIAL.test(reply);
+
+/** …although the search found parts, and it names none of them. */
 export function deniesWhatWasFound(reply: string, found: ReadonlyArray<{ name?: string | null; nameAr?: string | null; price?: number | null }>): boolean {
-  if (!found.length || !DENIAL.test(reply)) return false;
+  if (!found.length || !deniesIt(reply)) return false;
   const prices = moneyIn(reply);
   const named = (n?: string | null) => !!n && reply.includes(n);
   return !found.some((p) => named(p.nameAr) || named(p.name) || (!!p.price && prices.includes(Number(p.price))));

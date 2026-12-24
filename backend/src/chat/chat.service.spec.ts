@@ -84,7 +84,7 @@ describe('SYSTEM_PROMPT — whole platform scope', () => {
 
 describe('ChatService', () => {
   const tools = {
-    searchParts: jest.fn(),
+    searchParts: jest.fn(), partsNamed: jest.fn().mockResolvedValue([]),
     getPartDetails: jest.fn(),
     listCategories: jest.fn(),
     addToCart: jest.fn(),
