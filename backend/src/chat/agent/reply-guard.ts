@@ -13,8 +13,9 @@
  *  - claims   «لقيت…», «متوفر فورًا» when nothing was looked up yet
  *  - dialect  Gulf words the customer did not use (worth one rewrite, never removed)
  *
- * And one more, seen the same day: «مافيش واير 8 مم في الكتالوج» right after the search found one
- * (deniesWhatWasFound). The customer then gets the matches themselves.
+ *  - denied   «مافيش واير 8 مم في الكتالوج» right after the search found some: the model is shown their names
+ *             and says which it is, or what differs. If the customer's own words are in the name of one of
+ *             them (part-request.ts) and it still denies it, he gets the matches themselves.
  *
  * chat.service.ts asks the model once to correct itself, then takes out what is
  * still wrong. Pure: no model, no database (spec: reply-guard.spec.ts).
@@ -40,6 +41,8 @@ export interface ReplyProblems {
   prices: number[];
   claims: string[];
   dialect: string[];
+  /** Names of what was found, when the answer says there is none and names none of them. */
+  denied: string[];
 }
 
 const FOREIGN = /(?:(?=\p{L})[^\p{Script=Arabic}\p{Script=Latin}\p{Script=Greek}\p{Script=Common}\p{Script=Inherited}]\p{M}*)+/gu;
@@ -50,14 +53,16 @@ const GULF =
 const CLAIM = /(?<!\p{L}|(?:لو|إذا|اذا|لما)\s+)(?:لقيت|لقينا|متوفرة? (?:فور|حالي|في \d)\p{L}*|in stock)(?!\p{L})/giu;
 
 const NUM = String.raw`(\d[\d,]*(?:\.\d+)?)(?![\d,.]*\d)`;
+/** An amount of money is a number of its own: not the 3 of «AK3», nor of «3ard» in Arabic written in Latin letters. */
+const AMOUNT = String.raw`(?<![A-Za-z])${NUM}(?!(?!(?:EGP|LE|SAR|USD|gen|gin|gn|pound)|mm|kg|k\b)[A-Za-z])`;
 const SCALE = String.raw`(?:\s*(ألف|الف|آلاف|الاف|مليون|ملايين)(?!\p{L}))?`;
-const CURRENCY = String.raw`(?:ج\s?\.\s?م|جني[هةا]|ج(?!\p{L})|EGP|L\.?E(?![A-Za-z])|ريال|دولار|USD|SAR|\$)`;
+const CURRENCY = String.raw`(?:ج\s?\.\s?م|جني[هةا]|ج(?!\p{L})|EGP|L\.?E(?![A-Za-z])|g(?:e|i)?ne?e?i?h|pounds?|ريال|دولار|USD|SAR|\$)`;
 /** After «السعر: 12 …» these make the number a quantity, not money. */
 const UNIT = String.raw`(?:%|٪|يوم|أيام|ايام|أسبوع|شهر|سنة|ساعة|ساعات|حصان|كيلو|كجم|راكب|ركاب|فرد|أفراد|دور|أدوار|متر|مم|سم|قطع|عرض|عروض|تاجر|تجار|HP|kW|kg|mm)`;
 const NUMBERS = new RegExp(`${NUM}${SCALE}`, 'gu');
-const MONEY = new RegExp(`${NUM}${SCALE}\\s*${CURRENCY}`, 'giu');
+const MONEY = new RegExp(`${AMOUNT}${SCALE}\\s*${CURRENCY}`, 'giu');
 const MONEY_BEFORE = new RegExp(`(?:EGP|\\$)\\s*${NUM}${SCALE}`, 'giu');
-const PRICED = new RegExp(`(?:السعر|سعر|سعره|سعرها|بسعر|التكلفة|price)[^\\d\\n]{0,12}${NUM}${SCALE}(?!\\s*${UNIT})`, 'giu');
+const PRICED = new RegExp(`(?:السعر|سعر|سعره|سعرها|بسعر|التكلفة|price)[^\\d\\n]{0,12}${AMOUNT}${SCALE}(?!\\s*${UNIT})`, 'giu');
 const AMOUNT_WORDS = /(?<!\p{L}|\d\s*)(?:ألف|الف|ألفين|الفين|آلاف|الاف|مليون|(?:تلت|ربع|خمس|ست|سبع|تمن|تسع)ميت?[ةه]?)(?!\p{L})/u;
 const PERCENT = /(\d+(?:\.\d+)?)\s*[%٪]/g;
 const PRICE_KEY = /price|total|amount|cost|fee|deposit|balance|budget/i;
@@ -148,13 +153,17 @@ function isKnownAmount(amount: number, facts: KnownFacts): boolean {
   );
 }
 
-export function reviewReply(reply: string, facts: KnownFacts): ReplyProblems {
+type FoundPart = { name?: string | null; nameAr?: string | null; price?: number | null };
+
+/** @param found the parts this turn's search returned (not the merely near ones) */
+export function reviewReply(reply: string, facts: KnownFacts, found: ReadonlyArray<FoundPart> = []): ReplyProblems {
   const unique = (found: IterableIterator<RegExpMatchArray>) => [...new Set([...found].map((m) => m[0]))].filter((w) => !facts.text.includes(w));
   return {
     foreign: unique(reply.matchAll(FOREIGN)),
     prices: facts.amountsInWords ? [] : moneyIn(reply).filter((a) => !isKnownAmount(a, facts)),
     claims: facts.lookedUp ? [] : unique(reply.matchAll(CLAIM)),
     dialect: unique(reply.matchAll(GULF)),
+    denied: deniesWhatWasFound(reply, found) ? found.slice(0, 4).map((p) => p.nameAr || p.name || '').filter(Boolean) : [],
   };
 }
 
@@ -174,14 +183,14 @@ const DENIAL = new RegExp(
 export const deniesIt = (reply: string): boolean => DENIAL.test(reply);
 
 /** …although the search found parts, and it names none of them. */
-export function deniesWhatWasFound(reply: string, found: ReadonlyArray<{ name?: string | null; nameAr?: string | null; price?: number | null }>): boolean {
+export function deniesWhatWasFound(reply: string, found: ReadonlyArray<FoundPart>): boolean {
   if (!found.length || !deniesIt(reply)) return false;
   const prices = moneyIn(reply);
   const named = (n?: string | null) => !!n && reply.includes(n);
   return !found.some((p) => named(p.nameAr) || named(p.name) || (!!p.price && prices.includes(Number(p.price))));
 }
 
-export const hasProblems = (p: ReplyProblems): boolean => p.foreign.length + p.prices.length + p.claims.length + p.dialect.length > 0;
+export const hasProblems = (p: ReplyProblems): boolean => p.foreign.length + p.prices.length + p.claims.length + p.dialect.length + p.denied.length > 0;
 
 /** Products, prices or stock that came from nowhere. */
 export const isInvented = (p: ReplyProblems): boolean => p.prices.length + p.claims.length > 0;
@@ -191,12 +200,14 @@ export function correctionFor(p: ReplyProblems, reply: string): string {
   if (!/\p{Script=Arabic}/u.test(reply)) {
     const out = ['[System note] Your last answer cannot be sent.'];
     if (p.foreign.length) out.push(`It has words in another language (${p.foreign.join(', ')}): write it again in English only.`);
+    if (p.denied.length) out.push(`It says there is none, but the search returned: ${p.denied.join('; ')}. If one of them is what was asked for, say it is there; if not, say in one line what differs and name the nearest one.`);
     if (isInvented(p)) out.push(`It has products or prices that no tool returned (${[...p.prices, ...p.claims].join(', ')}). Never write a product or a price of your own: call search_parts first; with no result, say so in one line and offer to ask the traders for a price.`);
     return [...out, 'Send only the new answer, with no apology and no mention of this note.'].join(' ');
   }
   const out = ['[ملاحظة من النظام] ردك اللي فات مش هينفع يتبعت.'];
   if (p.foreign.length) out.push(`فيه كلام بلغة تانية (${p.foreign.join('، ')}): اكتبه تاني كله بالعامية المصرية.`);
   if (p.dialect.length) out.push(`فيه كلام مش مصري (${p.dialect.join('، ')}): قوله زي ما المصريين بيقولوه.`);
+  if (p.denied.length) out.push(`بتقول إن القطعة مش موجودة، والبحث رجّع: ${p.denied.join('؛ ')}. لو واحدة منهم هي المطلوبة قول إنها موجودة، ولو مش هي بالظبط قول الفرق في سطر واذكر أقرب واحدة باسمها.`);
   if (isInvented(p)) out.push(`فيه منتجات أو أسعار مارجعتش من أي أداة (${[...p.prices, ...p.claims].join('، ')}). ماتكتبش منتج ولا سعر من عندك: نادِ search_parts الأول، ولو مفيش نتيجة قول كده في سطر واعرض تطلب عرض سعر من التجار.`);
   return [...out, 'ابعت الرد الجديد بس، من غير اعتذار ومن غير ما تذكر الملاحظة دي.'].join(' ');
 }

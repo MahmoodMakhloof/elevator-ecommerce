@@ -123,9 +123,9 @@ describe('renderCompanyCard', () => {
 });
 
 describe('get_company_info topics', () => {
-  it('lists exactly the ten topics', () => {
+  it('lists exactly the twelve topics', () => {
     expect([...COMPANY_INFO_TOPICS]).toEqual([
-      'payment', 'shipping', 'returns_warranty', 'services', 'used_market', 'cabins', 'studio', 'projects', 'platform', 'contact',
+      'payment', 'shipping', 'returns_warranty', 'quotes', 'services', 'used_market', 'cabins', 'studio', 'projects', 'platform', 'join', 'contact',
     ]);
     expect(isCompanyInfoTopic('payment')).toBe(true);
     expect(isCompanyInfoTopic('prices')).toBe(false);
@@ -190,6 +190,21 @@ describe('get_company_info topics', () => {
     expect(text).toContain('عقد الصيانة الدورية مع شركة');
     expect(text).not.toMatch(/ج\.م|\d%|services\/book|إيصال/);
     expect(renderCompanyInfo('contact', FACTS)).not.toContain('طوارئ');
+  });
+
+  it('quotes and join: how a customer asks for prices, and how a trader or a technician starts', () => {
+    const quotes = renderCompanyInfo('quotes', FACTS);
+    expect(quotes).toContain('https://montralift.com/market');
+    expect(quotes).toContain('https://montralift.com/cart/quote');
+    expect(quotes).toContain('أرقام التجار مش بتظهر غير كده');
+    const joining = renderCompanyInfo('join', FACTS);
+    expect(joining).toContain('https://montralift.com/join');
+    expect(joining).toContain('https://montralift.com/profile/verification');
+  });
+
+  it('counts days as Arabic does', () => {
+    expect(renderCompanyCard({ ...FACTS, returnWindowDays: 10 })).toContain('خلال 10 أيام من الاستلام');
+    expect(renderCompanyInfo('returns_warranty', { ...FACTS, returnWindowDays: 14 })).toContain('خلال 14 يوم من الاستلام');
   });
 
   it('used_market: anyone sells and buys, and the deal is between them', () => {

@@ -38,10 +38,11 @@ import {
 import { faultReply, onlyAboutCode, saysWhatWasFound, withoutOwnCauses } from './agent/fault-reply';
 import { askedFaultCode, carriedFault } from './agent/fault-request';
 import { askedPart } from './agent/part-request';
+import { forModel } from './agent/part-view';
 import { correctionFor, deniesIt, deniesWhatWasFound, dropSentences, hasProblems, isInvented, knownFacts, plainPunctuation, reviewReply, stripForeign, withoutEmoji } from './agent/reply-guard';
 import { trappedReply } from './agent/emergency';
 import { greetingReply } from './agent/greeting';
-import { linksToCards, plainLinks } from './agent/reply-links';
+import { fullLinks, linksToCards, mayLink, plainLinks } from './agent/reply-links';
 import { t } from '../i18n/i18n';
 import { AssistantNotesService } from './learning/assistant-notes.service';
 
@@ -286,7 +287,7 @@ export class ChatService {
       learned,
       card,
       buildMemoryBlock(summary, recentProducts, siteUrl, previousUserQuestion(history)),
-      asked && looked.length ? foundBlock(asked.phrase, looked) : '',
+      asked && looked.length ? foundBlock(asked.phrase, forModel(looked)) : '',
       fault && inLibrary ? faultBlock(fault.code, inLibrary) : '',
     ]
       .filter(Boolean)
@@ -310,7 +311,7 @@ export class ChatService {
       toolData.push(fault, inLibrary);
       toolCallsLog.push({ name: 'find_fault_code', args: { code: fault.code } });
     }
-    const review = (text: string) => reviewReply(text, knownFacts(said, given, toolData));
+    const review = (text: string) => reviewReply(text, knownFacts(said, given, toolData), (parts.length ? parts : looked).filter((p) => !p.loose));
 
     // Only a greeting, and nothing said before it: the fixed answer, with no model call.
     const business = params.account?.role === 'TRADER' || params.account?.role === 'CABIN_MANUFACTURER';
@@ -351,7 +352,7 @@ export class ChatService {
         if (!problems || !hasProblems(problems) || corrected || Date.now() > deadline) break;
         corrected = true;
         this.logger.warn(
-          `Assistant answer sent back: foreign=${problems.foreign.length} prices=${problems.prices.length} claims=${problems.claims.length} dialect=${problems.dialect.length}`,
+          `Assistant answer sent back: foreign=${problems.foreign.length} prices=${problems.prices.length} claims=${problems.claims.length} dialect=${problems.dialect.length} denied=${problems.denied.length}`,
         );
         history.push({ role: 'model', text: turn.text }, { role: 'user', text: correctionFor(problems, turn.text) });
         const lastStep = i === MAX_ITERATIONS - 1 || toolCallCount >= AGENT_LIMITS.maxToolCalls;
@@ -381,8 +382,8 @@ export class ChatService {
               : // Which card a code is on is decided by the customer's words, not only by the model's.
                 await executeTool(this.tools, call.name, call.name === 'find_fault_code' ? { ...call.args, text: lastUserText } : call.args);
         toolData.push(call.args, raw);
-        // The model gets a bounded copy; cards/parts/actions read the full result.
-        toolResults.push({ name: call.name, id: call.id, response: capToolResult(raw) });
+        // The model gets a bounded copy in its own words (part-view.ts); cards/parts/actions read the full result.
+        toolResults.push({ name: call.name, id: call.id, response: capToolResult(forModel(raw)) });
         const response = raw;
 
         if (call.name === 'search_parts' && Array.isArray(response)) {
@@ -394,7 +395,13 @@ export class ChatService {
         }
         if (call.name === 'add_to_cart' && allowedTools.has('add_to_cart')) {
           const r = response as { ok: boolean; action?: ChatResult['actions'][number] };
-          if (r.ok && r.action) actions.push(r.action);
+          if (r.ok && r.action) {
+            actions.push(r.action);
+            // Without a price it joined the cart's quote list: the next step is to send that list.
+            if (!(r.action.price > 0) && !cards.some((c) => c.kind === 'link' && c.link?.web === links.quoteCart().web)) {
+              cards.push({ kind: 'link', title: locale === 'en' ? 'Send the quote request' : 'ابعت طلب عروض الأسعار', link: links.quoteCart() });
+            }
+          }
         }
       }
       history.push({ role: 'user', toolResults });
@@ -427,7 +434,7 @@ export class ChatService {
           : stoppedEarly || cards.length
             ? STEP_LIMIT_REPLY[locale]
             : LLM_DOWN_REPLY[locale];
-    let answer = turn.text && !turn.toolCalls?.length ? await this.safeAnswer(turn.text, { review, locale, query: lastUserText, parts, fixed: !!fixed }) : '';
+    let answer = turn.text && !turn.toolCalls?.length ? await this.safeAnswer(turn.text, { review, locale, query: lastUserText, parts, looked, fixed: !!fixed }) : '';
     let pages = ready?.links ?? [];
     if (faultAnswer && inLibrary && !fixed) {
       // A longer message about a code: the model answered it, and may only say what the library says.
@@ -438,9 +445,11 @@ export class ChatService {
       }
       pages = faultAnswer.links;
     }
+    const site = pages.length || mayLink(answer) ? await this.companyCard.getSiteUrl().catch(() => '') : '';
+    answer = fullLinks(answer, site);
     if (channel === 'web' && !business) {
       // Montra's pages as cards to tap: an address in the text is only text there.
-      const shownAs = linksToCards([answer, ...pages.map((p) => `[${p.title}](${p.url})`)].filter(Boolean).join('\n'), pages.length || /https?:/.test(answer) ? await this.companyCard.getSiteUrl().catch(() => '') : '', locale);
+      const shownAs = linksToCards([answer, ...pages.map((p) => `[${p.title}](${p.url})`)].filter(Boolean).join('\n'), site, locale);
       answer = shownAs.text;
       cards.push(...shownAs.cards.filter((c) => !cards.some((x) => x.kind === 'link' && x.link?.web === c.link?.web)));
     } else answer = [plainLinks(answer), ...pages.filter((p) => !answer.includes(p.url)).map((p) => p.url)].filter(Boolean).join('\n');
@@ -479,7 +488,7 @@ export class ChatService {
    */
   private async safeAnswer(
     text: string,
-    ctx: { review: (text: string) => ReturnType<typeof reviewReply>; locale: AgentLocale; query: string; parts: ChatPart[]; fixed: boolean },
+    ctx: { review: (text: string) => ReturnType<typeof reviewReply>; locale: AgentLocale; query: string; parts: ChatPart[]; looked: ChatPart[]; fixed: boolean },
   ): Promise<string> {
     if (ctx.fixed) return text;
     const clean = withoutEmoji(plainPunctuation(text));
@@ -492,13 +501,14 @@ export class ChatService {
       }
       return PRICE_UNSURE_REPLY[ctx.locale][ctx.parts.length ? 'found' : 'none'];
     }
-    const close = ctx.parts.filter((p) => !p.loose);
-    if (deniesWhatWasFound(clean, close)) {
-      this.logger.warn(`Assistant answer replaced: it denied ${close.length} found part(s)`);
+    // The customer's own words are in the name of a part, and it still says there is none. Of anything else the
+    // search found, it may say it is not exactly that («مفيش 450 كجم بالظبط»): it was shown the names once.
+    if (deniesWhatWasFound(clean, ctx.looked)) {
+      this.logger.warn(`Assistant answer replaced: it denied ${ctx.looked.length} found part(s)`);
       return PRICE_UNSURE_REPLY[ctx.locale].found;
     }
     // It says there is none and only near things were found: they are not shown as if they were it.
-    if (!close.length && deniesIt(clean)) ctx.parts.length = 0;
+    if (!ctx.parts.some((p) => !p.loose) && deniesIt(clean)) ctx.parts.length = 0;
     return dropSentences(clean, problems.foreign) || UNCLEAR_REPLY[ctx.locale];
   }
 

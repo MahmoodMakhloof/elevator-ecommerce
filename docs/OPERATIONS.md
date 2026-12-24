@@ -168,13 +168,14 @@ letters of another script (Chinese, Russian…), prices that are in no tool resu
 earlier message, «لقيت…» / «متوفر فورًا» before anything was looked up, and Gulf words. The model
 gets one chance to fix it (for invented products it is made to call `search_parts`); then the
 sentence in the other language is removed, and an answer with invented products or prices is
-replaced by the real catalogue matches. So is one that says «مافيش في الكتالوج» although the search
-found parts and names none of them. Log lines: `Assistant answer sent back` and `Assistant answer replaced` (counts only).
+replaced by the real catalogue matches. An answer that says «مافيش في الكتالوج» although the search found
+parts, and names none of them, is sent back with their names; what it says then stands («مفيش 450 كجم بالظبط…»),
+unless the customer's own words are in the name of one of them: then he gets the matches. Log lines: `Assistant answer sent back` and `Assistant answer replaced` (counts only).
 A first message that is only a greeting gets a fixed answer (`chat/agent/greeting.ts`), with no model call.
 So does someone stuck in an elevator («أنا محبوس في الاسانسير»): the safety steps of the site's own article,
 at once (`chat/agent/emergency.ts`).
 
-**What it may say about Montra** is `chat/knowledge/company-facts.ts`: the short card in every prompt and the ten
+**What it may say about Montra** is `chat/knowledge/company-facts.ts`: the short card in every prompt and the twelve
 topics of `get_company_info`. They follow the site: technicians and companies do the work and set their own fees
 (the old booking fees are told only while the admin switch `services.managedEnabled` is on), anyone can sell in
 the used market, factories quote for a cabin design. When a page or a rule changes, change it there too.
@@ -183,6 +184,10 @@ the used market, factories quote for a cabin design. When a page or a rule chang
 «عايز كالون باب», «بكام موتور 10 حصان». The parts whose own name has every word go into the prompt and
 under the answer, so the customer sees them even when the model only asks which brand. Work, faults,
 orders and general questions are left to the model.
+
+**Parts without a price.** Nearly all are sold by quotes, so the model reads «موجودة، والسعر بعرض سعر من التجار»
+(`chat/agent/part-view.ts`), never «price 0, out of stock». When the customer agrees, `add_to_cart` puts the part
+in the cart's «اطلب عروض أسعار» list, and a card opens it to be sent to the traders. It works for guests too.
 
 **Links and fault codes.** The chats show an answer as plain text, so Montra's own links in it become cards to
 tap (`backend/src/chat/agent/reply-links.ts`); on WhatsApp and for business accounts they stay addresses in the

@@ -171,14 +171,25 @@ describe('ChatToolsService', () => {
       expect(res.action).toBeUndefined();
     });
 
-    it('refuses when out of stock', async () => {
+    it('refuses a priced part that is out of stock', async () => {
+      prisma.item.findFirst.mockResolvedValue({ id: 'i2', name: 'X', nameAr: 'إكس' });
+      pricing.getItemPrice.mockResolvedValue({
+        finalPrice: 900, selectedSupplierId: undefined,
+        stockAvailability: { totalStock: 0, lowestLeadTime: 999 },
+      });
+      const res = await service.addToCart({ itemId: 'i2', quantity: 1 });
+      expect(res.ok).toBe(false);
+    });
+
+    it('a part sold by quotes joins the cart as a quote line', async () => {
       prisma.item.findFirst.mockResolvedValue({ id: 'i2', name: 'X', nameAr: 'إكس' });
       pricing.getItemPrice.mockResolvedValue({
         finalPrice: 0, selectedSupplierId: undefined,
         stockAvailability: { totalStock: 0, lowestLeadTime: 999 },
       });
-      const res = await service.addToCart({ itemId: 'i2', quantity: 1 });
-      expect(res.ok).toBe(false);
+      const res = await service.addToCart({ itemId: 'i2', quantity: 3 });
+      expect(res).toMatchObject({ ok: true, action: { type: 'add_to_cart', itemId: 'i2', price: 0, quantity: 3 } });
+      expect(res.message).toContain('اطلب عروض أسعار');
     });
 
     it('defaults quantity to 1 when not provided', async () => {

@@ -41,10 +41,10 @@ describe('tool declarations', () => {
       expect(tools.getPartKnowledge).toHaveBeenCalledWith({ type: 'contactor' });
     });
 
-    it('offers get_company_info exactly the ten topics', () => {
+    it('offers get_company_info exactly the twelve topics', () => {
       const decl = TOOL_DECLARATIONS.find((t) => t.name === 'get_company_info')!;
       expect(decl.parameters.properties.topic.enum).toEqual([
-        'payment', 'shipping', 'returns_warranty', 'services', 'used_market', 'cabins', 'studio', 'projects', 'platform', 'contact',
+        'payment', 'shipping', 'returns_warranty', 'quotes', 'services', 'used_market', 'cabins', 'studio', 'projects', 'platform', 'join', 'contact',
       ]);
       expect(decl.parameters.properties.topic.description).toContain('studio');
       expect(decl.parameters.properties.topic.description).toContain('platform');

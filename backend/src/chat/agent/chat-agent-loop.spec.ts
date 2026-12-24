@@ -166,15 +166,53 @@ describe('ChatService — the answer is checked before it is sent', () => {
     expect((await ask('عايز كالون باب')).reply).toBe(PRICE_UNSURE_REPLY.ar.none);
   });
 
-  it('never tells a customer there is none when the search found it: the matches go instead', async () => {
-    tools.searchParts.mockResolvedValue([part]);
-    llm.generate
-      .mockResolvedValueOnce({ toolCalls: [{ name: 'search_parts', args: { query: 'كالون باب' }, id: 's1' }] })
-      .mockResolvedValueOnce({ text: 'آسف، مافيش كالون من ده في الكتالوج دلوقتي.' });
+  it('never tells a customer there is none when his own words are in its name: the matches go instead', async () => {
+    tools.partsNamed.mockResolvedValue([part]);
+    llm.generate.mockResolvedValue({ text: 'آسف، مافيش كالون من ده في الكتالوج دلوقتي.' });
     const res = await ask('عندكم كالون باب؟');
     expect(llm.generate).toHaveBeenCalledTimes(2);
     expect(res.reply).toBe(PRICE_UNSURE_REPLY.ar.found);
     expect(res.parts.map((p) => p.itemId)).toEqual(['i1']);
+  });
+
+  it('an answer that denies what the search found is sent back with the names, and what it says then stands', async () => {
+    tools.searchParts.mockResolvedValue([{ ...part, nameAr: 'ماكينة جيرلس 1500 كجم' }]);
+    llm.generate
+      .mockResolvedValueOnce({ toolCalls: [{ name: 'search_parts', args: { query: 'ماكينة جيرلس' }, id: 's1' }] })
+      .mockResolvedValueOnce({ text: 'مافيش عندنا دلوقتي.' })
+      .mockResolvedValueOnce({ text: 'مفيش 450 كجم بالظبط، والأقرب ماكينة جيرلس 1500 كجم.' });
+    const res = await ask('محتاج مكنة للعمارة حمولتها 450');
+    expect(call(2).history.at(-1).text).toContain('ماكينة جيرلس 1500 كجم');
+    expect(res.reply).toBe('مفيش 450 كجم بالظبط، والأقرب ماكينة جيرلس 1500 كجم.');
+    expect(res.parts.map((p) => p.itemId)).toEqual(['i1']);
+
+    // Still not that, in its own words: the customer reads them, with what is near under them.
+    llm.generate
+      .mockResolvedValueOnce({ toolCalls: [{ name: 'search_parts', args: { query: 'ماكينة جيرلس' }, id: 's1' }] })
+      .mockResolvedValue({ text: 'مفيش 450 كجم عندنا دلوقتي. أطلب لك عروض من التجار؟' });
+    expect(await ask('محتاج مكنة للعمارة حمولتها 450')).toMatchObject({ reply: 'مفيش 450 كجم عندنا دلوقتي. أطلب لك عروض من التجار؟', parts: [{ itemId: 'i1' }] });
+  });
+
+  it('the model reads that a part is sold by quotes, never «price 0, out of stock»', async () => {
+    const byQuote = { ...part, price: 0, inStock: false, image: 'https://x/a.webp', slug: 'كالون' };
+    tools.partsNamed.mockResolvedValue([byQuote]);
+    tools.searchParts.mockResolvedValue([byQuote]);
+    llm.generate
+      .mockResolvedValueOnce({ toolCalls: [{ name: 'search_parts', args: { query: 'كالون باب' }, id: 's1' }] })
+      .mockResolvedValueOnce({ text: 'عندنا كالون باب. أطلب لك عروض؟' });
+    const res = await ask('عايز كالون باب');
+    expect(call(0).system).toContain('بعرض سعر من التجار');
+    expect(call(0).system).not.toMatch(/"inStock"|a\.webp/);
+    expect(call(1).history.at(-1).toolResults[0].response).toEqual([{ itemId: 'i1', name: 'Door lock', nameAr: 'كالون باب', price: 'موجودة، والسعر بعرض سعر من التجار', category: null }]);
+    expect(res.parts).toEqual([byQuote]);
+  });
+
+  it('a part without a price joins the quote list, with a card to send it', async () => {
+    tools.addToCart.mockResolvedValue({ ok: true, message: 'اتضافت', action: { type: 'add_to_cart', itemId: 'i1', price: 0, quantity: 2 } });
+    llm.generate.mockResolvedValueOnce({ toolCalls: [{ name: 'add_to_cart', args: { itemId: 'i1', quantity: 2 }, id: 'a1' }] }).mockResolvedValueOnce({ text: 'ضفتها لقايمة عروض الأسعار.' });
+    const res = await ask('آه اطلبلي عروض عليها');
+    expect(res.actions).toEqual([{ type: 'add_to_cart', itemId: 'i1', price: 0, quantity: 2 }]);
+    expect(res.cards).toEqual([{ kind: 'link', title: 'ابعت طلب عروض الأسعار', link: { web: '/cart/quote', app: '/shop/quote' } }]);
   });
 
   it('near things are not shown as if they were it when the model says there is none', async () => {
