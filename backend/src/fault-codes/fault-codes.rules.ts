@@ -199,7 +199,7 @@ export function boardIn(text: string, boards: string[][]): { said: 'NAMED'; inde
   const words = new Set(normalizeSearchText(text).split(' '));
   const index = boards.findIndex((names) => names.some((n) => normalizeSearchText(n).split(' ').some((w) => w.length >= 2 && !BOARD_WORDS.test(w) && words.has(w))));
   if (index >= 0) return { said: 'NAMED', index };
-  const named = [...` ${normalizeSearchText(text)}`.matchAll(AFTER_BOARD)].some((m) => !NOT_A_NAME.test(m[1]));
+  const named = [...` ${normalizeSearchText(text)}`.matchAll(AFTER_BOARD)].some((m) => !NOT_A_NAME.test(m[1]) && !BOARD_WORDS.test(m[1]));
   return { said: named ? 'OTHER' : 'UNKNOWN' };
 }
 

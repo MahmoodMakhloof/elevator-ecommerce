@@ -221,28 +221,69 @@ describe('ChatService — the answer is checked before it is sent', () => {
   });
 
   describe('a fault code comes from the library or not at all', () => {
+    const page = 'https://montralift.com/fault-codes/kas/control-card/16';
+    const kas = { boards: ['كارت كاس KAS'], library: 'https://montralift.com/fault-codes' };
+    const code16 = { code: '16', board: 'كارت كاس KAS', meaningAr: 'مشكلة في أمان الكالون', meaningEn: 'Door lock safety problem', page };
     beforeEach(() => {
-      tools.findFaultCode = jest.fn();
-      llm.generate.mockResolvedValue({ text: 'تمام.' });
+      tools.findFaultCode = jest.fn().mockResolvedValue({ ...kas, board: 'NAMED', codes: [code16] });
     });
 
-    it('found: the model gets the library’s words, and asks which card when nobody said', async () => {
-      tools.findFaultCode.mockResolvedValue({ board: 'UNKNOWN', boards: ['كارت كاس KAS'], codes: [{ code: '16', board: 'كارت كاس KAS', meaningAr: 'مشكلة في أمان الكالون', page: 'https://montralift.com/fault-codes/kas/control-card/16' }] });
-      await ask('ظاهر كود 16');
-      expect(tools.findFaultCode).toHaveBeenCalledWith({ code: '16', text: 'ظاهر كود 16' });
+    it('a message about a code only: the library answers, with its page to tap and no model call', async () => {
+      const res = await ask('كارت كاس ظاهر عليه كود 16');
+      expect(tools.findFaultCode).toHaveBeenCalledWith({ code: '16', text: 'كارت كاس ظاهر عليه كود 16' });
+      expect(llm.generate).not.toHaveBeenCalled();
+      expect(res.reply).toBe('كود 16 على كارت كاس KAS معناه: مشكلة في أمان الكالون.\nالفحص جوّه لوحة الكنترول شغل فني مؤهل. تحب أساعدك تطلب القطعة، ولا فني؟');
+      expect(res.cards).toEqual([{ kind: 'link', title: 'كود 16 على كارت كاس KAS', link: { web: '/fault-codes/kas/control-card/16', app: '/fault-codes/kas/control-card/16' } }]);
+    });
+
+    it('on WhatsApp the page is an address in the text', async () => {
+      const res = await ask('كارت كاس كود 16', { channel: 'whatsapp' });
+      expect(res.reply.split('\n').pop()).toBe(page);
+      expect(res.cards).toEqual([]);
+    });
+
+    it('another card: it says the code is not there, whatever the model would have said', async () => {
+      tools.findFaultCode.mockResolvedValue({ ...kas, board: 'OTHER', codes: [] });
+      const res = await ask('كارت حسين كود 16 معناه ايه');
+      expect(llm.generate).not.toHaveBeenCalled();
+      expect(res.reply).toContain('مش هخمّن معناه');
+      expect(res.reply).not.toContain('الكالون');
+    });
+
+    it('the card named in the next message goes with the code before it', async () => {
+      await service.sendMessage({
+        messages: [
+          { role: 'user', text: 'الكارت كاتب كود 16' },
+          { role: 'model', text: 'كود 16 على كارت كاس KAS معناه: … كارتك نوعه إيه؟' },
+          { role: 'user', text: 'حسين' },
+        ],
+      });
+      expect(tools.findFaultCode).toHaveBeenCalledWith({ code: '16', text: 'كارت حسين' });
+    });
+
+    it('a longer message goes to the model, and its answer to the customer only with the library’s meaning', async () => {
+      llm.generate.mockResolvedValue({ text: 'كود 16 معناه مشكلة في أمان الكالون.\nالسبب المحتمل: سلك مقطوع.\nراجع تلامس الكالون الجديد مع الفني.' });
+      const ok = await ask('كارت كاس كود 16، غيرت الكالون ولسه بيظهر');
       expect(call(0).system).toContain('مشكلة في أمان الكالون');
-      expect(call(0).system).toContain('العميل ماقالش اسم الكارت');
+      expect(ok.reply).toBe('كود 16 معناه مشكلة في أمان الكالون.\nراجع تلامس الكالون الجديد مع الفني.');
+
+      llm.generate.mockResolvedValue({ text: 'كود 16 دايمًا يدل على مشكلة في دوائر التحكم.' });
+      const wrong = await ask('كارت كاس كود 16، غيرت الكالون ولسه بيظهر');
+      expect(wrong.reply).toContain('معناه: مشكلة في أمان الكالون.');
+      expect(wrong.reply).not.toContain('دوائر التحكم');
     });
 
-    it('not found: the model is told not to guess', async () => {
-      tools.findFaultCode.mockResolvedValue({ board: 'OTHER', boards: ['كارت كاس KAS'], codes: [] });
-      await ask('كارت حسين كود 16');
-      expect(call(0).system).toContain('الكود «16» مش في مكتبة أكواد الأعطال');
-      expect(call(0).system).toContain('ماتقولش معناه من عندك');
+    it('when the model asks the library itself, the customer’s words say which card it is', async () => {
+      llm.generate
+        .mockResolvedValueOnce({ toolCalls: [{ name: 'find_fault_code', args: { segments: 'AG', board: 'حسين' }, id: 'f1' }] })
+        .mockResolvedValueOnce({ text: 'الكود ده مش في المكتبة لسه.' });
+      await ask('الأسانسير بتاعي كارت حسين وواقف');
+      expect(tools.findFaultCode).toHaveBeenCalledWith({ segments: 'AG', board: 'حسين', text: 'الأسانسير بتاعي كارت حسين وواقف' });
     });
 
-    it('a library that is down changes nothing', async () => {
+    it('a library that cannot be read changes nothing', async () => {
       tools.findFaultCode.mockRejectedValue(new Error('db'));
+      llm.generate.mockResolvedValue({ text: 'تمام.' });
       expect((await ask('كود 16')).reply).toBe('تمام.');
     });
   });

@@ -81,6 +81,7 @@ describe('fault-code rules', () => {
     expect(about('الكارت ظاهر عليه كود 16')).toBe('UNKNOWN');
     expect(about('المصعد واقف وكاتب كود 16')).toBe('UNKNOWN');
     expect(about('control card error 16')).toBe('UNKNOWN');
+    expect(about('كارت control card')).toBe('UNKNOWN');
   });
 
   it('search text uses Latin digits', () => {

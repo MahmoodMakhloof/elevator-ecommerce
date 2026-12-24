@@ -186,6 +186,14 @@ describe('FaultCodesService — what the assistant may say (lookUp)', () => {
     expect(await make().s.lookUp({ code: '16', text: 'ظهر كود 16' })).toMatchObject({ board: 'UNKNOWN', codes: [{ code: '16' }] });
   });
 
+  it('the brand’s name is no part of the code; a floor number that comes and goes is a code with a note', async () => {
+    const { s, findMany } = make();
+    for (const code of ['KAS 16', 'KAS16', 'kas-16']) await s.lookUp({ code });
+    expect(findMany.mock.calls.map((c) => c[0].where.OR)).toEqual([[{ code: { in: ['16'] } }], [{ code: { in: ['16'] } }], [{ code: { in: ['16'] } }]]);
+    await s.lookUp({ code: '', moving: true });
+    expect(findMany.mock.calls[3][0].where.OR).toEqual([{ segments: null, displayNoteAr: { not: null } }]);
+  });
+
   it('asks the database for nothing when there is no code and no shape', async () => {
     const { s, findMany } = make();
     expect((await s.lookUp({ code: '', segments: 'Z' })).codes).toEqual([]);

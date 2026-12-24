@@ -161,6 +161,10 @@ A first message that is only a greeting gets a fixed answer (`chat/agent/greetin
 under the answer, so the customer sees them even when the model only asks which brand. Work, faults,
 orders and general questions are left to the model.
 
+**Links and fault codes.** The chats show an answer as plain text, so Montra's own links in it become cards to
+tap (`backend/src/chat/agent/reply-links.ts`); on WhatsApp and for business accounts they stay addresses in the
+text. A question that is only about a fault code is answered from the library with no model call (docs/FAULT_CODES.md).
+
 **Workshop words.** The catalogue search (site, apps, assistant) knows that a «موتور» is named «ماكينة» in
 the catalogue, a «واير» is «حبل», a «جفرنير» is «منظم سرعة»… The list is `WORKSHOP_WORDS` in
 `common/arabic-search.util.ts`: check what a word finds in the live catalogue before adding it.
