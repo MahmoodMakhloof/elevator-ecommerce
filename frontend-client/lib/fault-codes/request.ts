@@ -22,6 +22,8 @@ export interface FaultRequestInput {
   brand: string;
   model: string;
   version?: string | null;
+  /** The board as people say it («كارت كاس KAS»); defaults to brand + model + version. */
+  board?: string | null;
   code: string;
   /** The part to ask for (a related item or category name); defaults to the board itself. */
   part?: string | null;
@@ -31,7 +33,7 @@ export interface FaultRequestInput {
 
 /** The note sent with the request: model, version and the code on the display. */
 export function faultRequestNote(i: FaultRequestInput): string {
-  const board = [i.brand, i.model, i.version].filter((x) => x && String(x).trim()).join(" ");
+  const board = i.board?.trim() || [i.brand, i.model, i.version].filter((x) => x && String(x).trim()).join(" ");
   return i.locale === "en"
     ? `For ${board}. Fault code shown: ${i.code}.`
     : `للكنترول/الانفرتر: ${board}. كود العطل الظاهر: ${i.code}.`;
@@ -39,7 +41,7 @@ export function faultRequestNote(i: FaultRequestInput): string {
 
 /** `/market?from=fault&…` */
 export function faultRequestHref(i: FaultRequestInput): string {
-  const board = [i.brand, i.model].filter(Boolean).join(" ");
+  const board = i.board?.trim() || [i.brand, i.model].filter(Boolean).join(" ");
   const title = clip(i.part || (i.locale === "en" ? `Part for ${board}` : `قطعة لـ ${board}`), 200);
   const q = new URLSearchParams({ from: "fault", title });
   if (i.brand) q.set("brand", clip(i.brand, 100));

@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { BookOpen, Cpu, Search, ShieldCheck, Wrench } from "lucide-react";
+import { BookOpen, Cpu, MessageCircle, Search, ShieldCheck, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FAULT_ARTICLE_PATH, GUIDE_PATHS, fcCopy } from "@/lib/fault-codes/copy";
 import type { FcLang } from "@/lib/fault-codes/seo";
+import { getSiteConfig, whatsappHref } from "@/lib/site-config";
 
 /** Shared server components of the /fault-codes pages (growth item 3). */
 
@@ -30,18 +31,18 @@ export function FaultShell({
   return (
     <div dir={lang === "en" ? "ltr" : "rtl"} lang={lang} className="pb-20">
       <section className="bg-scrim text-scrim-foreground">
-        <div className="container mx-auto max-w-5xl px-5 py-8 md:py-11 lg:px-8">
-          <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-            <nav aria-label={lang === "en" ? "Breadcrumb" : "مسار التنقل"} className="text-sm text-scrim-foreground/70">
+        <div className="container mx-auto max-w-5xl px-5 py-5 md:py-11 lg:px-8">
+          <div className="mb-3 flex items-start justify-between gap-3 md:mb-6">
+            <nav aria-label={lang === "en" ? "Breadcrumb" : "مسار التنقل"} className="min-w-0 py-3 text-sm leading-relaxed text-scrim-foreground/70">
               {crumbs.map((c, i) => (
                 <span key={i}>
                   {i > 0 ? <span className="mx-2">/</span> : null}
                   {c.href ? (
                     <Link href={c.href} className="hover:text-scrim-foreground">
-                      {c.label}
+                      <bdi>{c.label}</bdi>
                     </Link>
                   ) : (
-                    <span aria-current="page">{c.label}</span>
+                    <bdi aria-current="page">{c.label}</bdi>
                   )}
                 </span>
               ))}
@@ -49,7 +50,7 @@ export function FaultShell({
             <Link
               href={lang === "en" ? path : `${path}?lang=en`}
               hrefLang={lang === "en" ? "ar" : "en"}
-              className="inline-flex min-h-11 items-center text-sm font-semibold text-scrim-foreground/80 underline-offset-4 hover:underline"
+              className="inline-flex min-h-11 shrink-0 items-center text-sm font-semibold text-scrim-foreground/80 underline-offset-4 hover:underline"
             >
               {t.langSwitch}
             </Link>
@@ -58,7 +59,7 @@ export function FaultShell({
           {lead ? <p className="mt-3 max-w-3xl text-base leading-relaxed text-scrim-foreground/80">{lead}</p> : null}
         </div>
       </section>
-      <div className="container mx-auto max-w-5xl space-y-8 px-5 pt-8 lg:px-8">{children}</div>
+      <div className="container mx-auto max-w-5xl space-y-8 px-5 pt-5 md:pt-8 lg:px-8">{children}</div>
     </div>
   );
 }
@@ -126,6 +127,27 @@ export function FaultLearnMore({ lang }: { lang: FcLang }) {
           </Link>
         </li>
       </ul>
+    </section>
+  );
+}
+
+/** A code we do not have: technicians send it, we add it after review. */
+export async function FaultMissing({ lang }: { lang: FcLang }) {
+  const t = fcCopy(lang);
+  const href = whatsappHref((await getSiteConfig()).contact.whatsapp, t.missingMessage);
+  if (!href) return null;
+  return (
+    <section className="flex flex-col gap-4 rounded-lg border border-border bg-card p-5 sm:flex-row sm:items-center sm:justify-between">
+      <div>
+        <h2 className="text-lg font-bold">{t.missingTitle}</h2>
+        <p className="mt-1 text-[15px] leading-relaxed text-muted-foreground">{t.missingBody}</p>
+      </div>
+      <Button asChild size="lg" variant="outline" className="shrink-0">
+        <a href={href} target="_blank" rel="noopener noreferrer">
+          <MessageCircle className="size-4" />
+          {t.missingButton}
+        </a>
+      </Button>
     </section>
   );
 }

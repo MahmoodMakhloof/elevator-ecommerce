@@ -69,6 +69,25 @@ const MANIFEST = [
     ],
   },
   {
+    // Reading a fault code off a seven-segment display (docs/FAULT_CODES.md).
+    src: "packages/fault-reader/reader.ts",
+    targets: [
+      { to: "frontend-client/lib/fault-codes/reader.ts" },
+      { to: "frontend-admin/lib/fault-codes-reader.ts" },
+      {
+        to: "mobile/packages/core/src/faults/reader.ts",
+        banner: "// i18n-ignore-file: names of the bars and groups are reference data (packages/fault-reader), not UI copy.",
+      },
+    ],
+  },
+  {
+    src: "packages/fault-reader/SegmentDisplay.tsx",
+    targets: [
+      { to: "frontend-client/components/fault-codes/SegmentDisplay.tsx", vars: { READER: "@/lib/fault-codes/reader" } },
+      { to: "frontend-admin/components/fault-codes/SegmentDisplay.tsx", vars: { READER: "@/lib/fault-codes-reader" } },
+    ],
+  },
+  {
     // Base design tokens (docs/MONTRA_DESIGN_SYSTEM.md). tokens.css is built from
     // packages/tokens/tokens.json by scripts/build-tokens.mjs (run that first).
     src: "packages/tokens/tokens.css",

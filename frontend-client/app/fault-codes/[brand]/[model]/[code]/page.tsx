@@ -1,13 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AlertTriangle, CheckCircle2, ExternalLink } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, BookOpen, CheckCircle2, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { FaultLearnMore, FaultShell, SectionTitle, withLang } from "@/components/fault-codes/FaultUi";
+import { FaultLearnMore, FaultMissing, FaultShell, SectionTitle, withLang } from "@/components/fault-codes/FaultUi";
+import { SegmentDisplay, SegmentTile } from "@/components/fault-codes/SegmentDisplay";
+import { ShareCode } from "@/components/fault-codes/ShareCode";
 import { BreadcrumbJsonLd } from "@/components/seo/BreadcrumbJsonLd";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { fetchFaultCode } from "@/lib/fault-codes/api";
 import { fcCopy } from "@/lib/fault-codes/copy";
+import { boardLabel, topicLabel } from "@/lib/fault-codes/reader";
 import { faultRequestHref } from "@/lib/fault-codes/request";
 import { codeJsonLd, faultAlternates, faultPath, faultUrl, langOf } from "@/lib/fault-codes/seo";
 
@@ -18,17 +21,15 @@ async function load(p: Awaited<Params>) {
   return fetchFaultCode(decodeURIComponent(p.brand), decodeURIComponent(p.model), decodeURIComponent(p.code));
 }
 
-const boardOf = (c: { brand: { name: string }; model: { name: string; version: string | null } }) =>
-  [c.brand.name, c.model.name, c.model.version].filter(Boolean).join(" ");
-
 export async function generateMetadata({ params, searchParams }: { params: Params; searchParams: Search }): Promise<Metadata> {
   const lang = langOf((await searchParams).lang);
   const c = await load(await params);
   if (!c) return { robots: { index: false } };
   const t = fcCopy(lang);
-  const title = `${t.codeTitle(c.code, boardOf(c))} | ${lang === "en" ? "Montra" : "مونترا"}`;
+  const board = boardLabel(c, lang);
+  const title = `${t.codeTitle(c.code, board)} | ${lang === "en" ? "Montra" : "مونترا"}`;
   const meaning = lang === "en" && c.meaningEn ? c.meaningEn : c.meaningAr;
-  const description = meaning.slice(0, 155);
+  const description = t.codeMeta(c.code, board, meaning).slice(0, 160);
   return {
     title: { absolute: title },
     description,
@@ -43,7 +44,7 @@ export default async function FaultCodeDetail({ params, searchParams }: { params
   if (!c) notFound();
   const t = fcCopy(lang);
   const en = lang === "en";
-  const board = boardOf(c);
+  const board = boardLabel(c, lang);
   const brandName = !en && c.brand.nameAr ? c.brand.nameAr : c.brand.name;
   const meaning = en && c.meaningEn ? c.meaningEn : c.meaningAr;
   const causes = en && c.causesEn.length ? c.causesEn : c.causesAr;
@@ -51,7 +52,15 @@ export default async function FaultCodeDetail({ params, searchParams }: { params
   const path = faultPath(c.brand.slug, c.model.slug, c.codeSlug);
   const url = faultUrl(path, lang);
   const partName = (p: { name: string; nameAr: string | null }) => (!en && p.nameAr ? p.nameAr : p.name);
-  const base = { brand: c.brand.name, model: c.model.name, version: c.model.version, code: c.code, locale: lang };
+  const base = { brand: c.brand.name, model: c.model.name, version: c.model.version, board, code: c.code, locale: lang };
+  const note = en ? c.displayNoteEn || c.displayNoteAr : c.displayNoteAr;
+  const shown = c.segments || note;
+  const second = en ? c.meaningAr : c.meaningEn;
+  const guides = c.guides ?? [];
+  const hrefOf = (slug: string) => withLang(faultPath(c.brand.slug, c.model.slug, slug), lang);
+  const row = [...c.siblings, c].sort((a, b) => a.code.localeCompare(b.code, "en", { numeric: true }));
+  const at = row.findIndex((x) => x.codeSlug === c.codeSlug);
+  const [prev, next] = [row[at - 1], row[at + 1]];
   const firstItem = c.relatedItems[0];
   const firstCat = c.relatedCategories[0];
   const mainHref = faultRequestHref({
@@ -69,7 +78,7 @@ export default async function FaultCodeDetail({ params, searchParams }: { params
         { label: t.home, href: "/" },
         { label: t.library, href: withLang(faultPath(), lang) },
         { label: brandName, href: withLang(faultPath(c.brand.slug), lang) },
-        { label: c.model.name, href: withLang(faultPath(c.brand.slug, c.model.slug), lang) },
+        { label: board, href: withLang(faultPath(c.brand.slug, c.model.slug), lang) },
         { label: c.code },
       ]}
       title={t.codeTitle(c.code, board)}
@@ -79,23 +88,40 @@ export default async function FaultCodeDetail({ params, searchParams }: { params
         trail={[
           { name: t.library, url: faultUrl(faultPath(), lang) },
           { name: brandName, url: faultUrl(faultPath(c.brand.slug), lang) },
-          { name: c.model.name, url: faultUrl(faultPath(c.brand.slug, c.model.slug), lang) },
+          { name: board, url: faultUrl(faultPath(c.brand.slug, c.model.slug), lang) },
           { name: c.code, url },
         ]}
       />
 
-      <section className="rounded-lg border border-border bg-card p-5">
-        <SectionTitle>{t.meaning}</SectionTitle>
-        <p className="text-[17px] leading-relaxed">{meaning}</p>
-        <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:items-center">
-          <Button asChild size="xl">
-            <Link href={mainHref}>{t.requestPart}</Link>
-          </Button>
-          <Button asChild size="lg" variant="outline">
-            <Link href="/technicians/request">{t.hireTech}</Link>
-          </Button>
+      <section className="overflow-hidden rounded-xl border border-border bg-card sm:flex">
+        {shown ? (
+          <figure className="flex items-center justify-center gap-6 bg-ink p-6 text-ink-foreground sm:w-56 sm:shrink-0 sm:flex-col sm:gap-4">
+            <SegmentDisplay lit={c.segments ?? ""} flashing={!c.segments} label={c.segments ? t.shapeOf(c.code) : (note ?? "")} className="h-36 w-auto sm:h-48" />
+            <figcaption className="text-center text-sm text-on-ink-muted">{c.segments ? t.onDisplay : note}</figcaption>
+          </figure>
+        ) : null}
+        <div className="p-5 md:p-7">
+          <h2 className="text-sm font-semibold text-muted-foreground">
+            {t.meaning}
+            {c.topic ? ` · ${topicLabel(c.topic, lang)}` : ""}
+          </h2>
+          <p className="mt-1 text-2xl font-bold leading-relaxed">{meaning}</p>
+          {second ? (
+            <p dir={en ? "rtl" : "ltr"} lang={en ? "ar" : "en"} className="mt-1 text-end text-[15px] text-muted-foreground">
+              {second}
+            </p>
+          ) : null}
+          <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+            <Button asChild size="xl">
+              <Link href={mainHref}>{t.requestPart}</Link>
+            </Button>
+            <Button asChild size="lg" variant="outline">
+              <Link href="/technicians/request">{t.hireTech}</Link>
+            </Button>
+            <ShareCode url={url} title={t.codeTitle(c.code, board)} label={t.share} copied={t.copied} />
+          </div>
+          <p className="mt-2 text-sm text-muted-foreground">{t.requestLead}</p>
         </div>
-        <p className="mt-2 text-sm text-muted-foreground">{t.requestLead}</p>
       </section>
 
       {causes.length ? (
@@ -124,6 +150,29 @@ export default async function FaultCodeDetail({ params, searchParams }: { params
               <li key={x}>{x}</li>
             ))}
           </ol>
+        </section>
+      ) : null}
+
+      {guides.length ? (
+        <section>
+          <SectionTitle>{t.guidesTitle}</SectionTitle>
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {guides.map((g) => (
+              <li key={g.slug}>
+                <Link href={`/guides/${encodeURIComponent(g.slug)}`} dir="rtl" lang="ar" className="focus-ring flex h-full gap-4 rounded-lg border border-border bg-card p-4 hover:border-action/50">
+                  <BookOpen className="mt-1 size-5 shrink-0 text-action-text" />
+                  <span>
+                    <span className="block font-bold">{g.titleAr}</span>
+                    <span className="mt-1 line-clamp-3 text-sm leading-relaxed text-muted-foreground">{g.summaryAr}</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 flex gap-2 text-sm text-muted-foreground">
+            <AlertTriangle className="mt-1 size-4 shrink-0" />
+            {t.stepsWarn}
+          </p>
         </section>
       ) : null}
 
@@ -182,23 +231,47 @@ export default async function FaultCodeDetail({ params, searchParams }: { params
 
       {c.siblings.length ? (
         <section>
-          <SectionTitle>{t.otherCodes}</SectionTitle>
-          <ul className="flex flex-wrap gap-2">
-            {c.siblings.map((s) => (
-              <li key={s.codeSlug}>
-                <Link
-                  href={withLang(faultPath(c.brand.slug, c.model.slug, s.codeSlug), lang)}
-                  dir="ltr"
-                  className="inline-flex min-h-11 items-center rounded-md border border-border bg-card px-3 font-mono text-sm hover:bg-surface"
-                >
-                  {s.code}
-                </Link>
-              </li>
-            ))}
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-xl font-bold">{t.otherCodes}</h2>
+            <nav className="flex gap-2">
+              {prev ? (
+                <Button asChild size="sm" variant="outline">
+                  <Link href={hrefOf(prev.codeSlug)} rel="prev">
+                    {en ? <ArrowLeft className="size-4" /> : <ArrowRight className="size-4" />}
+                    {t.prevCode} {prev.code}
+                  </Link>
+                </Button>
+              ) : null}
+              {next ? (
+                <Button asChild size="sm" variant="outline">
+                  <Link href={hrefOf(next.codeSlug)} rel="next">
+                    {t.nextCode} {next.code}
+                    {en ? <ArrowRight className="size-4" /> : <ArrowLeft className="size-4" />}
+                  </Link>
+                </Button>
+              ) : null}
+            </nav>
+          </div>
+          <ul className="grid grid-cols-4 gap-2 sm:grid-cols-7 lg:grid-cols-9">
+            {row
+              .filter((s) => s.codeSlug !== c.codeSlug)
+              .map((s) => (
+                <li key={s.codeSlug}>
+                  <Link
+                    href={hrefOf(s.codeSlug)}
+                    title={en && s.meaningEn ? s.meaningEn : s.meaningAr}
+                    className="focus-ring flex min-h-11 flex-col items-center gap-2 rounded-lg border border-border bg-card p-2 hover:border-action/50"
+                  >
+                    {s.segments || s.displayNoteAr ? <SegmentTile lit={s.segments ?? ""} flashing={!s.segments} label={t.shapeOf(s.code)} /> : null}
+                    <span className="text-sm font-bold tabular-nums">{s.code}</span>
+                  </Link>
+                </li>
+              ))}
           </ul>
         </section>
       ) : null}
 
+      <FaultMissing lang={lang} />
       <FaultLearnMore lang={lang} />
     </FaultShell>
   );
