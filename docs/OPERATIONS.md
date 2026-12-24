@@ -185,7 +185,7 @@ the used market, factories quote for a cabin design. When a page or a rule chang
 under the answer, so the customer sees them even when the model only asks which brand. Work, faults,
 orders and general questions are left to the model.
 
-**Parts without a price.** Nearly all are sold by quotes, so the model reads «موجودة، والسعر بعرض سعر من التجار»
+**Parts without a price.** Nearly all are sold by quotes, so the model reads «في الكتالوج، وسعرها بعرض سعر من التجار»
 (`chat/agent/part-view.ts`), never «price 0, out of stock». When the customer agrees, `add_to_cart` puts the part
 in the cart's «اطلب عروض أسعار» list, and a card opens it to be sent to the traders. It works for guests too.
 

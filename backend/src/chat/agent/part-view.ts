@@ -5,7 +5,7 @@
  */
 import type { ChatPart } from '../tools/chat-tools.service';
 
-export const BY_QUOTE = 'موجودة، والسعر بعرض سعر من التجار';
+export const BY_QUOTE = 'في الكتالوج، وسعرها بعرض سعر من التجار';
 
 type Found = ChatPart & { leadTimeDays?: number };
 const isPart = (v: unknown): v is Found => !!v && typeof v === 'object' && 'itemId' in v && 'inStock' in v;

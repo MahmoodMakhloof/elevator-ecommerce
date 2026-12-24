@@ -203,7 +203,7 @@ describe('ChatService — the answer is checked before it is sent', () => {
     const res = await ask('عايز كالون باب');
     expect(call(0).system).toContain('بعرض سعر من التجار');
     expect(call(0).system).not.toMatch(/"inStock"|a\.webp/);
-    expect(call(1).history.at(-1).toolResults[0].response).toEqual([{ itemId: 'i1', name: 'Door lock', nameAr: 'كالون باب', price: 'موجودة، والسعر بعرض سعر من التجار', category: null }]);
+    expect(call(1).history.at(-1).toolResults[0].response).toEqual([{ itemId: 'i1', name: 'Door lock', nameAr: 'كالون باب', price: 'في الكتالوج، وسعرها بعرض سعر من التجار', category: null }]);
     expect(res.parts).toEqual([byQuote]);
   });
 
