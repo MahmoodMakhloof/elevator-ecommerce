@@ -9,6 +9,7 @@ import { useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { Badge, Button, Icon, Price, Text, projectsApi, useI18n, useTheme, type BadgeTone } from '@montra/core';
+import { openWebPage } from '../../account/links';
 
 const TONE: Record<projectsApi.ChatCardTone, BadgeTone> = {
   neutral: 'neutral',
@@ -25,6 +26,11 @@ const BUSINESS_ROUTES = /^\/(\(trader\)|\(factory\)|trader|factory)(\/|$)/;
 export const appHref = (link?: projectsApi.ChatCardLink): Href | null =>
   link?.app && link.app.startsWith('/') && !link.app.startsWith('//') && !BUSINESS_ROUTES.test(link.app) ? (link.app as Href) : null;
 
+/** A page of the site the app has no screen for (the warranty, an article): it opens there. */
+const sitePage = (link?: projectsApi.ChatCardLink): string | null =>
+  !appHref(link) && link?.web && link.web.startsWith('/') && !link.web.startsWith('//') ? link.web : null;
+const opens = (link?: projectsApi.ChatCardLink) => !!appHref(link) || !!sitePage(link);
+
 const safeWhatsapp = (url: string | null) => (url && /^https:\/\/(wa\.me|api\.whatsapp\.com)\//.test(url) ? url : null);
 const telUrl = (phone: string | null) => {
   const d = (phone ?? '').replace(/[^\d+]/g, '');
@@ -34,10 +40,11 @@ const telUrl = (phone: string | null) => {
 function Pressed({ link, label, children, style }: { link?: projectsApi.ChatCardLink; label: string; children: React.ReactNode; style?: object }) {
   const theme = useTheme();
   const href = appHref(link);
-  if (!href) return <View style={style}>{children}</View>;
+  const page = sitePage(link);
+  if (!href && !page) return <View style={style}>{children}</View>;
   return (
     <Pressable
-      onPress={() => router.push(href)}
+      onPress={() => (href ? router.push(href) : void openWebPage(page as string))}
       accessibilityRole="link"
       accessibilityLabel={label}
       style={({ pressed }) => [style, { backgroundColor: pressed ? theme.colors.muted : undefined, minHeight: 44 }]}
@@ -157,7 +164,7 @@ export function ChatCards({ cards, onActionResult }: { cards: projectsApi.ChatCa
                     </Text>
                   ) : null}
                 </View>
-                {appHref(card.link) ? <Icon name="chevron-forward" size={18} color={c.textMuted} flipRTL /> : null}
+                {opens(card.link) ? <Icon name="chevron-forward" size={18} color={c.textMuted} flipRTL /> : null}
               </Pressed>
               {card.rows.map((row, j) => (
                 <Pressed
@@ -211,7 +218,7 @@ export function ChatCards({ cards, onActionResult }: { cards: projectsApi.ChatCa
               ) : null}
             </View>
             {info.amount ? <Price amount={info.amount.value} currency={info.amount.currency} variant="label" /> : null}
-            {appHref(info.link) ? <Icon name="chevron-forward" size={18} color={c.textMuted} flipRTL /> : null}
+            {opens(info.link) ? <Icon name="chevron-forward" size={18} color={c.textMuted} flipRTL /> : null}
           </Pressed>
         );
       })}

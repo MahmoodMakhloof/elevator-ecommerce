@@ -1,0 +1,40 @@
+import { linksToCards, plainLinks } from './reply-links';
+
+const S = 'https://montralift.com';
+const run = (text: string) => linksToCards(text, S, 'ar');
+
+describe('linksToCards', () => {
+  it('a line that only leads to a page becomes the card', () => {
+    const r = run(`كود 16 معناه كذا.\n\n[رابط التفاصيل](${S}/fault-codes/kas/control-card/16)`);
+    expect(r.text).toBe('كود 16 معناه كذا.');
+    expect(r.cards).toEqual([{ kind: 'link', title: 'رابط التفاصيل', link: { web: '/fault-codes/kas/control-card/16', app: '/fault-codes/kas/control-card/16' } }]);
+    expect(run(`تمام.\nرابط الدليل: ${S}/guides/أقفال-الأبواب`)).toMatchObject({ text: 'تمام.', cards: [{ title: 'دليل الصيانة', link: { app: '/guides/أقفال-الأبواب' } }] });
+    expect(run(`اختار فني.\nللمزيد من التفاصيل: [هنا](${S}/technicians/request).`)).toMatchObject({ text: 'اختار فني.', cards: [{ title: 'اطلب فنيًا' }] });
+  });
+
+  it('inside a sentence its words stay', () => {
+    const r = run(`تقدر تشوف [دليل الأوفرلود](${S}/guides/الأوفرلود) وتكلمنا.`);
+    expect(r.text).toBe('تقدر تشوف دليل الأوفرلود وتكلمنا.');
+    expect(r.cards[0]).toMatchObject({ title: 'دليل الأوفرلود', link: { web: '/guides/الأوفرلود' } });
+  });
+
+  it('each page once, with the app’s own screen where it has one', () => {
+    const r = run(`${S}/services/book\n${S}/services/book\n${S}/items/كالون-باب\n${S}/warranty`);
+    expect(r.cards.map((c) => c.link)).toEqual([{ web: '/services/book', app: '/technicians/request' }, { web: '/items/كالون-باب', app: '/shop/item/كالون-باب' }, { web: '/warranty' }]);
+  });
+
+  it('leaves other sites, prices and plain text alone', () => {
+    const text = 'ادفع هنا: https://ipn.eg/S/montra/instapay/AbC123\nالسعر: 350 ج.م';
+    expect(run(text)).toEqual({ text, cards: [] });
+    expect(run(`[صفحتنا](https://example.com/a)`).text).toBe('صفحتنا: https://example.com/a');
+    expect(run('مش محتاج رابط.')).toEqual({ text: 'مش محتاج رابط.', cards: [] });
+  });
+
+  it('never leaves an empty answer', () => {
+    expect(run(`${S}/fault-codes`).text).toBe(`${S}/fault-codes`);
+  });
+
+  it('plain text elsewhere', () => {
+    expect(plainLinks(`[طلب فني](${S}/technicians/request)`)).toBe(`طلب فني: ${S}/technicians/request`);
+  });
+});

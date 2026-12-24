@@ -109,10 +109,13 @@ created. Every imported code is a **draft**. Up to 2000 codes per file; the work
   app (home, «دليل الصيانة», the parts search) the code page has «اطلب القطعة», opening `/request/new` with
   `from=fault`, and «اطلب فنيًا». In the business app (حسابي → أكواد الأعطال) a trader reads what the code a
   customer sent means; it has no request buttons, and the guides open on the site.
-- **Assistant** (site, apps, WhatsApp): a message with a code («كارت كاس كود 16») is looked up in the library
-  before the model answers (`backend/src/chat/agent/fault-request.ts`, tool `find_fault_code`). When the card
-  is another one, or the code is not in the library, it says so and asks for the card's name or a photo; it
-  never guesses a meaning.
+- **Assistant** (site, apps, WhatsApp): `backend/src/chat/agent/fault-request.ts` finds the code in a message
+  («كارت كاس كود 16», «fault OC», «رقم الدور بيظهر ويختفي», or the card named after «كارتك نوعه إيه؟»). When the
+  message is only about the code, `fault-reply.ts` answers with the library's own words and its page, with no
+  model call: another card, or a code that is not there, gets «مش في مكتبتنا», never a meaning. A longer message
+  goes to the model, and its answer reaches the customer only if it carries the library's meaning (or says there
+  is none); causes and fixes it adds are taken out. The model's own lookups (tool `find_fault_code`) go by the
+  customer's words for the card's name.
 
 ## Adding a card
 

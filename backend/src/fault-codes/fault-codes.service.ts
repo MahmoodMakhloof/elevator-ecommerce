@@ -263,30 +263,37 @@ export class FaultCodesService {
   /**
    * For the assistant: what the library says about a code or a shape, and which boards it has. The same
    * number means another fault on another card, so a card the library does not know gets nothing.
-   * @param text the customer's words, to see which card they mean
+   * @param args.moving the display shows no code: its floor number comes and goes
+   * @param args.text the customer's words, to see which card they mean
    */
-  async lookUp(args: { code?: unknown; segments?: unknown; text?: unknown }) {
+  async lookUp(args: { code?: unknown; segments?: unknown; moving?: boolean; text?: unknown }) {
     const segments = normalizeSegments(args.segments);
-    const codes = codeSpellings(args.code);
-    const or = [...(codes.length ? [{ code: { in: codes } }] : []), ...(segments ? [{ segments }] : [])];
-    const [brands, rows] = await Promise.all([
-      this.publicBrands(),
-      or.length
-        ? this.prisma.faultCode.findMany({
-            where: { ...PUBLIC_CODE, OR: or },
-            orderBy: { code: 'asc' },
-            take: 20,
-            select: {
-              code: true,
-              codeSlug: true,
-              meaningAr: true,
-              meaningEn: true,
-              ...DISPLAY,
-              model: { select: { slug: true, name: true, nameAr: true, version: true, brand: { select: { slug: true, name: true, nameAr: true } } } },
-            },
-          })
-        : [],
-    ]);
+    const brands = await this.publicBrands();
+    // «كود KAS 16»: the brand's name is no part of the code.
+    const said = normalizeCode(args.code);
+    const brand = brands.map((b) => normalizeCode(b.name)).find((n) => n.length > 1 && said.startsWith(n) && /^[ .-]*\d/.test(said.slice(n.length)));
+    const codes = codeSpellings(brand ? said.slice(brand.length).replace(/^[ .-]+/, '') : said);
+    const or = [
+      ...(codes.length ? [{ code: { in: codes } }] : []),
+      ...(segments ? [{ segments }] : []),
+      // The floor number that comes and goes: a code with a note instead of a shape.
+      ...(args.moving ? [{ segments: null, displayNoteAr: { not: null } }] : []),
+    ];
+    const rows = or.length
+      ? await this.prisma.faultCode.findMany({
+          where: { ...PUBLIC_CODE, OR: or },
+          orderBy: { code: 'asc' },
+          take: 20,
+          select: {
+            code: true,
+            codeSlug: true,
+            meaningAr: true,
+            meaningEn: true,
+            ...DISPLAY,
+            model: { select: { slug: true, name: true, nameAr: true, version: true, brand: { select: { slug: true, name: true, nameAr: true } } } },
+          },
+        })
+      : [];
     const boards = brands.flatMap((b) => b.models.map((m) => ({ brand: b, model: m, name: [m.nameAr, b.name, m.nameAr ? null : m.name, m.version].filter(Boolean).join(' ') })));
     const about = boardIn(
       String(args.text ?? ''),

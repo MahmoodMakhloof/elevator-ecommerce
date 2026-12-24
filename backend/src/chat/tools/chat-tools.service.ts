@@ -274,14 +274,17 @@ export class ChatToolsService {
     };
   }
 
-  /** A fault code from the reviewed library, with its page; `codes` is empty when it is not there. */
-  async findFaultCode(args: { code?: unknown; segments?: unknown; text?: unknown; board?: unknown }) {
+  /**
+   * A fault code from the reviewed library, with its page; `codes` is empty when it is not there.
+   * @param args.text the customer's words; @param args.board the card's name as the model took it
+   */
+  async findFaultCode(args: { code?: unknown; segments?: unknown; display?: unknown; text?: unknown; board?: unknown }) {
     if (!this.faults) return { error: 'مكتبة الأكواد مش متاحة دلوقتي' };
     const [found, site] = await Promise.all([
-      this.faults.lookUp({ code: args?.code, segments: args?.segments, text: [args?.text, args?.board].filter(Boolean).join(' ') }),
+      this.faults.lookUp({ code: args?.code, segments: args?.segments, moving: args?.display === 'MOVING', text: [args?.text, args?.board ? `كارت ${String(args.board)}` : ''].filter(Boolean).join(' ') }),
       this.companyCard.getSiteUrl().catch(() => ''),
     ]);
-    return { ...found, codes: found.codes.map(({ path, ...c }) => ({ ...c, page: `${site}${path}` })) };
+    return { ...found, codes: found.codes.map(({ path, ...c }) => ({ ...c, page: `${site}${path}` })), library: `${site}/fault-codes` };
   }
 
   getMaintenanceGuide(args: { slug: string }): MaintenanceGuideEntry | null {

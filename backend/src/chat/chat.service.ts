@@ -35,10 +35,12 @@ import {
   faultBlock,
   foundBlock,
 } from './agent/agent-prompt';
-import { askedFaultCode } from './agent/fault-request';
+import { faultReply, onlyAboutCode, saysWhatWasFound, withoutOwnCauses } from './agent/fault-reply';
+import { askedFaultCode, carriedFault } from './agent/fault-request';
 import { askedPart } from './agent/part-request';
 import { correctionFor, deniesIt, deniesWhatWasFound, dropSentences, hasProblems, isInvented, knownFacts, plainPunctuation, reviewReply, stripForeign } from './agent/reply-guard';
 import { greetingReply } from './agent/greeting';
+import { linksToCards, plainLinks } from './agent/reply-links';
 import { t } from '../i18n/i18n';
 import { AssistantNotesService } from './learning/assistant-notes.service';
 
@@ -263,12 +265,15 @@ export class ChatService {
     // A plain question about a part is looked up before the model is asked: it often answered with a
     // question of its own instead of searching, and the customer saw no product.
     const lastUser = [...params.messages].reverse().find((m) => m.role === 'user');
-    const asked = lastUser?.image ? null : askedPart(lastUser?.text, { first: !summary && params.messages.filter((m) => m.role === 'user').length === 1 });
-    const looked = asked ? await this.tools.partsNamed(asked.phrase).catch(() => [] as ChatPart[]) : [];
-    // A fault code too: its meaning comes from the library, or the model is told it is not there.
-    const fault = lastUser?.image || looked.length ? null : askedFaultCode(lastUser?.text);
-    const faultFound = fault ? await this.tools.findFaultCode(fault).catch(() => null) : null;
+    // A fault code too: its meaning comes from the library, or it is said not to be there.
+    const fault = lastUser?.image ? null : (askedFaultCode(lastUser?.text) ?? carriedFault(params.messages));
+    const faultFound = fault ? await this.tools.findFaultCode({ ...fault }).catch(() => null) : null;
     const inLibrary = faultFound && 'codes' in faultFound ? faultFound : null;
+    const faultAnswer = fault && inLibrary ? faultReply(fault, inLibrary, locale) : null;
+    // Only about the code: the library's words, with no model call.
+    const ready = faultAnswer && onlyAboutCode(lastUser?.text ?? '') ? faultAnswer : null;
+    const asked = lastUser?.image || ready ? null : askedPart(lastUser?.text, { first: !summary && params.messages.filter((m) => m.role === 'user').length === 1 });
+    const looked = asked ? await this.tools.partsNamed(asked.phrase).catch(() => [] as ChatPart[]) : [];
     const system = [
       staticPromptFor(channel),
       SALES_STYLE_RULES,
@@ -305,11 +310,13 @@ export class ChatService {
     // Only a greeting, and nothing said before it: the fixed answer, with no model call.
     const business = params.account?.role === 'TRADER' || params.account?.role === 'CABIN_MANUFACTURER';
     const greeting = params.messages.length === 1 && !summary && !params.messages[0].image ? greetingReply(params.messages[0].text, { locale, business }) : null;
+    /** An answer that is ready before the model is asked. */
+    const fixed = greeting ?? ready?.text ?? null;
 
     let turn: Awaited<ReturnType<LlmService['generate']>>;
     let llmFailed = false;
     try {
-      turn = greeting ? { text: greeting } : await this.llm.generate({ system, history, tools: toolDecls });
+      turn = fixed ? { text: fixed } : await this.llm.generate({ system, history, tools: toolDecls });
     } catch (err) {
       // WhatsApp keeps its own failure handling (hand-over to staff).
       if (channel !== 'web') throw err;
@@ -329,7 +336,7 @@ export class ChatService {
     for (let i = 0; i < MAX_ITERATIONS; i++) {
       if (!turn.toolCalls?.length) {
         // The answer: checked before anyone reads it, and sent back once if it cannot be sent as it is.
-        const problems = turn.text && !greeting ? review(turn.text) : null;
+        const problems = turn.text && !fixed ? review(turn.text) : null;
         if (!problems || !hasProblems(problems) || corrected || Date.now() > deadline) break;
         corrected = true;
         this.logger.warn(
@@ -360,7 +367,8 @@ export class ChatService {
             ? { error: `tool not available on this channel: ${call.name}` }
             : extra && extraNames.has(call.name)
               ? await extra.execute(call.name, call.args).catch(() => ({ error: 'tool failed' }))
-              : await executeTool(this.tools, call.name, call.args);
+              : // Which card a code is on is decided by the customer's words, not only by the model's.
+                await executeTool(this.tools, call.name, call.name === 'find_fault_code' ? { ...call.args, text: lastUserText } : call.args);
         toolData.push(call.args, raw);
         // The model gets a bounded copy; cards/parts/actions read the full result.
         toolResults.push({ name: call.name, id: call.id, response: capToolResult(raw) });
@@ -408,7 +416,23 @@ export class ChatService {
           : stoppedEarly || cards.length
             ? STEP_LIMIT_REPLY[locale]
             : LLM_DOWN_REPLY[locale];
-    const answer = turn.text && !turn.toolCalls?.length ? await this.safeAnswer(turn.text, { review, locale, query: lastUserText, parts, greeting: !!greeting }) : '';
+    let answer = turn.text && !turn.toolCalls?.length ? await this.safeAnswer(turn.text, { review, locale, query: lastUserText, parts, fixed: !!fixed }) : '';
+    let pages = ready?.links ?? [];
+    if (faultAnswer && inLibrary && !fixed) {
+      // A longer message about a code: the model answered it, and may only say what the library says.
+      if (answer && saysWhatWasFound(answer, inLibrary)) answer = withoutOwnCauses(answer) || faultAnswer.text;
+      else {
+        this.logger.warn(`Assistant answer replaced: it is not what the library says about code ${fault?.code || fault?.display}`);
+        answer = faultAnswer.text;
+      }
+      pages = faultAnswer.links;
+    }
+    if (channel === 'web' && !business) {
+      // Montra's pages as cards to tap: an address in the text is only text there.
+      const shownAs = linksToCards([answer, ...pages.map((p) => `[${p.title}](${p.url})`)].filter(Boolean).join('\n'), pages.length || /https?:/.test(answer) ? await this.companyCard.getSiteUrl().catch(() => '') : '', locale);
+      answer = shownAs.text;
+      cards.push(...shownAs.cards.filter((c) => !cards.some((x) => x.kind === 'link' && x.link?.web === c.link?.web)));
+    } else answer = [plainLinks(answer), ...pages.filter((p) => !answer.includes(p.url)).map((p) => p.url)].filter(Boolean).join('\n');
     const reply = sanitizeHtml(answer || fallbackText, {
       allowedTags: ['b', 'i', 'em', 'strong', 'p', 'br', 'ul', 'ol', 'li'],
       allowedAttributes: {},
@@ -444,9 +468,9 @@ export class ChatService {
    */
   private async safeAnswer(
     text: string,
-    ctx: { review: (text: string) => ReturnType<typeof reviewReply>; locale: AgentLocale; query: string; parts: ChatPart[]; greeting: boolean },
+    ctx: { review: (text: string) => ReturnType<typeof reviewReply>; locale: AgentLocale; query: string; parts: ChatPart[]; fixed: boolean },
   ): Promise<string> {
-    if (ctx.greeting) return text;
+    if (ctx.fixed) return text;
     const clean = plainPunctuation(text);
     const problems = ctx.review(clean);
     if (isInvented(problems)) {
