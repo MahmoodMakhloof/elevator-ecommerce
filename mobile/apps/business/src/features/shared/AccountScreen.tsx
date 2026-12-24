@@ -2,7 +2,7 @@
  * OWNER: agent "business-factory-shared" — «حسابي» tab body shared by both modes
  * (docs/UX_IA.md §2): profile header, then titled groups — «نشاطك» (company profile and
  * opening hours, owner only), «حسابك» (notifications, WhatsApp, sign-in phone, settings),
- * «المساعدة» (support, a short tour of the features, trust, invoices, invite, portal) —
+ * «المساعدة» (support, fault codes, a short tour of the features, trust, invoices, invite, portal) —
  * then sign out and account deletion. Work screens live in the other tabs
  * (الصندوق، منتجاتي، الفلوس، الفريق).
  *
@@ -139,6 +139,7 @@ export default function AccountScreen() {
 
   const help: Row[] = [
     { key: 'support', icon: 'chatbubbles-outline', title: t('shared.account.support'), subtitle: t('shared.account.supportHint'), onPress: () => router.push('/account/support') },
+    { key: 'faults', icon: 'hardware-chip-outline', title: t('common.faults.title'), subtitle: t('shared.account.faultsHint'), onPress: () => router.push('/fault-codes') },
     // «ما يمكنك فعله»: the account's features as short scenes, one tap away instead of half the screen.
     ...(showcaseMode ? [{ key: 'tour', icon: 'play' as IconName, title: t('common.motion.biz.title'), subtitle: t(`shared.account.tourHint.${showcaseMode}`), onPress: () => setTour(true) }] : []),
     { key: 'trust', icon: 'shield-checkmark-outline', title: t('common.trust.title'), onPress: () => router.push('/account/trust') },

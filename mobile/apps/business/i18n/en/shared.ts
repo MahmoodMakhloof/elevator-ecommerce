@@ -89,6 +89,7 @@ export const shared = {
     unread: { one: '1 new notification', other: '{count} new notifications' },
     support: 'Support',
     supportHint: 'Support tickets and contact with the Montra team',
+    faultsHint: 'See what the code a customer sends you means',
     whatsapp: 'WhatsApp notifications',
     whatsappLinked: 'Linked',
     whatsappNotLinked: 'Not linked',

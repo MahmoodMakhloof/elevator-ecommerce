@@ -1,3 +1,5 @@
+import { normalizeSearchText } from '../common/arabic-search.util';
+
 /**
  * Pure rules of the fault-code library (growth item 3, docs/FAULT_CODES.md).
  * No Prisma here, so the validation the admin form, the Excel import and the
@@ -8,6 +10,9 @@ export const FAULT_CODE_SOURCES = ['MANUFACTURER_MANUAL', 'VERIFIED_TECHNICIAN']
 export type FaultCodeSourceType = (typeof FAULT_CODE_SOURCES)[number];
 export const FAULT_BRAND_KINDS = ['CONTROL', 'INVERTER'] as const;
 export type FaultBrandKind = (typeof FAULT_BRAND_KINDS)[number];
+/** Groups of a board's codes: safety and doors, travel and limits, power and machine, modes and notices, links between cards. */
+export const FAULT_TOPICS = ['SAFETY', 'TRAVEL', 'POWER', 'NOTICE', 'LINK'] as const;
+export type FaultTopic = (typeof FAULT_TOPICS)[number];
 
 export const LIMITS = {
   code: 40,
@@ -19,6 +24,9 @@ export const LIMITS = {
   listItems: 12,
   listItem: 400,
   related: 12,
+  guides: 4,
+  displayNote: 160,
+  siblings: 200,
   sourceNote: 500,
   sourceUrl: 500,
   importRows: 2000,
@@ -74,6 +82,16 @@ export function toLines(raw: unknown): string[] {
     .slice(0, LIMITS.listItems);
 }
 
+/**
+ * The lit bars of a seven-segment display as letters in order: "f, a b" → "ABF". '' when none is given,
+ * null when it holds anything else (A top, B and C right, D bottom, E and F left, G middle).
+ */
+export function normalizeSegments(raw: unknown): string | null {
+  const text = (Array.isArray(raw) ? raw.join('') : String(raw ?? '')).toUpperCase().replace(/[\s,،+-]/g, '');
+  if (!/^[A-G]*$/.test(text)) return null;
+  return [...new Set(text)].sort().join('');
+}
+
 export function isHttpUrl(raw: string): boolean {
   try {
     const u = new URL(raw);
@@ -91,6 +109,8 @@ export interface FaultCodeInput {
   causesEn?: string[];
   checkStepsAr?: string[];
   checkStepsEn?: string[];
+  segments?: string | null;
+  topic?: string | null;
   sourceType: string;
   sourceNote: string;
   sourceUrl?: string | null;
@@ -102,6 +122,8 @@ export type FaultCodeProblem =
   | 'CODE_NO_SLUG'
   | 'MEANING_REQUIRED'
   | 'MEANING_TOO_LONG'
+  | 'SEGMENTS_INVALID'
+  | 'TOPIC_INVALID'
   | 'SOURCE_TYPE_INVALID'
   | 'SOURCE_NOTE_REQUIRED'
   | 'SOURCE_NOTE_TOO_LONG'
@@ -118,6 +140,8 @@ export function validateFaultCode(input: FaultCodeInput): FaultCodeProblem[] {
   const meaning = String(input.meaningAr ?? '').trim();
   if (!meaning) out.push('MEANING_REQUIRED');
   else if (meaning.length > LIMITS.meaning || String(input.meaningEn ?? '').length > LIMITS.meaning) out.push('MEANING_TOO_LONG');
+  if (normalizeSegments(input.segments) === null) out.push('SEGMENTS_INVALID');
+  if (input.topic && !(FAULT_TOPICS as readonly string[]).includes(input.topic)) out.push('TOPIC_INVALID');
   if (!(FAULT_CODE_SOURCES as readonly string[]).includes(String(input.sourceType ?? ''))) out.push('SOURCE_TYPE_INVALID');
   const note = String(input.sourceNote ?? '').trim();
   if (!note) out.push('SOURCE_NOTE_REQUIRED');
@@ -136,8 +160,12 @@ export const CONTENT_FIELDS = [
   'causesEn',
   'checkStepsAr',
   'checkStepsEn',
+  'segments',
+  'displayNoteAr',
+  'displayNoteEn',
   'relatedItemIds',
   'relatedCategoryIds',
+  'guideSlugs',
   'sourceType',
   'sourceNote',
   'sourceUrl',
@@ -147,6 +175,32 @@ export const CONTENT_FIELDS = [
 /** True when the patch changes anything a reviewer vouched for. */
 export function touchesReviewedContent(before: Record<string, unknown>, patch: Record<string, unknown>): boolean {
   return CONTENT_FIELDS.some((k) => k in patch && patch[k] !== undefined && JSON.stringify(patch[k] ?? null) !== JSON.stringify(before[k] ?? null));
+}
+
+/** One code as people type it: «4» and «04» are the same on a display that counts from 01. */
+export function codeSpellings(raw: unknown): string[] {
+  const code = normalizeCode(raw);
+  if (!/^\d+$/.test(code)) return code ? [code, code.replace(/[ .-]/g, '')].filter((c, i, a) => a.indexOf(c) === i) : [];
+  const bare = code.replace(/^0+(?=\d)/, '');
+  return [...new Set([code, bare, bare.padStart(2, '0')])];
+}
+
+/** Words that name no board by themselves. */
+const BOARD_WORDS = /^(?:ال)?(?:كارت|كارته|كروت|بورد|بورده|كنترول|لوحه|انفرتر|درايف|مصعد|اسانسير|control|card|board|controller|inverter|drive|panel)$/i;
+const AFTER_BOARD = /(?:^| )(?:ال)?(?:كارت|كارته|بورد|بورده|كنترول|لوحه كنترول|لوحه تحكم|انفرتر|درايف) (?:نوع |ماركه |بتاع )?(\p{L}{3,})/gu;
+/** What can follow «كارت» without being its name. */
+const NOT_A_NAME = /^(?:ظاهر|بيظهر|يظهر|طلع|بيطلع|مطلع|جاب|بيجيب|عليه|عليها|مكتوب|كاتب|فيه|فيها|كود|الكود|خطا|بيقول|بيدي|مدي|عندي|واقف|عطلان|مش|دا|ده|دي|اللي|المصعد|الاسانسير|مصعد|اسانسير|كنترول|انفرتر|كارت|بتاعي|عنده|بقي|فجاه|error|fault|code|shows|says)$/i;
+
+/**
+ * Which of the library's boards a sentence is about.
+ * 'NAMED' it says one of them · 'OTHER' it names a card the library does not have · 'UNKNOWN' it names none.
+ */
+export function boardIn(text: string, boards: string[][]): { said: 'NAMED'; index: number } | { said: 'OTHER' | 'UNKNOWN' } {
+  const words = new Set(normalizeSearchText(text).split(' '));
+  const index = boards.findIndex((names) => names.some((n) => normalizeSearchText(n).split(' ').some((w) => w.length >= 2 && !BOARD_WORDS.test(w) && words.has(w))));
+  if (index >= 0) return { said: 'NAMED', index };
+  const named = [...` ${normalizeSearchText(text)}`.matchAll(AFTER_BOARD)].some((m) => !NOT_A_NAME.test(m[1]));
+  return { said: named ? 'OTHER' : 'UNKNOWN' };
 }
 
 /** A JSON column read back as string[] (anything else → []). */
@@ -169,6 +223,25 @@ export function normalizeQuery(raw: unknown): string {
     .slice(0, 60);
 }
 
+/** Words around a code that say nothing about which one: «كود عطل 16 في كارت كاس» is «16» and «كاس». */
+const AROUND_CODE = /^(?:ال|لل|بال)?(?:كود|اكواد|أكواد|عطل|اعطال|أعطال|رقم|خطا|خطأ|ايرور|إيرور|كارت|كارته|كارتة|كروت|في|على|علي|بتاع|error|errors|code|codes|fault|faults|card|on|no|number)$/i;
+
+/**
+ * The words to look for, all of them; the whole query when it is nothing but words around a code. A second
+ * reading joins letters to the number after them: «E 35» is the code E35, while «KAS 16» is a card and a code.
+ */
+export function searchWords(raw: unknown): string[][] {
+  const q = normalizeQuery(raw);
+  if (!q) return [];
+  const words = q
+    .split(/[\s،,؟?:#]+/)
+    .filter((w) => w && !AROUND_CODE.test(w))
+    .slice(0, 5);
+  if (!words.length) return [[q]];
+  const at = words.findIndex((w, i) => /^[a-z]{1,3}$/i.test(w) && /^\d{1,4}$/.test(words[i + 1] ?? ''));
+  return at < 0 ? [words] : [words, [...words.slice(0, at), `${words[at]} ${words[at + 1]}`, ...words.slice(at + 2)]];
+}
+
 // ── Excel import ──────────────────────────────────────────────────────────
 
 /** Column order of the import sheet (and the template). */
@@ -189,6 +262,13 @@ export const IMPORT_COLUMNS = [
   'source_type',
   'source_note',
   'source_url',
+  // Added at the end, so a sheet filled from the older template still reads right.
+  'model_ar',
+  'segments',
+  'display_note_ar',
+  'display_note_en',
+  'topic',
+  'guide_slugs',
 ] as const;
 export type ImportColumn = (typeof IMPORT_COLUMNS)[number];
 export type ImportRaw = Partial<Record<ImportColumn, unknown>>;
@@ -213,6 +293,12 @@ export interface ImportRowParsed {
   sourceType: FaultCodeSourceType;
   sourceNote: string;
   sourceUrl: string | null;
+  modelNameAr: string | null;
+  segments: string | null;
+  displayNoteAr: string | null;
+  displayNoteEn: string | null;
+  topic: FaultTopic | null;
+  guideSlugs: string[];
 }
 
 export type ImportProblem = FaultCodeProblem | 'BRAND_REQUIRED' | 'MODEL_REQUIRED' | 'BRAND_KIND_INVALID' | 'DUPLICATE_IN_FILE';
@@ -236,6 +322,8 @@ export function parseImportRow(raw: ImportRaw): { parsed: ImportRowParsed | null
     sourceType,
     sourceNote: String(raw.source_note ?? ''),
     sourceUrl: String(raw.source_url ?? ''),
+    segments: String(raw.segments ?? ''),
+    topic: cell(raw.topic, 16).toUpperCase(),
   };
   problems.push(...validateFaultCode(input));
   if (problems.length) return { parsed: null, problems };
@@ -264,6 +352,12 @@ export function parseImportRow(raw: ImportRaw): { parsed: ImportRowParsed | null
       sourceType: sourceType as FaultCodeSourceType,
       sourceNote: input.sourceNote.trim(),
       sourceUrl: String(input.sourceUrl ?? '').trim() || null,
+      modelNameAr: cell(raw.model_ar, LIMITS.name) || null,
+      segments: normalizeSegments(input.segments) || null,
+      displayNoteAr: cell(raw.display_note_ar, LIMITS.displayNote) || null,
+      displayNoteEn: cell(raw.display_note_en, LIMITS.displayNote) || null,
+      topic: (input.topic || null) as FaultTopic | null,
+      guideSlugs: toLines(raw.guide_slugs).slice(0, LIMITS.guides),
     },
   };
 }

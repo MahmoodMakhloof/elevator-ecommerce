@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { FaultLearnMore, FaultShell, SectionTitle, withLang } from "@/components/fault-codes/FaultUi";
 import { fetchFaultBrand } from "@/lib/fault-codes/api";
 import { fcCopy } from "@/lib/fault-codes/copy";
+import { boardLabel } from "@/lib/fault-codes/reader";
 import { faultAlternates, faultPath, langOf } from "@/lib/fault-codes/seo";
 
 type Params = Promise<{ brand: string }>;
@@ -49,10 +50,7 @@ export default async function FaultBrandPage({ params, searchParams }: { params:
                 href={withLang(faultPath(brand.slug, m.slug), lang)}
                 className="flex min-h-16 items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-3 hover:bg-surface"
               >
-                <span dir="ltr" className="font-bold">
-                  {m.name}
-                  {m.version ? ` · ${m.version}` : ""}
-                </span>
+                <span className="font-bold">{boardLabel({ brand, model: m }, lang)}</span>
                 <span className="text-sm text-muted-foreground">{t.codes(m.codes)}</span>
               </Link>
             </li>

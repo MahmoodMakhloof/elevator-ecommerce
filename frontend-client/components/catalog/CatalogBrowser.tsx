@@ -20,6 +20,7 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useHeroSearchStore } from "@/lib/store/heroSearch.store";
 import { Slider } from "@/components/ui/slider";
+import { FaultHits } from "@/components/fault-codes/FaultHits";
 import { ProductGrid } from "@/components/product/ProductGrid";
 import { ProductImagePlaceholder } from "@/components/product/ProductImagePlaceholder";
 import { ErrorState } from "@/components/ui/error-state";
@@ -738,6 +739,7 @@ function ItemsContent({
 
         {/* Results */}
         <div className="min-w-0 flex-1">
+          {filters.search ? <FaultHits q={filters.search} noProducts={!loading && !error && total === 0} lang={locale === "en" ? "en" : "ar"} /> : null}
           {loading ? (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
               {Array.from({ length: 9 }).map((_, idx) => (

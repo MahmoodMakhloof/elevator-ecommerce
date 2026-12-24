@@ -51,7 +51,7 @@ export * as businessApi from './api/business';
 export * as trustApi from './api/trust';
 // Fault-code library (growth item 3).
 export * as faultCodesApi from './api/faultCodes';
-export type { FaultCodeDetail, FaultSearchHit, FaultSourceType } from './api/faultCodes';
+export type { FaultBrandSummary, FaultCodeDetail, FaultSearchHit, FaultSourceType } from './api/faultCodes';
 export * as referralApi from './api/referral';
 export * as pilotApi from './api/pilot';
 export * as siteConfigApi from './api/siteConfig';
@@ -163,6 +163,8 @@ export * from './appearance';
 export * from './media';
 export * from './marketChat';
 export * from './charges';
+// FAULT CODES: the display reader, the list and the code page (both apps)
+export * from './faults';
 export { pickDocuments, uploadDocument, guessMime, type PickedDocument, type PickDocumentsOptions, type PickDocumentsResult } from './media/documents';
 export { StorageKeys, getItem, setItem, getJson, setJson } from './storage';
 export { captureAppAttribution, appAttributionPayload, parseAppFirstTouch, type AppFirstTouch } from './attribution';

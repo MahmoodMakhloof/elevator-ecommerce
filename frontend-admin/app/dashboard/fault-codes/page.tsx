@@ -23,6 +23,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { DateText, EmptyState, ErrorState, FilterTabs, LoadingState, PageHeader, Pagination, SearchInput, Section, useConfirm } from "@/components/admin";
+import { SegmentDisplay, SegmentTile } from "@/components/fault-codes/SegmentDisplay";
 import { apiClient } from "@/lib/api/client";
 import {
   errorText,
@@ -41,6 +42,7 @@ import {
   type FaultStatus,
   type ImportReport,
 } from "@/lib/fault-codes";
+import { TOPICS, toggleBar } from "@/lib/fault-codes-reader";
 import { siteOrigin } from "@/lib/site-origin";
 import { useAsync } from "@/lib/use-async";
 
@@ -232,8 +234,13 @@ function CodesList({
             <TableBody>
               {list.data.data.map((c) => (
                 <TableRow key={c.id}>
-                  <TableCell dir="ltr" className="font-mono font-semibold">
-                    {c.code}
+                  <TableCell>
+                    <div className="flex items-center gap-3">
+                      {c.segments || c.displayNoteAr ? <SegmentTile lit={c.segments ?? ""} flashing={!c.segments} label={`شكل الكود ${c.code} على الشاشة`} /> : null}
+                      <span dir="ltr" className="font-mono font-semibold">
+                        {c.code}
+                      </span>
+                    </div>
                   </TableCell>
                   <TableCell>
                     <div className="font-semibold">{c.model.brand.name}</div>
@@ -343,6 +350,11 @@ function CodeForm({ brands, initial, onCancel, onSaved }: { brands: FaultBrand[]
   const [sourceType, setSourceType] = useState<FaultSource>(initial?.sourceType ?? "MANUFACTURER_MANUAL");
   const [sourceNote, setSourceNote] = useState(initial?.sourceNote ?? "");
   const [sourceUrl, setSourceUrl] = useState(initial?.sourceUrl ?? "");
+  const [segments, setSegments] = useState(initial?.segments ?? "");
+  const [noteAr, setNoteAr] = useState(initial?.displayNoteAr ?? "");
+  const [noteEn, setNoteEn] = useState(initial?.displayNoteEn ?? "");
+  const [topic, setTopic] = useState(initial?.topic ?? "");
+  const [guides, setGuides] = useState<string[]>(initial?.guideSlugs ?? []);
   const [items, setItems] = useState<Rel[]>(initial?.relatedItems ?? []);
   const [cats, setCats] = useState<Rel[]>(initial?.relatedCategories ?? []);
   const [busy, setBusy] = useState(false);
@@ -362,6 +374,11 @@ function CodeForm({ brands, initial, onCancel, onSaved }: { brands: FaultBrand[]
       checkStepsEn: textToLines(stepsEn),
       relatedItemIds: items.map((i) => i.id),
       relatedCategoryIds: cats.map((c) => c.id),
+      segments,
+      displayNoteAr: noteAr.trim(),
+      displayNoteEn: noteEn.trim(),
+      topic,
+      guideSlugs: guides,
       sourceType,
       sourceNote: sourceNote.trim(),
       sourceUrl: sourceUrl.trim(),
@@ -404,10 +421,11 @@ function CodeForm({ brands, initial, onCancel, onSaved }: { brands: FaultBrand[]
           </Select>
         </div>
         <div className="space-y-1">
-          <Label htmlFor="fc-code">الكود كما يظهر على الشاشة</Label>
+          <Label htmlFor="fc-code">رقم الكود أو اسمه</Label>
           <Input id="fc-code" dir="ltr" value={code} maxLength={40} onChange={(e) => setCode(e.target.value)} />
         </div>
       </div>
+      <DisplayPicker lit={segments} setLit={setSegments} noteAr={noteAr} setNoteAr={setNoteAr} noteEn={noteEn} setNoteEn={setNoteEn} topic={topic} setTopic={setTopic} />
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1">
           <Label htmlFor="fc-mar">المعنى (عربي، إلزامي)</Label>
@@ -436,6 +454,7 @@ function CodeForm({ brands, initial, onCancel, onSaved }: { brands: FaultBrand[]
       </div>
 
       <RelatedPicker items={items} setItems={setItems} cats={cats} setCats={setCats} />
+      <GuidesPicker guides={guides} setGuides={setGuides} />
 
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="space-y-1">
@@ -471,6 +490,111 @@ function CodeForm({ brands, initial, onCancel, onSaved }: { brands: FaultBrand[]
           حفظ كمسودة
         </Button>
       </DialogFooter>
+    </div>
+  );
+}
+
+const NO_TOPIC = "NONE";
+
+/** What the card's display shows for this code: press the lit bars, exactly as the technician will on the site and in the app. */
+function DisplayPicker({
+  lit,
+  setLit,
+  noteAr,
+  setNoteAr,
+  noteEn,
+  setNoteEn,
+  topic,
+  setTopic,
+}: {
+  lit: string;
+  setLit: (v: string) => void;
+  noteAr: string;
+  setNoteAr: (v: string) => void;
+  noteEn: string;
+  setNoteEn: (v: string) => void;
+  topic: string;
+  setTopic: (v: string) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-4 rounded-lg border border-border p-4 sm:flex-row">
+      <div className="flex shrink-0 flex-col items-center gap-2 rounded-md bg-ink p-3 text-ink-foreground">
+        <SegmentDisplay lit={lit} onToggle={(b) => setLit(toggleBar(lit, b))} label="شكل الكود على الشاشة" barName={(b) => `الخط ${b.ar}`} className="h-40 w-auto" />
+        <button type="button" onClick={() => setLit("")} disabled={!lit} className="focus-ring min-h-9 rounded-md px-3 text-sm font-semibold text-on-ink-muted hover:bg-ink-2 disabled:invisible">
+          مسح
+        </button>
+      </div>
+      <div className="grid flex-1 content-start gap-3 sm:grid-cols-2">
+        <p className="text-sm text-muted-foreground sm:col-span-2">اضغط الخطوط المضيئة كما تظهر على شاشة الكارت. اتركها فارغة إذا كانت الشاشة تعرض الكود نفسه مكتوبًا.</p>
+        <div className="space-y-1">
+          <Label htmlFor="fc-nar">وصف لما يظهر، إن لم يكن شكلًا ثابتًا</Label>
+          <Input id="fc-nar" value={noteAr} maxLength={160} placeholder="مثال: رقم الدور يظهر ويختفي" onChange={(e) => setNoteAr(e.target.value)} />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="fc-nen">What it shows (English)</Label>
+          <Input id="fc-nen" dir="ltr" value={noteEn} maxLength={160} onChange={(e) => setNoteEn(e.target.value)} />
+        </div>
+        <div className="space-y-1">
+          <Label>نوع الكود</Label>
+          <Select value={topic || NO_TOPIC} onValueChange={(v) => setTopic(v === NO_TOPIC ? "" : v)}>
+            <SelectTrigger className="w-full" aria-label="نوع الكود">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NO_TOPIC}>بدون تصنيف</SelectItem>
+              {TOPICS.map((x) => (
+                <SelectItem key={x.id} value={x.id}>
+                  {x.ar}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const MAX_GUIDES = 4;
+
+/** Reviewed maintenance guides on the part the code names; the code's page links to them. */
+function GuidesPicker({ guides, setGuides }: { guides: string[]; setGuides: (v: string[]) => void }) {
+  const [q, setQ] = useState("");
+  const options = useAsync(() => faultCodesApi.options(), []);
+  const all = options.data?.guides ?? [];
+  const title = (slug: string) => all.find((g) => g.slug === slug)?.titleAr ?? slug;
+  const matches = all.filter((g) => !guides.includes(g.slug) && q.trim() && g.titleAr.includes(q.trim())).slice(0, 8);
+  return (
+    <div className="space-y-1">
+      <Label htmlFor="fc-guides">أدلة صيانة مرتبطة (حتى {MAX_GUIDES})</Label>
+      <Input id="fc-guides" value={q} placeholder="ابحث باسم الدليل، مثال: الأبواب" onChange={(e) => setQ(e.target.value)} />
+      {matches.length && guides.length < MAX_GUIDES ? (
+        <div className="flex flex-wrap gap-1">
+          {matches.map((g) => (
+            <Button
+              key={g.slug}
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setGuides([...guides, g.slug]);
+                setQ("");
+              }}
+            >
+              + {g.titleAr}
+            </Button>
+          ))}
+        </div>
+      ) : null}
+      <div className="flex flex-wrap gap-1">
+        {guides.map((slug) => (
+          <Badge key={slug} variant="outline" className="gap-1">
+            {title(slug)}
+            <button type="button" aria-label={`إزالة ${title(slug)}`} className="ms-1" onClick={() => setGuides(guides.filter((x) => x !== slug))}>
+              ×
+            </button>
+          </Badge>
+        ))}
+      </div>
     </div>
   );
 }
@@ -541,14 +665,15 @@ function RelatedPicker({ items, setItems, cats, setCats }: { items: Rel[]; setIt
 
 // ───────────────────────────────────────────────────────── brands & models
 
+const NEW_MODEL: { id: string | null; name: string; nameAr: string; version: string } = { id: null, name: "", nameAr: "", version: "" };
+
 function BrandsPanel({ brands, onChanged }: { brands: FaultBrand[]; onChanged: () => void }) {
   const { confirm, confirmDialog } = useConfirm();
   const [name, setName] = useState("");
   const [nameAr, setNameAr] = useState("");
   const [kind, setKind] = useState<FaultBrandKind>("CONTROL");
   const [modelFor, setModelFor] = useState<string | null>(null);
-  const [modelName, setModelName] = useState("");
-  const [version, setVersion] = useState("");
+  const [model, setModel] = useState(NEW_MODEL);
 
   const act = async (fn: () => Promise<unknown>, ok: string) => {
     try {
@@ -616,7 +741,14 @@ function BrandsPanel({ brands, onChanged }: { brands: FaultBrand[]; onChanged: (
             description={`${KIND_AR[b.kind]} · /fault-codes/${b.slug}`}
             actions={
               <div className="flex gap-2">
-                <Button size="sm" variant="outline" onClick={() => setModelFor(modelFor === b.id ? null : b.id)}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setModel(NEW_MODEL);
+                    setModelFor(modelFor === b.id ? null : b.id);
+                  }}
+                >
                   <Plus className="size-4" /> طراز
                 </Button>
                 <Button
@@ -634,15 +766,17 @@ function BrandsPanel({ brands, onChanged }: { brands: FaultBrand[]; onChanged: (
             }
           >
             {modelFor === b.id ? (
-              <div className="mb-3 grid gap-3 sm:grid-cols-3">
-                <Input dir="ltr" placeholder="اسم الطراز" value={modelName} maxLength={120} onChange={(e) => setModelName(e.target.value)} />
-                <Input dir="ltr" placeholder="الإصدار (اختياري)" value={version} maxLength={60} onChange={(e) => setVersion(e.target.value)} />
+              <div className="mb-3 grid gap-3 sm:grid-cols-4">
+                <Input dir="ltr" aria-label="اسم الطراز" placeholder="اسم الطراز" value={model.name} maxLength={120} onChange={(e) => setModel({ ...model, name: e.target.value })} />
+                <Input aria-label="الاسم الدارج بالعربي" placeholder="الاسم الدارج، مثال: كارت كاس" value={model.nameAr} maxLength={120} onChange={(e) => setModel({ ...model, nameAr: e.target.value })} />
+                <Input dir="ltr" aria-label="الإصدار" placeholder="الإصدار (اختياري)" value={model.version} maxLength={60} onChange={(e) => setModel({ ...model, version: e.target.value })} />
                 <Button
-                  disabled={!modelName.trim()}
+                  disabled={!model.name.trim()}
                   onClick={async () => {
-                    if (await act(() => faultCodesApi.createModel({ brandId: b.id, name: modelName.trim(), version: version.trim() || undefined }), "اتضاف الطراز")) {
-                      setModelName("");
-                      setVersion("");
+                    const body = { name: model.name.trim(), nameAr: model.nameAr.trim(), version: model.version.trim() };
+                    const id = model.id;
+                    if (await act(() => (id ? faultCodesApi.updateModel(id, body) : faultCodesApi.createModel({ brandId: b.id, ...body })), "حُفظ الطراز")) {
+                      setModel(NEW_MODEL);
                       setModelFor(null);
                     }
                   }}
@@ -665,16 +799,31 @@ function BrandsPanel({ brands, onChanged }: { brands: FaultBrand[]; onChanged: (
                 <TableBody>
                   {b.models.map((m) => (
                     <TableRow key={m.id}>
-                      <TableCell dir="ltr">{m.name}</TableCell>
+                      <TableCell>
+                        <bdi>{m.name}</bdi>
+                        {m.nameAr ? <div className="text-xs text-muted-foreground">{m.nameAr}</div> : null}
+                      </TableCell>
                       <TableCell dir="ltr">{m.version ?? "—"}</TableCell>
                       <TableCell>{n(m._count?.codes ?? 0)}</TableCell>
                       <TableCell dir="ltr" className="text-xs text-muted-foreground">
                         /fault-codes/{b.slug}/{m.slug}
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="flex gap-2">
                         <Button
                           size="sm"
                           variant="outline"
+                          aria-label={`تعديل ${m.name}`}
+                          onClick={() => {
+                            setModel({ id: m.id, name: m.name, nameAr: m.nameAr ?? "", version: m.version ?? "" });
+                            setModelFor(b.id);
+                          }}
+                        >
+                          <Pencil className="size-4" />
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          aria-label={`حذف ${m.name}`}
                           disabled={(m._count?.codes ?? 0) > 0}
                           onClick={async () => {
                             const r = await confirm({ title: `حذف الطراز ${m.name}؟`, tone: "destructive", confirmLabel: "حذف" });

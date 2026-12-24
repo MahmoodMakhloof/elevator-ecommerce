@@ -147,6 +147,7 @@ technicians  technicians/[id]?rate=1  technicians/request  technicians/jobs  tec
 support  support/new  support/[id]   support tickets (GET/POST /support/tickets; Account tab + Inbox rows; WhatsApp kept)
 used  used/[id]  used/new?id=  used/mine  used/favorites  used/contacts  used/seller/[id]  used/wanted  used/wanted/new  used/wanted/[id]   USED-MARKET (also in the business app)
 guides  guides/[slug]   GUIDES «دليل الصيانة» (static content from packages/guides via scripts/sync-shared.mjs; TechHome tile + Account «تعلّم» row)
+fault-codes?q=  fault-codes/[brand]/[model]/[code]   FAULT CODES «أكواد الأعطال»: shared screens in packages/core/src/faults (docs/FAULT_CODES.md; also in the business app)
 +native-intent       rewrites storefront app links: /items/<slug> → /shop/item/<slug>, /market/requests[/<id>] → /requests | /request/<id>,
                      /market/rate/<offerId> → /request/offer/<offerId>, /cart/share/<token> → /shop/cart-share/<token>
 ```
@@ -166,6 +167,7 @@ account/{notifications,settings,settlements,whatsapp,link-phone,delete}  account
 trader/products/bulk (bulk pricing; ?add=catalog opens «أضف من كتالوج مونترا»)  trader/coverage (store coverage governorates)
 tenders  tenders/[id]   TENDERS: traders bid on SUPPLY tenders (inbox type filter → full list)
 used/…   USED-MARKET: same routes as the customer app («منتجاتي» → «سوق المستعمل» in every mode)
+fault-codes  fault-codes/[brand]/[model]/[code]   FAULT CODES: the customer app's screens without the request buttons (حسابي → «أكواد الأعطال»)
 +native-intent   rewrites trader-portal links (trader.montralift.com): /market/<id> → /trader/request/<id>, /dashboard/… (README "App links (business app)"),
                  incl. /dashboard/tenders[/<id>] → /tenders[/<id>], /dashboard/used[/<id>] → /used[/<id>]
 trader/request/[id] offer form: optional file (OfferFile → marketApi.uploadMarketFile, ≤ 1)

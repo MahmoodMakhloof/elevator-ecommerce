@@ -18,6 +18,7 @@
  *   https://montralift.com/used/<id|new|mine…>   → /used/<…>  (same routes in the app, incl. seller/<id>, wanted/<id>)
  *   https://montralift.com/support/<id|new>      → /support/<id|new>
  *   https://montralift.com/guides[/<slug>]        → /guides[/<slug>]  (native maintenance guide; Arabic slug, encoded or not)
+ *   https://montralift.com/fault-codes[/<brand>/<model>/<code>] → the same path  (native code page; not claimed as an app link yet)
  *   https://montralift.com/invite/<code>         → /invite  (a friend's invite; _layout keeps the code via captureAppAttribution)
  *
  * Anything else passes through unchanged (montra:// links already use app routes).
@@ -51,6 +52,7 @@ export function appPathForWebPath(webPath: string): string | null {
     if (parts.length === 1) return '/guides';
     if (parts.length === 2 && GUIDE_SLUG.test(parts[1])) return `/guides/${parts[1]}`;
   }
+  if (parts[0] === 'fault-codes') return parts.length === 4 && parts.every((x) => SEGMENT.test(x)) ? `/${parts.join('/')}` : '/fault-codes';
   if (parts[0] === 'requests' && parts.length === 1) return '/requests';
   if (parts[0] === 'market' && parts[1] === 'requests') {
     if (parts.length === 2) return '/requests';

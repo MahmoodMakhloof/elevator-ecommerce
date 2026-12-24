@@ -94,6 +94,7 @@ export const shared = {
     unread: { one: 'إشعار جديد', two: 'إشعاران جديدان', few: '{count} إشعارات جديدة', many: '{count} إشعارًا جديدًا', other: '{count} إشعار جديد' },
     support: 'الدعم',
     supportHint: 'تذاكر الدعم والتواصل مع فريق المنصة',
+    faultsHint: 'اعرف معنى الكود الذي يرسله لك العميل',
     whatsapp: 'إشعارات واتساب',
     whatsappLinked: 'مربوط',
     whatsappNotLinked: 'غير مربوط',

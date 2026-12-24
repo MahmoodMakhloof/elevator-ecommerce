@@ -1,4 +1,5 @@
 import "server-only";
+import type { FaultShape } from "./reader";
 
 /**
  * Server-side reads of the public fault-code library (backend
@@ -31,22 +32,19 @@ export interface FaultBrandSummary {
   nameAr: string | null;
   kind: "CONTROL" | "INVERTER" | string;
   codes: number;
-  models: Array<{ slug: string; name: string; version: string | null; codes: number }>;
+  models: Array<{ slug: string; name: string; nameAr?: string | null; version: string | null; codes: number }>;
 }
 
 export interface FaultModelPage {
   slug: string;
   name: string;
+  nameAr?: string | null;
   version: string | null;
   brand: { slug: string; name: string; nameAr: string | null; kind: string };
-  codes: Array<{ code: string; codeSlug: string; meaningAr: string; meaningEn: string | null }>;
+  codes: FaultShape[];
 }
 
-export interface FaultCodePage {
-  code: string;
-  codeSlug: string;
-  meaningAr: string;
-  meaningEn: string | null;
+export interface FaultCodePage extends FaultShape {
   causesAr: string[];
   causesEn: string[];
   checkStepsAr: string[];
@@ -54,19 +52,17 @@ export interface FaultCodePage {
   source: { type: FaultSource; note: string; url: string | null };
   reviewedAt: string | null;
   updatedAt: string;
-  model: { slug: string; name: string; version: string | null };
+  model: { slug: string; name: string; nameAr?: string | null; version: string | null };
   brand: { slug: string; name: string; nameAr: string | null; kind: string };
+  /** Reviewed maintenance guides on the part the code names. */
+  guides?: Array<{ slug: string; titleAr: string; summaryAr: string }>;
   relatedItems: Array<{ id: string; slug: string | null; name: string; nameAr: string | null; categoryId: string }>;
   relatedCategories: Array<{ id: string; slug: string; name: string; nameAr: string | null }>;
-  siblings: Array<{ code: string; codeSlug: string }>;
+  siblings: FaultShape[];
 }
 
-export interface FaultSearchHit {
-  code: string;
-  codeSlug: string;
-  meaningAr: string;
-  meaningEn: string | null;
-  model: { slug: string; name: string; version: string | null };
+export interface FaultSearchHit extends FaultShape {
+  model: { slug: string; name: string; nameAr?: string | null; version: string | null };
   brand: { slug: string; name: string; nameAr: string | null };
   path: string;
 }

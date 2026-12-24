@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { FaultEmpty, FaultLearnMore, FaultSearchForm, FaultShell, SectionTitle, withLang } from "@/components/fault-codes/FaultUi";
-import { fetchFaultBrands, fetchFaultSearch } from "@/lib/fault-codes/api";
+import { FaultReader } from "@/components/fault-codes/FaultReader";
+import { FaultEmpty, FaultLearnMore, FaultMissing, FaultSearchForm, FaultShell, SectionTitle, withLang } from "@/components/fault-codes/FaultUi";
+import { fetchFaultBrands, fetchFaultModel, fetchFaultSearch } from "@/lib/fault-codes/api";
 import { fcCopy } from "@/lib/fault-codes/copy";
+import { boardLabel } from "@/lib/fault-codes/reader";
 import { faultAlternates, faultPath, langOf } from "@/lib/fault-codes/seo";
 
 type Search = Promise<{ lang?: string; q?: string }>;
@@ -27,14 +29,21 @@ export default async function FaultCodesHome({ searchParams }: { searchParams: S
   const lang = langOf(sp.lang);
   const t = fcCopy(lang);
   const q = String(sp.q ?? "").trim().slice(0, 60);
-  const [brands, hits] = await Promise.all([fetchFaultBrands(), q ? fetchFaultSearch(q) : Promise.resolve([])]);
-  const name = (b: { name: string; nameAr: string | null }) => (lang === "ar" && b.nameAr ? b.nameAr : b.name);
+  const brands = await fetchFaultBrands();
+  const boards = brands.flatMap((brand) => brand.models.map((model) => ({ brand, model })));
+  // The card with the most codes opens here; the others have the same page of their own.
+  const main = [...boards].sort((a, b) => b.model.codes - a.model.codes)[0];
+  const many = boards.length > 1;
+  const [board, hits] = await Promise.all([
+    main ? fetchFaultModel(main.brand.slug, main.model.slug) : null,
+    many && q ? fetchFaultSearch(q) : Promise.resolve([]),
+  ]);
 
   return (
     <FaultShell lang={lang} path={faultPath()} crumbs={[{ label: t.home, href: "/" }, { label: t.library }]} title={t.heroTitle} lead={t.heroLead}>
-      <FaultSearchForm lang={lang} q={q} />
+      {many ? <FaultSearchForm lang={lang} q={q} /> : null}
 
-      {q ? (
+      {many && q ? (
         <section aria-live="polite">
           <SectionTitle>{hits.length ? t.results(hits.length, q) : t.noResults(q)}</SectionTitle>
           {hits.length ? (
@@ -46,8 +55,7 @@ export default async function FaultCodesHome({ searchParams }: { searchParams: S
                       <span dir="ltr" className="font-mono">
                         {h.code}
                       </span>{" "}
-                      · {name(h.brand)} {h.model.name}
-                      {h.model.version ? ` ${h.model.version}` : ""}
+                      · {boardLabel(h, lang)}
                     </span>
                     <span className="line-clamp-2 text-sm text-muted-foreground">{lang === "en" && h.meaningEn ? h.meaningEn : h.meaningAr}</span>
                   </Link>
@@ -58,34 +66,39 @@ export default async function FaultCodesHome({ searchParams }: { searchParams: S
         </section>
       ) : null}
 
-      {brands.length ? (
-        <section>
-          <SectionTitle>{t.brands}</SectionTitle>
-          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {brands.map((b) => (
-              <li key={b.slug} className="rounded-lg border border-border bg-card p-4">
-                <Link href={withLang(faultPath(b.slug), lang)} className="text-lg font-bold hover:underline">
-                  {name(b)}
-                </Link>
-                <p className="text-sm text-muted-foreground">{t.codes(b.codes)}</p>
-                <ul className="mt-2 flex flex-wrap gap-2">
-                  {b.models.map((m) => (
-                    <li key={m.slug}>
+      {board && main ? (
+        <>
+          {many ? (
+            <nav aria-label={t.boards}>
+              <SectionTitle>{t.boards}</SectionTitle>
+              <ul className="flex flex-wrap gap-2">
+                {boards.map((b) => {
+                  const here = b === main;
+                  return (
+                    <li key={`${b.brand.slug}/${b.model.slug}`}>
                       <Link
-                        href={withLang(faultPath(b.slug, m.slug), lang)}
-                        dir="ltr"
-                        className="inline-flex min-h-10 items-center rounded-md border border-border px-3 text-sm hover:bg-surface"
+                        href={withLang(faultPath(b.brand.slug, b.model.slug), lang)}
+                        className={`focus-ring inline-flex min-h-12 items-center gap-2 rounded-md border px-4 text-[15px] font-semibold ${here ? "border-ink bg-ink text-ink-foreground" : "border-border bg-card hover:bg-surface"}`}
                       >
-                        {m.name}
-                        {m.version ? ` ${m.version}` : ""}
+                        {boardLabel(b, lang)}
+                        <span className={`text-[13px] font-normal ${here ? "text-on-ink-muted" : "text-muted-foreground"}`}>{t.codes(b.model.codes)}</span>
                       </Link>
                     </li>
-                  ))}
-                </ul>
-              </li>
-            ))}
-          </ul>
-        </section>
+                  );
+                })}
+              </ul>
+            </nav>
+          ) : null}
+          <FaultReader
+            lang={lang}
+            board={boardLabel(main, lang)}
+            base={faultPath(main.brand.slug, main.model.slug)}
+            codes={board.codes}
+            initialQuery={many ? "" : q}
+            note={many ? t.boardNote : t.onlyBoard(boardLabel(main, lang))}
+          />
+          <FaultMissing lang={lang} />
+        </>
       ) : (
         <FaultEmpty lang={lang} />
       )}

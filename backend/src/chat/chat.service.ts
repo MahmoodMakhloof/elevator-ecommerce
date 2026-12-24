@@ -32,8 +32,10 @@ import {
   UNCLEAR_REPLY,
   agentPromptFor,
   capToolResult,
+  faultBlock,
   foundBlock,
 } from './agent/agent-prompt';
+import { askedFaultCode } from './agent/fault-request';
 import { askedPart } from './agent/part-request';
 import { correctionFor, deniesIt, deniesWhatWasFound, dropSentences, hasProblems, isInvented, knownFacts, plainPunctuation, reviewReply, stripForeign } from './agent/reply-guard';
 import { greetingReply } from './agent/greeting';
@@ -263,6 +265,10 @@ export class ChatService {
     const lastUser = [...params.messages].reverse().find((m) => m.role === 'user');
     const asked = lastUser?.image ? null : askedPart(lastUser?.text, { first: !summary && params.messages.filter((m) => m.role === 'user').length === 1 });
     const looked = asked ? await this.tools.partsNamed(asked.phrase).catch(() => [] as ChatPart[]) : [];
+    // A fault code too: its meaning comes from the library, or the model is told it is not there.
+    const fault = lastUser?.image || looked.length ? null : askedFaultCode(lastUser?.text);
+    const faultFound = fault ? await this.tools.findFaultCode(fault).catch(() => null) : null;
+    const inLibrary = faultFound && 'codes' in faultFound ? faultFound : null;
     const system = [
       staticPromptFor(channel),
       SALES_STYLE_RULES,
@@ -271,6 +277,7 @@ export class ChatService {
       card,
       buildMemoryBlock(summary, recentProducts, siteUrl, previousUserQuestion(history)),
       asked && looked.length ? foundBlock(asked.phrase, looked) : '',
+      fault && inLibrary ? faultBlock(fault.code, inLibrary) : '',
     ]
       .filter(Boolean)
       .join('\n\n');
@@ -288,6 +295,10 @@ export class ChatService {
     if (asked && looked.length) {
       toolData.push(asked, looked);
       toolCallsLog.push({ name: 'search_parts', args: { query: asked.phrase } });
+    }
+    if (fault && inLibrary) {
+      toolData.push(fault, inLibrary);
+      toolCallsLog.push({ name: 'find_fault_code', args: { code: fault.code } });
     }
     const review = (text: string) => reviewReply(text, knownFacts(said, given, toolData));
 
