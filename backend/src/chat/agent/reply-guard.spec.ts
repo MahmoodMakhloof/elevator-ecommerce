@@ -11,6 +11,15 @@ const INVENTED = `لقيت بعض أنواع كالتالي:
 
 أنت بتاع أي ماركة؟`;
 
+/** The same question after the first version of these checks: «جنية» instead of «جنيه» got past them. */
+const INVENTED_AGAIN = `لقيت 3 نماذج من كايلون الأبواب في الكتالوج:
+
+1. **كالون باب دوارة 1200 كجم (موديل 700)** - سعر 1,200 جنية، متوفرة فورًا
+2. **كالون باب سلايد 1000 كجم (موديل 500)** - سعر 950 جنية، متوفرة فورًا
+3. **كالون باب دوارة 1500 كجم (موديل 800)** - سعر 1,500 جنية، متوفرة فورًا
+
+محتاجها بسعة كام؟ 1000 كجم ولا 1200 كجم ولا 1500 كجم؟ 😊`;
+
 const facts = (said: string[] = [], data: unknown[] = [], given: string[] = []) => knownFacts(said, given, data);
 
 describe('reviewReply — another language', () => {
@@ -41,6 +50,11 @@ describe('reviewReply — another language', () => {
 describe('reviewReply — prices', () => {
   it('finds prices no tool returned', () => {
     expect(reviewReply(INVENTED, facts(['عايز كالون باب'])).prices).toEqual([280, 410, 390]);
+  });
+
+  it('finds them however the currency is spelled', () => {
+    expect(reviewReply(INVENTED_AGAIN, facts(['عايز كالون باب'])).prices).toEqual([1200, 950, 1500]);
+    expect(moneyIn('950 جنية، 960 جنيها، 970 جنيهات، ٩٨٠ جنيه، 990ج، 1،200 ج.م، سعر 1300')).toEqual([950, 960, 970, 980, 990, 1200, 1300]);
   });
 
   it('accepts the prices of the catalogue, as numbers or decimals sent as text, in either digits', () => {
@@ -87,6 +101,25 @@ describe('reviewReply — prices', () => {
   });
 });
 
+describe('reviewReply — finds nobody looked for', () => {
+  const claims = (text: string, said = ['عايز كالون'], data: unknown[] = []) => reviewReply(text, facts(said, data)).claims;
+
+  it('does not believe «لقيت» or «متوفر فورًا» before any tool answered', () => {
+    expect(claims('لقيت كالون Kone ممتاز.')).toEqual(['لقيت']);
+    expect(claims('كالون Kone متوفر فورًا.')).toHaveLength(1);
+    expect(claims('It is in stock.')).toHaveLength(1);
+  });
+
+  it('believes it after a tool answered, or later in the conversation', () => {
+    expect(claims('لقيت كالون باب مصري.', ['عايز كالون'], [[{ name: 'كالون باب مصري' }]])).toEqual([]);
+    expect(claims('زي ما قلتلك، لقيت كالون باب مصري.', ['عايز كالون', 'فين؟'])).toEqual([]);
+  });
+
+  it('leaves «مالقيتش», «لو لقيت…» and what is on offer in general', () => {
+    expect(claims('مالقيتش القطعة. لو لقيت الباب مش بيقفل كلّم الفني. الدعم متاح على واتساب، وأقدر أدوّر في الكتالوج.')).toEqual([]);
+  });
+});
+
 describe('reviewReply — dialect', () => {
   it('finds Gulf words, unless the customer used them', () => {
     const text = 'قولي شنو اللي يهمك؟ تبغى السعر؟';
@@ -103,12 +136,12 @@ describe('reviewReply — dialect', () => {
 
 describe('correctionFor', () => {
   it('names what is wrong in the language of the answer, and sends price questions to the catalogue', () => {
-    const ar = correctionFor({ foreign: ['告诉我'], prices: [280], dialect: ['شنو'] }, INVENTED);
+    const ar = correctionFor({ foreign: ['告诉我'], prices: [280], claims: ['لقيت'], dialect: ['شنو'] }, INVENTED);
     expect(ar).toContain('告诉我');
     expect(ar).toContain('280');
     expect(ar).toContain('شنو');
     expect(ar).toContain('search_parts');
-    const en = correctionFor({ foreign: ['电机'], prices: [], dialect: [] }, 'The motor is a 电机.');
+    const en = correctionFor({ foreign: ['电机'], prices: [], claims: [], dialect: [] }, 'The motor is a 电机.');
     expect(en).toContain('English only');
   });
 });

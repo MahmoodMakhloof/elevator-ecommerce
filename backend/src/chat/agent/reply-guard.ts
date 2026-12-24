@@ -10,6 +10,7 @@
  *             this conversation (Greek passes: Ω, µ, φ are units and symbols)
  *  - prices   money that is in no tool result, not in the company card and was
  *             not said in the conversation
+ *  - claims   «لقيت…», «متوفر فورًا» when nothing was looked up yet
  *  - dialect  Gulf words the customer did not use (worth one rewrite, never removed)
  *
  * chat.service.ts asks the model once to correct itself, then takes out what is
@@ -27,11 +28,14 @@ export interface KnownFacts {
   percents: readonly number[];
   /** The customer wrote an amount in words («عشرين ألف»): amounts cannot be compared. */
   amountsInWords: boolean;
+  /** A tool answered this turn, or there is an earlier answer to go back to. */
+  lookedUp: boolean;
 }
 
 export interface ReplyProblems {
   foreign: string[];
   prices: number[];
+  claims: string[];
   dialect: string[];
 }
 
@@ -39,26 +43,29 @@ const FOREIGN = /(?:(?=\p{L})[^\p{Script=Arabic}\p{Script=Latin}\p{Script=Greek}
 const GULF =
   /(?<!\p{L})(?:شنو|شنهو|وش|ويش|إيش|ايش|إش|أبغى|ابغى|ابغي|تبغى|تبغي|يبغى|الحين|دحين|حياك|حياكم|وغلا|شلون|شلونك|تشتي|هسه|هسة)(?!\p{L})/gu;
 
+/** «لو لقيت الباب…» is about the customer, not a find. */
+const CLAIM = /(?<!\p{L}|(?:لو|إذا|اذا|لما)\s+)(?:لقيت|لقينا|متوفرة? (?:فور|حالي|في \d)\p{L}*|in stock)(?!\p{L})/giu;
+
 const NUM = String.raw`(\d[\d,]*(?:\.\d+)?)(?![\d,.]*\d)`;
 const SCALE = String.raw`(?:\s*(ألف|الف|آلاف|الاف|مليون|ملايين)(?!\p{L}))?`;
-const CURRENCY = String.raw`(?:ج\s?\.\s?م|جنيه|ج(?!\p{L})|EGP|L\.?E(?![A-Za-z])|ريال|دولار|USD|SAR|\$)`;
+const CURRENCY = String.raw`(?:ج\s?\.\s?م|جني[هةا]|ج(?!\p{L})|EGP|L\.?E(?![A-Za-z])|ريال|دولار|USD|SAR|\$)`;
 /** After «السعر: 12 …» these make the number a quantity, not money. */
 const UNIT = String.raw`(?:%|٪|يوم|أيام|ايام|أسبوع|شهر|سنة|ساعة|ساعات|حصان|كيلو|كجم|راكب|ركاب|فرد|أفراد|دور|أدوار|متر|مم|سم|قطع|عرض|عروض|تاجر|تجار|HP|kW|kg|mm)`;
 const NUMBERS = new RegExp(`${NUM}${SCALE}`, 'gu');
 const MONEY = new RegExp(`${NUM}${SCALE}\\s*${CURRENCY}`, 'giu');
 const MONEY_BEFORE = new RegExp(`(?:EGP|\\$)\\s*${NUM}${SCALE}`, 'giu');
-const PRICED = new RegExp(`(?:السعر|سعره|سعرها|بسعر|التكلفة|price)[^\\d\\n]{0,12}${NUM}${SCALE}(?!\\s*${UNIT})`, 'giu');
+const PRICED = new RegExp(`(?:السعر|سعر|سعره|سعرها|بسعر|التكلفة|price)[^\\d\\n]{0,12}${NUM}${SCALE}(?!\\s*${UNIT})`, 'giu');
 const AMOUNT_WORDS = /(?<!\p{L}|\d\s*)(?:ألف|الف|ألفين|الفين|آلاف|الاف|مليون|(?:تلت|ربع|خمس|ست|سبع|تمن|تسع)ميت?[ةه]?)(?!\p{L})/u;
 const PERCENT = /(\d+(?:\.\d+)?)\s*[%٪]/g;
 const PRICE_KEY = /price|total|amount|cost|fee|deposit|balance|budget/i;
 const PERCENT_KEY = /percent|pct|rate/i;
 
-/** Eastern digits and separators as Latin ones, so «٢٨٠» and «280» are the same number. */
+/** Eastern digits and separators as Latin ones, so «٢٨٠» and «280», «1،200» and «1,200» are the same number. */
 const latinDigits = (s: string): string =>
   s
     .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
     .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
-    .replace(/\u066C/g, ',')
+    .replace(/\u066C|(?<=\d)،(?=\d{3}(?!\d))/g, ',')
     .replace(/\u066B/g, '.');
 
 const scaled = (raw: string, scale?: string): number => {
@@ -108,7 +115,14 @@ export function knownFacts(said: string[], given: string[], data: unknown[]): Kn
   const percents = [...text.matchAll(PERCENT)].map((m) => Number(m[1]));
   data.forEach((d) => readData(d, '', prices, percents));
   const unique = (list: number[]) => [...new Set(list)].filter((n) => n > 0);
-  return { text, numbers, prices: unique(prices), percents: unique(percents), amountsInWords: said.some((s) => AMOUNT_WORDS.test(s)) };
+  return {
+    text,
+    numbers,
+    prices: unique(prices),
+    percents: unique(percents),
+    amountsInWords: said.some((s) => AMOUNT_WORDS.test(s)),
+    lookedUp: data.length > 0 || said.length > 1,
+  };
 }
 
 /**
@@ -136,24 +150,28 @@ export function reviewReply(reply: string, facts: KnownFacts): ReplyProblems {
   return {
     foreign: unique(reply.matchAll(FOREIGN)),
     prices: facts.amountsInWords ? [] : moneyIn(reply).filter((a) => !isKnownAmount(a, facts)),
+    claims: facts.lookedUp ? [] : unique(reply.matchAll(CLAIM)),
     dialect: unique(reply.matchAll(GULF)),
   };
 }
 
-export const hasProblems = (p: ReplyProblems): boolean => p.foreign.length + p.prices.length + p.dialect.length > 0;
+export const hasProblems = (p: ReplyProblems): boolean => p.foreign.length + p.prices.length + p.claims.length + p.dialect.length > 0;
+
+/** Products, prices or stock that came from nowhere. */
+export const isInvented = (p: ReplyProblems): boolean => p.prices.length + p.claims.length > 0;
 
 /** The one correction the model gets: what is wrong and what to do instead, in the language of its answer. */
 export function correctionFor(p: ReplyProblems, reply: string): string {
   if (!/\p{Script=Arabic}/u.test(reply)) {
     const out = ['[System note] Your last answer cannot be sent.'];
     if (p.foreign.length) out.push(`It has words in another language (${p.foreign.join(', ')}): write it again in English only.`);
-    if (p.prices.length) out.push(`It has prices that no tool returned (${p.prices.join(', ')}). Never write a product or a price of your own: call search_parts first; with no result, say so in one line and offer to ask the traders for a price.`);
+    if (isInvented(p)) out.push(`It has products or prices that no tool returned (${[...p.prices, ...p.claims].join(', ')}). Never write a product or a price of your own: call search_parts first; with no result, say so in one line and offer to ask the traders for a price.`);
     return [...out, 'Send only the new answer, with no apology and no mention of this note.'].join(' ');
   }
   const out = ['[ملاحظة من النظام] ردك اللي فات مش هينفع يتبعت.'];
   if (p.foreign.length) out.push(`فيه كلام بلغة تانية (${p.foreign.join('، ')}): اكتبه تاني كله بالعامية المصرية.`);
   if (p.dialect.length) out.push(`فيه كلام مش مصري (${p.dialect.join('، ')}): قوله زي ما المصريين بيقولوه.`);
-  if (p.prices.length) out.push(`فيه أسعار مارجعتش من أي أداة (${p.prices.join('، ')}). ماتكتبش منتج ولا سعر من عندك: نادِ search_parts الأول، ولو مفيش نتيجة قول كده في سطر واعرض تطلب عرض سعر من التجار.`);
+  if (isInvented(p)) out.push(`فيه منتجات أو أسعار مارجعتش من أي أداة (${[...p.prices, ...p.claims].join('، ')}). ماتكتبش منتج ولا سعر من عندك: نادِ search_parts الأول، ولو مفيش نتيجة قول كده في سطر واعرض تطلب عرض سعر من التجار.`);
   return [...out, 'ابعت الرد الجديد بس، من غير اعتذار ومن غير ما تذكر الملاحظة دي.'].join(' ');
 }
 
