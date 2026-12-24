@@ -34,7 +34,7 @@ test("quick edit: add a catalog category, price items, warnings for half-filled 
   const picker = page.getByRole("dialog", { name: "أضف كتالوج مونترا للتعديل" });
   await expect(picker).toBeVisible({ timeout: 30_000 });
   await picker.getByRole("listitem").first().getByRole("checkbox").check();
-  await picker.getByRole("button", { name: /^إضافة [0-9٠-٩]+ صنف$/ }).click();
+  await picker.getByRole("button", { name: /^إضافة (صنف واحد|صنفين|[0-9]+ (أصناف|صنفًا|صنف))$/ }).click();
   await expect(picker).toBeHidden();
   await expect(page.getByRole("heading", { level: 1, name: "وضع التعديل السريع" })).toBeVisible();
 
@@ -61,8 +61,8 @@ test("quick edit: add a catalog category, price items, warnings for half-filled 
   await stocks.nth(0).fill("٧");
   await stocks.nth(1).fill("4");
   await prices.nth(2).fill("90");
-  await expect(page.getByText(/صنف كتبت مخزونه بدون سعر/)).toBeVisible();
-  await expect(page.getByText(/لها سعر بدون مخزون/)).toBeVisible();
+  await expect(page.getByText(/كتبت مخزونًا بدون سعر في صنف واحد/)).toBeVisible();
+  await expect(page.getByText(/كتبت سعرًا بدون مخزون في صنف واحد/)).toBeVisible();
 
   // A bad number blocks saving until fixed.
   await prices.nth(3).fill("abc");
@@ -73,8 +73,8 @@ test("quick edit: add a catalog category, price items, warnings for half-filled 
   await page.getByRole("button", { name: `حفظ ${n(2)}`, exact: true }).click();
   const confirm = page.getByRole("alertdialog").or(page.getByRole("dialog")).filter({ hasText: "هل تريد حفظ التعديلات؟" });
   await expect(confirm).toBeVisible();
-  await expect(confirm.getByText(`${n(2)} منتج جديد`)).toBeVisible();
-  await expect(confirm.getByText(`${n(1)} منتج سيُحفظ بمخزون 0`)).toBeVisible();
+  await expect(confirm.getByText("منتجان جديدان")).toBeVisible();
+  await expect(confirm.getByText(`منتجات ستُحفظ بمخزون 0: ${n(1)}`)).toBeVisible();
   await confirm.getByRole("button", { name: "حفظ", exact: true }).click();
   await expect(page.getByText(/^تم الحفظ: منتجان جديدان/)).toBeVisible({ timeout: 30_000 });
 
@@ -91,7 +91,7 @@ test("quick edit: add a catalog category, price items, warnings for half-filled 
   await page.goto(`${TRADER_URL}/dashboard/listings`);
   await expect(page.getByRole("link", { name: "عدّل الأسعار والمخزون" })).toBeVisible();
   const section = page.getByRole("region").filter({ has: page.getByRole("heading", { level: 2 }) }).first();
-  await expect(section.getByRole("heading", { level: 2 })).toContainText(`${n(2)} منتج`);
+  await expect(section.getByRole("heading", { level: 2 })).toContainText("منتجان");
 
   // Adding a single product: the Arabic description shows under the chosen item's name.
   const available = await ok<any[]>(me.api.get("supplier/listings/available-items"), "available items");
