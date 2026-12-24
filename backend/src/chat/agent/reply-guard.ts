@@ -13,6 +13,9 @@
  *  - claims   «لقيت…», «متوفر فورًا» when nothing was looked up yet
  *  - dialect  Gulf words the customer did not use (worth one rewrite, never removed)
  *
+ * And one more, seen the same day: «مافيش واير 8 مم في الكتالوج» right after the search found one
+ * (deniesWhatWasFound). The customer then gets the matches themselves.
+ *
  * chat.service.ts asks the model once to correct itself, then takes out what is
  * still wrong. Pure: no model, no database (spec: reply-guard.spec.ts).
  */
@@ -153,6 +156,26 @@ export function reviewReply(reply: string, facts: KnownFacts): ReplyProblems {
     claims: facts.lookedUp ? [] : unique(reply.matchAll(CLAIM)),
     dialect: unique(reply.matchAll(GULF)),
   };
+}
+
+/** The shop does not have it. «مفيش مشكلة», «مفيش رسوم» or «السعر مش متوفر» (a part sold on request) is not that. */
+const NOT_THE_PART = String.raw`(?:أي\s+)?(?:ال)?(?:سعر|أسعار|اسعار|رسوم|مشكل|شحن|توصيل|ضمان|خصم|مانع|داعي|فرق|عرض|عروض)`;
+const DENIAL = new RegExp(
+  [
+    String.raw`(?<!\p{L})(?:ما?فيش|لا يوجد|لا توجد)(?!\p{L}|\s+${NOT_THE_PART})[^.!؟?\n]{0,60}(?:كتالوج|متجر|متاح|متوفر|عندنا|حالي|دلوقتي|مخزون|بالظبط|بالضبط)`,
+    String.raw`(?<!\p{L}|${NOT_THE_PART}\p{L}*\s+)(?:مش|غير) (?:موجود|متوفر|متاح)`,
+    String.raw`(?<!\p{L})(?:ما?عندناش|مش عندنا|ليس لدينا|مش لاقي|ملقيتش|مالقيتش|لم أجد)(?!\p{L})`,
+    String.raw`\b(?:not available|out of catalogue|(?:do not|don't) have|(?:could not|couldn't|did not|didn't) find|no (?:exact )?match)`,
+  ].join('|'),
+  'iu',
+);
+
+/** The answer says there is nothing, although the search found parts, and names none of them. */
+export function deniesWhatWasFound(reply: string, found: ReadonlyArray<{ name?: string | null; nameAr?: string | null; price?: number | null }>): boolean {
+  if (!found.length || !DENIAL.test(reply)) return false;
+  const prices = moneyIn(reply);
+  const named = (n?: string | null) => !!n && reply.includes(n);
+  return !found.some((p) => named(p.nameAr) || named(p.name) || (!!p.price && prices.includes(Number(p.price))));
 }
 
 export const hasProblems = (p: ReplyProblems): boolean => p.foreign.length + p.prices.length + p.claims.length + p.dialect.length > 0;

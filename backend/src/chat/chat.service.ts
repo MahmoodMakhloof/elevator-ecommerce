@@ -33,7 +33,7 @@ import {
   agentPromptFor,
   capToolResult,
 } from './agent/agent-prompt';
-import { correctionFor, dropSentences, hasProblems, isInvented, knownFacts, plainPunctuation, reviewReply, stripForeign } from './agent/reply-guard';
+import { correctionFor, deniesWhatWasFound, dropSentences, hasProblems, isInvented, knownFacts, plainPunctuation, reviewReply, stripForeign } from './agent/reply-guard';
 import { greetingReply } from './agent/greeting';
 import { t } from '../i18n/i18n';
 import { AssistantNotesService } from './learning/assistant-notes.service';
@@ -425,6 +425,10 @@ export class ChatService {
         ctx.parts.push(...(found ?? []));
       }
       return PRICE_UNSURE_REPLY[ctx.locale][ctx.parts.length ? 'found' : 'none'];
+    }
+    if (deniesWhatWasFound(clean, ctx.parts)) {
+      this.logger.warn(`Assistant answer replaced: it denied ${ctx.parts.length} found part(s)`);
+      return PRICE_UNSURE_REPLY[ctx.locale].found;
     }
     return dropSentences(clean, problems.foreign) || UNCLEAR_REPLY[ctx.locale];
   }
