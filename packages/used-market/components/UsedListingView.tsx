@@ -268,7 +268,7 @@ export function UsedListingView({ id, initial }: { id: string; initial?: Listing
               </div>
             )}
           </div>
-          {l.safetyCritical ? <SafetyNotice /> : null}
+          {l.safetyCritical ? <SafetyNotice documents={l.documentsCount} /> : null}
         </div>
       </div>
 

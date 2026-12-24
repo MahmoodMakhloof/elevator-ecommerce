@@ -240,13 +240,14 @@ export function UsedLinks({ links }: { links: Array<{ key: string; icon: IconNam
   );
 }
 
-export function SafetyNotice() {
+/** `documents`: how many files the seller uploaded. Montra may only say it reviewed what is there. */
+export function SafetyNotice({ documents }: { documents: number }) {
   const { t } = useI18n();
   const theme = useTheme();
   return (
     <View style={[styles.notice, { backgroundColor: theme.colors.warningSoft, borderRadius: theme.radius.md }]}>
       <Text variant="bodyStrong" tone="warning">{t('used.listing.safetyTitle')}</Text>
-      <Text variant="caption">{t('used.listing.safetyBody')}</Text>
+      <Text variant="caption">{`${t('used.listing.safetyBody')} ${t(documents ? 'used.listing.safetyReviewed' : 'used.listing.safetyNoDocuments')}`}</Text>
     </View>
   );
 }

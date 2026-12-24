@@ -6,7 +6,7 @@ Status: **needs lawyer review**. Written as plain business wording, not legal ad
 | --- | --- | --- |
 | Technician request page and job offers (web) | «مونترا ليست طرفًا في الاتفاق بينك وبين الفني أو الشركة. اتفقا كتابةً على السعر والضمان، ويجب أن يتم أي عمل على المصعد وفق اشتراطات السلامة والأكواد المحلية وبواسطة فني مؤهل.» | `frontend-client/components/legal/SafetyDisclaimer.tsx` (`ProviderDisclaimer`) |
 | Used listing (web, existing) | «مونترا ليست طرفًا في البيع. افحص القطعة بنفسك قبل الدفع…» | `packages/used-market/components/kit.tsx` (`Disclaimer`) |
-| Used safety part (web, existing) | «قطع الأمان تؤثر مباشرة في سلامة الركاب. لا تركّبها إلا بعد فحصها واعتمادها…» | `packages/used-market/components/kit.tsx` (`SafetyNotice`) |
+| Used safety part (web and both apps) | «قطع الأمان تؤثر مباشرة في سلامة الركاب. لا تركّبها إلا بعد فحصها واعتمادها…», then «راجعت مونترا المستندات المرفوعة فقط…» only when the seller uploaded some, otherwise «لم يرفع البائع شهادة فحص، ولا تضمن مونترا حالة القطعة.» | `packages/used-market/components/kit.tsx` (`SafetyNotice`), `mobile/apps/*/i18n/*/used.ts` |
 | Terms section 4 | Montra does not install/maintain; direct deals are between the parties | `frontend-client/app/terms/TermsContent.tsx` |
 
 ## Safety-critical used parts

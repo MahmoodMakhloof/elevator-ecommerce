@@ -156,7 +156,7 @@ export default function UsedListingScreen() {
             </View>
           ) : null}
         </View>
-        {l.safetyCritical ? <SafetyNotice /> : null}
+        {l.safetyCritical ? <SafetyNotice documents={l.documentsCount} /> : null}
 
         {l.isMine ? (
           <Card style={styles.card}>
