@@ -86,6 +86,19 @@ export const TOOL_DECLARATIONS: ToolDeclaration[] = [
     },
   },
   {
+    name: 'find_fault_code',
+    description:
+      'معنى كود عطل ظاهر على كارت الكنترول أو الانفرتر، من مكتبة الأكواد المراجَعة. نادِها أول ما العميل يكتب كود أو يوصف الشكل المنوّر على الشاشة أو يبعت صورتها. قول المعنى زي ما رجع بالنص مع اسم الكارت ورابط page. لو codes فاضية قول إن الكود مش في المكتبة لسه واسأل عن اسم الكارت: ماتقولش معنى كود من عندك أبدًا، لأن نفس الرقم معناه يختلف من كارت لكارت.',
+    parameters: {
+      type: 'object',
+      properties: {
+        code: { type: 'string', description: 'الكود زي ما هو مكتوب، مثل: 16 أو E35' },
+        segments: { type: 'string', description: 'لو الظاهر شكل مش رقم: حروف الشرط المنوّرة (A فوق، B يمين فوق، C يمين تحت، D تحت، E شمال تحت، F شمال فوق، G النص)، مثل: ABF' },
+        board: { type: 'string', description: 'اسم الكارت أو الانفرتر زي ما العميل قاله' },
+      },
+    },
+  },
+  {
     name: 'estimate_lift_size',
     description:
       'لما العميل مش عارف المقاس (قدرة الماكينة بالحصان، الحمولة، السرعة): اسأله عدد الأدوار وعدد الركاب، وهي ترجّع تقدير تقريبي (حمولة، سرعة، قدرة بالحصان) تختار بيه من الكتالوج. التقدير يأكده الفني.',
@@ -131,6 +144,8 @@ export async function executeTool(
       return tools.getCompanyInfo(args);
     case 'get_part_knowledge':
       return tools.getPartKnowledge(args);
+    case 'find_fault_code':
+      return tools.findFaultCode(args);
     case 'estimate_lift_size':
       return tools.estimateLiftSize(args);
     case 'note_learning':

@@ -6398,6 +6398,7 @@ model FaultCodeModel {
   brandId   String
   slug      String   @db.VarChar(80)
   name      String   @db.VarChar(120)
+  nameAr    String?  @db.VarChar(120)
   version   String?  @db.VarChar(60)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -6423,8 +6424,17 @@ model FaultCode {
   causesEn           Json?
   checkStepsAr       Json?
   checkStepsEn       Json?
+  /// The lit bars of a seven-segment display, A to G in order («ABF»); null when the display shows the code itself.
+  segments           String?         @db.VarChar(8)
+  /// What the display shows when it is not a fixed shape («رقم الدور يظهر ويختفي»).
+  displayNoteAr      String?         @db.VarChar(160)
+  displayNoteEn      String?         @db.VarChar(160)
+  /// SAFETY | TRAVEL | POWER | NOTICE | LINK (fault-codes.rules.ts): groups the list for a technician.
+  topic              String?         @db.VarChar(16)
   relatedItemIds     Json?
   relatedCategoryIds Json?
+  /// Slugs of the reviewed maintenance guides that help check it.
+  guideSlugs         Json?
   sourceType         FaultCodeSource
   /// Which manual (title, page) or which verified technician reviewed it. Required.
   sourceNote         String          @db.VarChar(500)

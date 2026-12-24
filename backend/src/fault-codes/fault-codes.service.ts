@@ -3,6 +3,7 @@ import * as XLSX from 'xlsx';
 import { PrismaService } from '../prisma/prisma.service';
 import { readWorkbookSafely } from '../excel/excel.service';
 import { guardFormula } from '../common/export/spreadsheet-safe';
+import { MAINTENANCE_GUIDES } from '../chat/knowledge/maintenance-guides.generated';
 import {
   CreateFaultBrandDto,
   CreateFaultModelDto,
@@ -18,14 +19,18 @@ import {
   ImportProblem,
   ImportRaw,
   ImportRowParsed,
+  FAULT_TOPICS,
   LIMITS,
   RESERVED_BRAND_SLUGS,
+  boardIn,
+  codeSpellings,
   codeToSlug,
   jsonIds,
   jsonLines,
   markDuplicates,
   normalizeCode,
   normalizeQuery,
+  normalizeSegments,
   parseImportRow,
   toLines,
   toSlug,
@@ -39,6 +44,12 @@ const DRAFT = 'DRAFT' as const;
 /** Public pages only ever see reviewed codes. */
 const PUBLIC_CODE = { status: REVIEWED } as const;
 
+/** What the board shows for a code: the bars, or a note when it is not a fixed shape. */
+const DISPLAY = { segments: true, displayNoteAr: true, displayNoteEn: true, topic: true } as const;
+
+const GUIDES = new Map(MAINTENANCE_GUIDES.map((g) => [g.slug, g]));
+const knownGuides = (v: unknown): string[] => jsonLines(v).filter((s) => GUIDES.has(s)).slice(0, LIMITS.guides);
+
 function isUniqueViolation(e: unknown): boolean {
   return typeof e === 'object' && e !== null && (e as { code?: string }).code === 'P2002';
 }
@@ -50,7 +61,7 @@ export interface ImportReportRow {
   code: string;
   /** CREATE = new draft, UPDATE = existing draft overwritten, SKIP_REVIEWED = already reviewed (edit it by hand), ERROR. */
   action: 'CREATE' | 'UPDATE' | 'SKIP_REVIEWED' | 'ERROR';
-  problems: Array<ImportProblem | 'ITEM_NOT_FOUND' | 'CATEGORY_NOT_FOUND'>;
+  problems: Array<ImportProblem | 'ITEM_NOT_FOUND' | 'CATEGORY_NOT_FOUND' | 'GUIDE_NOT_FOUND'>;
   newBrand?: boolean;
   newModel?: boolean;
 }
@@ -84,7 +95,7 @@ export class FaultCodesService {
         models: {
           where: { codes: { some: PUBLIC_CODE } },
           orderBy: { name: 'asc' },
-          select: { slug: true, name: true, version: true, _count: { select: { codes: { where: PUBLIC_CODE } } } },
+          select: { slug: true, name: true, nameAr: true, version: true, _count: { select: { codes: { where: PUBLIC_CODE } } } },
         },
       },
     });
@@ -93,7 +104,7 @@ export class FaultCodesService {
       name: b.name,
       nameAr: b.nameAr,
       kind: b.kind,
-      models: b.models.map((m) => ({ slug: m.slug, name: m.name, version: m.version, codes: m._count.codes })),
+      models: b.models.map((m) => ({ slug: m.slug, name: m.name, nameAr: m.nameAr, version: m.version, codes: m._count.codes })),
       codes: b.models.reduce((n, m) => n + m._count.codes, 0),
     }));
   }
@@ -111,12 +122,13 @@ export class FaultCodesService {
       select: {
         slug: true,
         name: true,
+        nameAr: true,
         version: true,
         brand: { select: { slug: true, name: true, nameAr: true, kind: true } },
         codes: {
           where: PUBLIC_CODE,
           orderBy: { code: 'asc' },
-          select: { code: true, codeSlug: true, meaningAr: true, meaningEn: true },
+          select: { code: true, codeSlug: true, meaningAr: true, meaningEn: true, ...DISPLAY },
         },
       },
     });
@@ -136,15 +148,17 @@ export class FaultCodesService {
         causesEn: true,
         checkStepsAr: true,
         checkStepsEn: true,
+        ...DISPLAY,
         relatedItemIds: true,
         relatedCategoryIds: true,
+        guideSlugs: true,
         sourceType: true,
         sourceNote: true,
         sourceUrl: true,
         reviewedAt: true,
         updatedAt: true,
         model: {
-          select: { slug: true, name: true, version: true, brand: { select: { slug: true, name: true, nameAr: true, kind: true } } },
+          select: { slug: true, name: true, nameAr: true, version: true, brand: { select: { slug: true, name: true, nameAr: true, kind: true } } },
         },
       },
     });
@@ -155,8 +169,8 @@ export class FaultCodesService {
       this.prisma.faultCode.findMany({
         where: { ...PUBLIC_CODE, model: { slug: modelSlug, brand: { slug: brandSlug } }, NOT: { codeSlug } },
         orderBy: { code: 'asc' },
-        take: 12,
-        select: { code: true, codeSlug: true },
+        take: LIMITS.siblings,
+        select: { code: true, codeSlug: true, meaningAr: true, meaningEn: true, ...DISPLAY },
       }),
     ]);
     return {
@@ -168,14 +182,23 @@ export class FaultCodesService {
       causesEn: jsonLines(row.causesEn),
       checkStepsAr: jsonLines(row.checkStepsAr),
       checkStepsEn: jsonLines(row.checkStepsEn),
+      segments: row.segments,
+      displayNoteAr: row.displayNoteAr,
+      displayNoteEn: row.displayNoteEn,
+      topic: row.topic,
       // The reviewer's identity stays private; only the kind of source and its note are shown.
       source: { type: row.sourceType, note: row.sourceNote, url: row.sourceUrl },
       reviewedAt: row.reviewedAt,
       updatedAt: row.updatedAt,
-      model: { slug: row.model.slug, name: row.model.name, version: row.model.version },
+      model: { slug: row.model.slug, name: row.model.name, nameAr: row.model.nameAr, version: row.model.version },
       brand: row.model.brand,
       relatedItems: items,
       relatedCategories: categories,
+      // Reviewed general guides on the part the code names, not the maker's own procedure.
+      guides: knownGuides(row.guideSlugs).map((slug) => {
+        const g = GUIDES.get(slug)!;
+        return { slug, titleAr: g.titleAr, summaryAr: g.causeSummary };
+      }),
       siblings,
     };
   }
@@ -194,6 +217,7 @@ export class FaultCodesService {
           { model: { name: { contains: q } } },
           { model: { brand: { name: { contains: q } } } },
           { model: { brand: { nameAr: { contains: q } } } },
+          { model: { nameAr: { contains: q } } },
           { meaningAr: { contains: q } },
           { meaningEn: { contains: q } },
         ],
@@ -205,7 +229,8 @@ export class FaultCodesService {
         codeSlug: true,
         meaningAr: true,
         meaningEn: true,
-        model: { select: { slug: true, name: true, version: true, brand: { select: { slug: true, name: true, nameAr: true } } } },
+        ...DISPLAY,
+        model: { select: { slug: true, name: true, nameAr: true, version: true, brand: { select: { slug: true, name: true, nameAr: true } } } },
       },
     });
     // Exact code matches first.
@@ -217,11 +242,67 @@ export class FaultCodesService {
         codeSlug: r.codeSlug,
         meaningAr: r.meaningAr,
         meaningEn: r.meaningEn,
-        model: { slug: r.model.slug, name: r.model.name, version: r.model.version },
+        segments: r.segments,
+        displayNoteAr: r.displayNoteAr,
+        displayNoteEn: r.displayNoteEn,
+        topic: r.topic,
+        model: { slug: r.model.slug, name: r.model.name, nameAr: r.model.nameAr, version: r.model.version },
         brand: r.model.brand,
         path: `/fault-codes/${r.model.brand.slug}/${r.model.slug}/${r.codeSlug}`,
       })),
     };
+  }
+
+  /**
+   * For the assistant: what the library says about a code or a shape, and which boards it has. The same
+   * number means another fault on another card, so a card the library does not know gets nothing.
+   * @param text the customer's words, to see which card they mean
+   */
+  async lookUp(args: { code?: unknown; segments?: unknown; text?: unknown }) {
+    const segments = normalizeSegments(args.segments);
+    const codes = codeSpellings(args.code);
+    const or = [...(codes.length ? [{ code: { in: codes } }] : []), ...(segments ? [{ segments }] : [])];
+    const [brands, rows] = await Promise.all([
+      this.publicBrands(),
+      or.length
+        ? this.prisma.faultCode.findMany({
+            where: { ...PUBLIC_CODE, OR: or },
+            orderBy: { code: 'asc' },
+            take: 20,
+            select: {
+              code: true,
+              codeSlug: true,
+              meaningAr: true,
+              meaningEn: true,
+              ...DISPLAY,
+              model: { select: { slug: true, name: true, nameAr: true, version: true, brand: { select: { slug: true, name: true, nameAr: true } } } },
+            },
+          })
+        : [],
+    ]);
+    const boards = brands.flatMap((b) => b.models.map((m) => ({ brand: b, model: m, name: [m.nameAr, b.name, m.nameAr ? null : m.name, m.version].filter(Boolean).join(' ') })));
+    const about = boardIn(
+      String(args.text ?? ''),
+      boards.map((b) => [b.brand.name, b.brand.nameAr ?? '', b.model.nameAr ?? '', b.model.name].filter(Boolean)),
+    );
+    const mine = rows.filter((r) => about.said === 'UNKNOWN' || (about.said === 'NAMED' && r.model.brand.slug === boards[about.index].brand.slug));
+    return {
+      board: about.said,
+      boards: boards.map((b) => b.name),
+      codes: mine.slice(0, 5).map((r) => ({
+        code: r.code,
+        board: boards.find((b) => b.brand.slug === r.model.brand.slug && b.model.slug === r.model.slug)?.name ?? r.model.brand.name,
+        meaningAr: r.meaningAr,
+        meaningEn: r.meaningEn,
+        display: r.segments ? `bars ${r.segments.split('').join(' ')}` : r.displayNoteAr,
+        path: `/fault-codes/${r.model.brand.slug}/${r.model.slug}/${r.codeSlug}`,
+      })),
+    };
+  }
+
+  /** What the admin form offers besides free text. */
+  options() {
+    return { topics: [...FAULT_TOPICS], guides: MAINTENANCE_GUIDES.map((g) => ({ slug: g.slug, titleAr: g.titleAr })) };
   }
 
   /** Every public path, for the sitemap. */
@@ -310,7 +391,7 @@ export class FaultCodesService {
     const slug = toSlug(dto.slug || (version ? `${dto.name} ${version}` : dto.name));
     if (!slug) throw new BadRequestException('A model needs a name with letters or digits');
     try {
-      return await this.prisma.faultCodeModel.create({ data: { brandId: dto.brandId, slug, name: dto.name.trim(), version } });
+      return await this.prisma.faultCodeModel.create({ data: { brandId: dto.brandId, slug, name: dto.name.trim(), nameAr: dto.nameAr?.trim() || null, version } });
     } catch (e) {
       if (isUniqueViolation(e)) throw new ConflictException('This brand already has a model with this slug');
       throw e;
@@ -321,6 +402,7 @@ export class FaultCodesService {
     await this.modelOr404(id);
     const data: Record<string, unknown> = {};
     if (dto.name !== undefined) data.name = dto.name.trim();
+    if (dto.nameAr !== undefined) data.nameAr = dto.nameAr.trim() || null;
     if (dto.version !== undefined) data.version = dto.version.trim() || null;
     if (dto.slug !== undefined) {
       const slug = toSlug(dto.slug);
@@ -400,8 +482,13 @@ export class FaultCodesService {
           causesEn: toLines(dto.causesEn ?? []),
           checkStepsAr: toLines(dto.checkStepsAr ?? []),
           checkStepsEn: toLines(dto.checkStepsEn ?? []),
+          segments: normalizeSegments(dto.segments) || null,
+          displayNoteAr: dto.displayNoteAr?.trim() || null,
+          displayNoteEn: dto.displayNoteEn?.trim() || null,
+          topic: dto.topic || null,
           relatedItemIds: jsonIds(dto.relatedItemIds ?? []),
           relatedCategoryIds: jsonIds(dto.relatedCategoryIds ?? []),
+          guideSlugs: knownGuides(dto.guideSlugs ?? []),
           sourceType: dto.sourceType as FaultCodeSourceType,
           sourceNote: dto.sourceNote.trim(),
           sourceUrl: dto.sourceUrl?.trim() || null,
@@ -422,6 +509,8 @@ export class FaultCodesService {
       code: dto.code ?? before.code,
       meaningAr: dto.meaningAr ?? before.meaningAr,
       meaningEn: dto.meaningEn ?? before.meaningEn,
+      segments: dto.segments ?? before.segments,
+      topic: dto.topic ?? before.topic,
       sourceType: dto.sourceType ?? before.sourceType,
       sourceNote: dto.sourceNote ?? before.sourceNote,
       sourceUrl: dto.sourceUrl ?? before.sourceUrl,
@@ -505,6 +594,12 @@ export class FaultCodesService {
         'MANUFACTURER_MANUAL',
         'اسم الدليل، الإصدار، رقم الصفحة',
         '',
+        'اسم الكارت بالعربي',
+        'ABF',
+        '',
+        '',
+        'SAFETY',
+        '',
       ].map((c) => guardFormula(c)),
     ]);
     sheet['!cols'] = IMPORT_COLUMNS.map(() => ({ wch: 24 }));
@@ -515,6 +610,10 @@ export class FaultCodesService {
       ['- source_note: اسم الدليل وإصداره ورقم الصفحة، أو اسم الفني الموثّق الذي راجع الكود.'],
       ['- القوائم (الأسباب وخطوات الفحص والقطع) تُفصل بسطر جديد أو بـ ";".'],
       ['- related_item_slugs / related_category_slugs: الـ slug من رابط المنتج أو القسم في الموقع.'],
+      ['- segments: الشرط المنوّرة على الشاشة بحروفها: A فوق، B وC يمين، D تحت، E وF شمال، G في النص. مثال: ABF.'],
+      ['- display_note_ar / display_note_en: لو الشاشة مش بتعرض شكل ثابت، مثال: رقم الدور يظهر ويختفي.'],
+      ['- topic: SAFETY (أمان وأبواب) أو TRAVEL (الحركة والنهايات) أو POWER (الكهرباء والماكينة) أو NOTICE (أوضاع وتنبيهات) أو LINK (اتصال الكروت).'],
+      ['- guide_slugs: آخر جزء من رابط دليل الصيانة في الموقع، مثال: أقفال-الأبواب.'],
       ['- كل الأكواد المستوردة تدخل «مسودة» ولا تظهر للعامة قبل المراجعة. الأكواد التي تمت مراجعتها لا يغيّرها الاستيراد.'],
       ['- لا تنسخ جداول أكواد عامة من الإنترنت: نفس الكود يختلف معناه من طراز لآخر.'],
     ]);
@@ -583,6 +682,7 @@ export class FaultCodesService {
       const relatedCategoryIds = v.categorySlugs.map((s) => catBySlug.get(s)).filter((x): x is string => !!x);
       if (relatedItemIds.length < v.itemSlugs.length) problems.push('ITEM_NOT_FOUND');
       if (relatedCategoryIds.length < v.categorySlugs.length) problems.push('CATEGORY_NOT_FOUND');
+      if (knownGuides(v.guideSlugs).length < v.guideSlugs.length) problems.push('GUIDE_NOT_FOUND');
       if (problems.length) {
         report.errors++;
         report.rows.push({ ...base, action: 'ERROR', problems });
@@ -612,7 +712,7 @@ export class FaultCodesService {
           mId ??
           (await this.prisma.faultCodeModel.upsert({
             where: { brandId_slug: { brandId: realBrandId, slug: v.modelSlug } },
-            create: { brandId: realBrandId, slug: v.modelSlug, name: v.modelName, version: v.version },
+            create: { brandId: realBrandId, slug: v.modelSlug, name: v.modelName, nameAr: v.modelNameAr, version: v.version },
             update: {},
             select: { id: true },
           })).id;
@@ -626,8 +726,13 @@ export class FaultCodesService {
           causesEn: v.causesEn,
           checkStepsAr: v.checkStepsAr,
           checkStepsEn: v.checkStepsEn,
+          segments: v.segments,
+          displayNoteAr: v.displayNoteAr,
+          displayNoteEn: v.displayNoteEn,
+          topic: v.topic,
           relatedItemIds,
           relatedCategoryIds,
+          guideSlugs: v.guideSlugs,
           sourceType: v.sourceType,
           sourceNote: v.sourceNote,
           sourceUrl: v.sourceUrl,
@@ -662,6 +767,11 @@ export class FaultCodesService {
     if (dto.checkStepsEn !== undefined) out.checkStepsEn = toLines(dto.checkStepsEn);
     if (dto.relatedItemIds !== undefined) out.relatedItemIds = jsonIds(dto.relatedItemIds);
     if (dto.relatedCategoryIds !== undefined) out.relatedCategoryIds = jsonIds(dto.relatedCategoryIds);
+    if (dto.segments !== undefined) out.segments = normalizeSegments(dto.segments) || null;
+    if (dto.displayNoteAr !== undefined) out.displayNoteAr = dto.displayNoteAr.trim() || null;
+    if (dto.displayNoteEn !== undefined) out.displayNoteEn = dto.displayNoteEn.trim() || null;
+    if (dto.topic !== undefined) out.topic = dto.topic || null;
+    if (dto.guideSlugs !== undefined) out.guideSlugs = knownGuides(dto.guideSlugs);
     if (dto.sourceType !== undefined) out.sourceType = dto.sourceType;
     if (dto.sourceNote !== undefined) out.sourceNote = dto.sourceNote.trim();
     if (dto.sourceUrl !== undefined) out.sourceUrl = dto.sourceUrl.trim() || null;
@@ -672,6 +782,8 @@ export class FaultCodesService {
     code: string;
     meaningAr: string;
     meaningEn?: string | null;
+    segments?: string | null;
+    topic?: string | null;
     sourceType: string;
     sourceNote: string;
     sourceUrl?: string | null;

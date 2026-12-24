@@ -104,6 +104,12 @@ export class PublicFaultCodesController {
 export class AdminFaultCodesController {
   constructor(private readonly svc: FaultCodesService) {}
 
+  @Get('options')
+  @ApiOperation({ summary: 'Groups and maintenance guides a code can point to' })
+  options() {
+    return this.svc.options();
+  }
+
   // brands & models
   @Get('brands')
   @ApiOperation({ summary: 'All brands with their models and code counts' })

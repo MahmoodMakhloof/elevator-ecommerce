@@ -150,3 +150,45 @@ describe('FaultCodesService — Excel import', () => {
     expect(rows).toHaveLength(2);
   });
 });
+
+describe('FaultCodesService — what the assistant may say (lookUp)', () => {
+  const kas = { slug: 'kas', name: 'KAS', nameAr: 'كاس', kind: 'CONTROL', models: [{ slug: 'control-card', name: 'control card', nameAr: 'كارت كاس', version: null, _count: { codes: 1 } }] };
+  const row = {
+    code: '16',
+    codeSlug: '16',
+    meaningAr: 'معنى تجريبي',
+    meaningEn: null,
+    segments: 'AG',
+    displayNoteAr: null,
+    model: { slug: 'control-card', name: 'control card', nameAr: 'كارت كاس', version: null, brand: { slug: 'kas', name: 'KAS', nameAr: 'كاس' } },
+  };
+  const make = (rows: unknown[] = [row]) => {
+    const findMany = jest.fn().mockResolvedValue(rows);
+    return { findMany, s: svc({ faultCode: { findMany }, faultCodeBrand: { findMany: jest.fn().mockResolvedValue([kas]) } }) };
+  };
+
+  it('reads reviewed codes only, by code or by the lit bars', async () => {
+    const { s, findMany } = make();
+    const r = await s.lookUp({ code: '16', text: 'كارت كاس كود 16' });
+    expect(findMany.mock.calls[0][0].where).toEqual({ status: 'REVIEWED', OR: [{ code: { in: ['16'] } }] });
+    expect(r).toMatchObject({ board: 'NAMED', codes: [{ code: '16', board: 'كارت كاس KAS', meaningAr: 'معنى تجريبي', display: 'bars A G', path: '/fault-codes/kas/control-card/16' }] });
+    await s.lookUp({ segments: 'g a' });
+    expect(findMany.mock.calls[1][0].where.OR).toEqual([{ segments: 'AG' }]);
+  });
+
+  it('gives nothing for a card the library does not have, though the number exists on another', async () => {
+    const r = await make().s.lookUp({ code: '16', text: 'كارت حسين كود 16' });
+    expect(r.codes).toEqual([]);
+    expect(r.boards).toEqual(['كارت كاس KAS']);
+  });
+
+  it('a card nobody named: the code, and that the card was not said', async () => {
+    expect(await make().s.lookUp({ code: '16', text: 'ظهر كود 16' })).toMatchObject({ board: 'UNKNOWN', codes: [{ code: '16' }] });
+  });
+
+  it('asks the database for nothing when there is no code and no shape', async () => {
+    const { s, findMany } = make();
+    expect((await s.lookUp({ code: '', segments: 'Z' })).codes).toEqual([]);
+    expect(findMany).not.toHaveBeenCalled();
+  });
+});

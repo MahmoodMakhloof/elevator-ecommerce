@@ -14,6 +14,7 @@ import { CompanyCardService } from './knowledge/company-card.service';
 import { ConversationSummarizer } from './memory/conversation-summarizer';
 import { AccountToolsService } from './agent/account-tools.service';
 import { ClientItemsModule } from '../client-items/client-items.module';
+import { FaultCodesModule } from '../fault-codes/fault-codes.module';
 import { AssistantNotesService } from './learning/assistant-notes.service';
 import { AssistantNotesController } from './learning/assistant-notes.controller';
 import { UserThrottleGuard, userThrottleStorageProvider } from '../common/throttle/user-throttle.guard';
@@ -21,7 +22,7 @@ import { UserThrottleGuard, userThrottleStorageProvider } from '../common/thrott
 @Module({
   // SettingsModule provides SettingsFacadeService and PaymentOptionsService.
   // ClientItemsModule: the storefront's typo-tolerant search (CatalogSearchService) for search_parts.
-  imports: [ConfigModule, PrismaModule, PricingEngineModule, SettingsModule, ClientItemsModule],
+  imports: [ConfigModule, PrismaModule, PricingEngineModule, SettingsModule, ClientItemsModule, FaultCodesModule],
   controllers: [ChatController, AssistantNotesController],
   providers: [
     ChatService,

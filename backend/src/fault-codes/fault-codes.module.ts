@@ -8,5 +8,7 @@ import { FaultCodesService } from './fault-codes.service';
   imports: [PrismaModule],
   controllers: [PublicFaultCodesController, AdminFaultCodesController],
   providers: [FaultCodesService],
+  // The assistant answers a fault code from this library only.
+  exports: [FaultCodesService],
 })
 export class FaultCodesModule {}

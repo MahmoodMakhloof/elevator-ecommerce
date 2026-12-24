@@ -53,6 +53,20 @@ ${JSON.stringify(capToolResult(found))}
 - price بـ 0 معناه السعر بعرض سعر من التجار: ماتكتبش رقم، واعرض تطلب له العروض.
 - لو محتاج نتيجة أدق نادِ search_parts بكلمات أوضح.`;
 
+/** What the library says about the code in the last message (fault-request.ts), or that it does not have it. */
+export const faultBlock = (code: string, found: { codes: unknown[]; board?: string; boards?: string[] }): string =>
+  found.codes.length
+    ? `
+## الكود «${code}» في مكتبة أكواد الأعطال (اتبحث عنه قبل ردك)
+${JSON.stringify(capToolResult(found.codes))}
+- قول المعنى زي ما هو بالنص مع اسم الكارت، وحط رابط page. ماتزودش أسباب من عندك.${
+        found.board === 'NAMED' ? '' : '\n- العميل ماقالش اسم الكارت: قوله إن المعنى ده للكارت المكتوب في النتيجة بس، واسأله كارته نوعه إيه.'
+      }
+- الفحص نفسه شغل فني مؤهل: اعرض تطلب له فني لو محتاج.`
+    : `
+## الكود «${code}» مش في مكتبة أكواد الأعطال
+- ماتقولش معناه من عندك: نفس الرقم معناه يختلف من كارت لكارت. قول إنه مش في المكتبة لسه، واسأل عن اسم الكارت أو الانفرتر، واعرض تطلب له فني.${found.boards?.length ? `\n- الكروت الموجودة في المكتبة: ${found.boards.join('، ')}.` : ''}`;
+
 export const GUEST_RULES = `
 ## الزائر
 - المستخدم غير مسجّل الدخول: لا تصل إلى طلباته أو حسابه. إن طلب شيئًا على حسابه (طلباتي، تتبع، إلغاء، عروض التجار، طلب فني، المحفظة) فاطلب منه تسجيل الدخول أولًا ثم إعادة الطلب.`;

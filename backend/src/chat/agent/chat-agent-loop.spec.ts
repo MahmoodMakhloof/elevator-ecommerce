@@ -220,6 +220,33 @@ describe('ChatService — the answer is checked before it is sent', () => {
     });
   });
 
+  describe('a fault code comes from the library or not at all', () => {
+    beforeEach(() => {
+      tools.findFaultCode = jest.fn();
+      llm.generate.mockResolvedValue({ text: 'تمام.' });
+    });
+
+    it('found: the model gets the library’s words, and asks which card when nobody said', async () => {
+      tools.findFaultCode.mockResolvedValue({ board: 'UNKNOWN', boards: ['كارت كاس KAS'], codes: [{ code: '16', board: 'كارت كاس KAS', meaningAr: 'مشكلة في أمان الكالون', page: 'https://montralift.com/fault-codes/kas/control-card/16' }] });
+      await ask('ظاهر كود 16');
+      expect(tools.findFaultCode).toHaveBeenCalledWith({ code: '16', text: 'ظاهر كود 16' });
+      expect(call(0).system).toContain('مشكلة في أمان الكالون');
+      expect(call(0).system).toContain('العميل ماقالش اسم الكارت');
+    });
+
+    it('not found: the model is told not to guess', async () => {
+      tools.findFaultCode.mockResolvedValue({ board: 'OTHER', boards: ['كارت كاس KAS'], codes: [] });
+      await ask('كارت حسين كود 16');
+      expect(call(0).system).toContain('الكود «16» مش في مكتبة أكواد الأعطال');
+      expect(call(0).system).toContain('ماتقولش معناه من عندك');
+    });
+
+    it('a library that is down changes nothing', async () => {
+      tools.findFaultCode.mockRejectedValue(new Error('db'));
+      expect((await ask('كود 16')).reply).toBe('تمام.');
+    });
+  });
+
   it('does not push a question about work into the catalogue', async () => {
     llm.generate.mockResolvedValueOnce({ text: 'التركيب بـ 400 ألف جنيه.' }).mockResolvedValueOnce({ text: 'السعر بيحدده الفني بعد المعاينة. أطلب لك عروض؟' });
     expect((await ask('تركيب اسانسير 6 أدوار بكام')).reply).toBe('السعر بيحدده الفني بعد المعاينة. أطلب لك عروض؟');

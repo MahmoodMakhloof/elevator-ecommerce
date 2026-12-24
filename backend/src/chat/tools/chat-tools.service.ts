@@ -4,6 +4,7 @@ import { PricingEngineService } from '../../pricing-engine/pricing-engine.servic
 import { CompanyCardService } from '../knowledge/company-card.service';
 import { CatalogSearchService } from '../../client-items/catalog-search.service';
 import { AssistantNotesService } from '../learning/assistant-notes.service';
+import { FaultCodesService } from '../../fault-codes/fault-codes.service';
 import { estimateLiftSize } from '../knowledge/lift-sizing';
 import { PART_CATEGORY_NAMES_AR, findPartKnowledge } from '../knowledge/part-knowledge';
 import { MAINTENANCE_GUIDES, MaintenanceGuideEntry } from '../knowledge/maintenance-guides.generated';
@@ -92,6 +93,7 @@ export class ChatToolsService {
     // Optional so narrow test setups and older wirings keep working.
     @Optional() private readonly catalog?: CatalogSearchService,
     @Optional() private readonly notes?: AssistantNotesService,
+    @Optional() private readonly faults?: FaultCodesService,
   ) {}
 
   /** «كام حصان؟»: a rough lift size from floors and passengers (knowledge/lift-sizing.ts). */
@@ -270,6 +272,16 @@ export class ChatToolsService {
         quantity,
       },
     };
+  }
+
+  /** A fault code from the reviewed library, with its page; `codes` is empty when it is not there. */
+  async findFaultCode(args: { code?: unknown; segments?: unknown; text?: unknown; board?: unknown }) {
+    if (!this.faults) return { error: 'مكتبة الأكواد مش متاحة دلوقتي' };
+    const [found, site] = await Promise.all([
+      this.faults.lookUp({ code: args?.code, segments: args?.segments, text: [args?.text, args?.board].filter(Boolean).join(' ') }),
+      this.companyCard.getSiteUrl().catch(() => ''),
+    ]);
+    return { ...found, codes: found.codes.map(({ path, ...c }) => ({ ...c, page: `${site}${path}` })) };
   }
 
   getMaintenanceGuide(args: { slug: string }): MaintenanceGuideEntry | null {
