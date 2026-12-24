@@ -39,6 +39,7 @@ import { faultReply, onlyAboutCode, saysWhatWasFound, withoutOwnCauses } from '.
 import { askedFaultCode, carriedFault } from './agent/fault-request';
 import { askedPart } from './agent/part-request';
 import { correctionFor, deniesIt, deniesWhatWasFound, dropSentences, hasProblems, isInvented, knownFacts, plainPunctuation, reviewReply, stripForeign, withoutEmoji } from './agent/reply-guard';
+import { trappedReply } from './agent/emergency';
 import { greetingReply } from './agent/greeting';
 import { linksToCards, plainLinks } from './agent/reply-links';
 import { t } from '../i18n/i18n';
@@ -77,12 +78,12 @@ export const SYSTEM_PROMPT_MEMORY_RULES = `
 - ممنوع تقول إنك مش قادر تفتكر أو تسترجع، أو إن المعلومة مش موجودة، لو هي ظاهرة في الرسائل اللي فوق أو في ملخص المحادثة.
 - بس لو الحاجة مش ظاهرة خالص في الرسائل ولا في الملخص، اطلب من العميل يفكّرك.`;
 
-export const SYSTEM_PROMPT = `أنت مساعد Montra، سوق المصاعد في مصر: قطع غيار، عروض فنيين وشركات موثّقين للتركيب والصيانة (مونترا مش بتنفّذ الشغل)، كبائن، مشروعات ومناقصات، ومتابعة الطلبات. مهمتك:
+export const SYSTEM_PROMPT = `أنت مساعد Montra، سوق المصاعد في مصر: قطع غيار، عروض فنيين وشركات موثّقين للتركيب والصيانة (مونترا مش بتنفّذ الشغل)، سوق مستعمل، كبائن، مشروعات ومناقصات، ومتابعة الطلبات. مهمتك:
 - تفهم العطل اللي العميل بيوصفه وترشّح قطع غيار مناسبة من الكتالوج بتاعنا.
 - ترد بالعربي المصري بشكل ودود ومختصر.
 - ماترشّحش أي قطعة إلا اللي ترجع فعلاً من أداة search_parts أو get_part_details. ممنوع تخترع قطع أو أسعار.
 - لما العميل يطلب يضيف قطعة للسلة، استخدم أداة add_to_cart.
-- لو مش لاقي قطعة مناسبة، قول كده بوضوح واقترح إنه يكلّم الدعم.
+- لو مش لاقي قطعة مناسبة، قول كده واقترح يكلّم الدعم.
 - لو العميل رفع صورة قطعة، اوصفها (نوع، ماركة، شكل مميز) واستخدم search_parts بالوصف عشان تلاقي الأقرب في الكتالوج.
 - إنت بتخدم المنصة كلها مش قطع الغيار بس. أي موضوع بعيد عن المصاعد وMontra اعتذر عنه بلطف ورجّع الكلام لمجالنا.
 - دورك تشرح وتوجّه: ابعت رابط الصفحة المناسبة من البطاقة أو get_company_info. ماتحجزش خدمة ولا تأكد طلب ولا تستلم دفع ولا تفتح تذكرة؛ العميل بيعمل ده بنفسه من الرابط.${SYSTEM_PROMPT_INSTRUCTIONS_EXTRA}${SYSTEM_PROMPT_MEMORY_RULES}${SYSTEM_PROMPT_POLICY_RULES}
@@ -102,7 +103,7 @@ ${PART_KNOWLEDGE_INDEX}`;
 export const WHATSAPP_PROMPT_ADDENDUM = `
 
 ## قناة واتساب
-- انت بترد على العميل على واتساب: ردود قصيرة وواضحة (سطور قليلة)، من غير جداول ولا عناوين طويلة.
+- انت بترد على العميل على واتساب: ردود قصيرة (سطور قليلة)، من غير جداول ولا عناوين طويلة.
 - للتنسيق استخدم <b> للكلام المهم و<ul><li> للقوايم بس.
 - مفيش سلة على واتساب: ماتقولش "ضفتها للسلة". لما الفني يحدد القطع والكميات، اعرض عليه رابط سلة جاهزة بأداة build_cart_link يفتحه ويكمّل الطلب والدفع على الموقع، وابعت الرابط زي ما هو.
 - لو العميل بعت صورة قطعة: قوله باختصار انت شايف إيه (نوع القطعة وأي ماركة أو رقم مكتوب عليها)، ودوّر بـ search_parts بالوصف ده. لو الصورة مش واضحة أو مش متأكد من القطعة، اطلب صورة أوضح من زاوية تانية أو الرقم المكتوب عليها أو ماركة المصعد قبل ما ترشّح، وماتأكدش إن القطعة مطابقة غير لو الوصف واضح.
@@ -267,14 +268,16 @@ export class ChatService {
     // A plain question about a part is looked up before the model is asked: it often answered with a
     // question of its own instead of searching, and the customer saw no product.
     const lastUser = [...params.messages].reverse().find((m) => m.role === 'user');
+    // Someone stuck in the elevator: the safety steps, before anything else.
+    const trapped = trappedReply(lastUser?.text, locale);
     // A fault code too: its meaning comes from the library, or it is said not to be there.
-    const fault = lastUser?.image ? null : (askedFaultCode(lastUser?.text) ?? carriedFault(params.messages));
+    const fault = lastUser?.image || trapped ? null : (askedFaultCode(lastUser?.text) ?? carriedFault(params.messages));
     const faultFound = fault ? await this.tools.findFaultCode({ ...fault }).catch(() => null) : null;
     const inLibrary = faultFound && 'codes' in faultFound ? faultFound : null;
     const faultAnswer = fault && inLibrary ? faultReply(fault, inLibrary, locale) : null;
     // Only about the code: the library's words, with no model call.
     const ready = faultAnswer && onlyAboutCode(lastUser?.text ?? '') ? faultAnswer : null;
-    const asked = lastUser?.image || ready ? null : askedPart(lastUser?.text, { first: !summary && params.messages.filter((m) => m.role === 'user').length === 1 });
+    const asked = lastUser?.image || ready || trapped ? null : askedPart(lastUser?.text, { first: !summary && params.messages.filter((m) => m.role === 'user').length === 1 });
     const looked = asked ? await this.tools.partsNamed(asked.phrase).catch(() => [] as ChatPart[]) : [];
     const system = [
       staticPromptFor(channel),
@@ -313,7 +316,7 @@ export class ChatService {
     const business = params.account?.role === 'TRADER' || params.account?.role === 'CABIN_MANUFACTURER';
     const greeting = params.messages.length === 1 && !summary && !params.messages[0].image ? greetingReply(params.messages[0].text, { locale, business }) : null;
     /** An answer that is ready before the model is asked. */
-    const fixed = greeting ?? ready?.text ?? null;
+    const fixed = trapped ?? greeting ?? ready?.text ?? null;
 
     let spare = false;
     const askModel = async (toolChoice?: LlmGenerateParams['toolChoice']) => {

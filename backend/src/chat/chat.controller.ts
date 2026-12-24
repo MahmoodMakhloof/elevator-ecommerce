@@ -32,13 +32,13 @@ export class ChatController {
   ) {}
 
   /**
-   * The signed-in user's account tools for this turn (none for guests and for
-   * roles without account tools). Bound to the JWT user: the model never names whose data.
+   * The interface language, and the signed-in user's account tools for this turn (none for guests and
+   * for roles without account tools). Bound to the JWT user: the model never names whose data.
    */
   private async agentFor(user: ChatUser, locale: 'ar' | 'en', cart: CartLine[], businessId?: string) {
-    if (!user?.id) return {};
+    if (!user?.id) return { locale };
     const actor = await this.accountTools.resolveActor(user, businessId);
-    if (!actor) return {};
+    if (!actor) return { locale };
     const account = { role: actor.role, memberRole: actor.member?.role ?? null };
     if (!isAccountRole(actor.role)) return { account, locale };
     // A member acting for a business never sends the device cart (business tools only).

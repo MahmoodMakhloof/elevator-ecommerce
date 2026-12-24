@@ -234,6 +234,13 @@ export function plainPunctuation(text: string): string {
     .replace(/[\uFF01-\uFF5E]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
 }
 
+/**
+ * The same words over and over: «كارت كاس بس بس بس بس بس بس…» for a whole screen (the live assistant, 2026-12-24).
+ * The model is stuck, so what it wrote is no answer (llm/openai.service.ts asks the spare one).
+ */
+const LOOP = /(?<!\S)((?=\S*\p{L})\S{1,60}(?:\s+\S{1,60}){0,3}?)(?:\s+\1){5,}(?!\S)/u;
+export const repeatsItself = (text: string): boolean => LOOP.test(text);
+
 /** One emoji with its marks. ™ © ® and arrows are text and stay. */
 const EMOJI = String.raw`(?:[\p{Emoji_Presentation}\u2600-\u27BF]|\p{Extended_Pictographic}(?=\uFE0F))[\p{Emoji_Modifier}\uFE0F\u200D]*`;
 const EMOJI_RUN = new RegExp(`[^\\S\\n]*(?:${EMOJI}[^\\S\\n]*)+`, 'gu');

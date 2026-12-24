@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import axios from 'axios';
 import { LlmService, LlmGenerateParams, LlmTurn } from './llm.service';
+import { repeatsItself } from '../agent/reply-guard';
 import { LlmConfig, llmHeaders, modelFor, requestParams, resolveLlmConfig, spareModelFor } from './llm-config';
 
 /**
@@ -10,7 +11,7 @@ import { LlmConfig, llmHeaders, modelFor, requestParams, resolveLlmConfig, spare
  * Configuration: llm-config.ts — LLM_API_KEY / LLM_API_URL / LLM_MODEL with the
  * older OPENAI_* names as fallbacks. With an OpenRouter key the endpoint and the
  * model have defaults, the OpenRouter attribution headers are sent, and a spare
- * model answers when the chosen one fails or says nothing. No API keys are
+ * model answers when the chosen one fails, says nothing or is stuck. No API keys are
  * hardcoded — a missing key is a fatal configuration error.
  */
 @Injectable()
@@ -172,6 +173,7 @@ export class OpenAiLlmService extends LlmService {
       text = text.replace(/<think>[\s\S]*?<\/think>\s*/g, '');
       // A model that spent its whole cap on thinking says nothing: that is a failed call, not an answer.
       if (!text.trim()) throw new Error(`empty answer (${choice.finish_reason ?? 'no reason'})`);
+      if (repeatsItself(text)) throw new Error('the answer repeats itself');
 
       return { text };
     } catch (error) {

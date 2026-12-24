@@ -156,7 +156,8 @@ every call; a message takes two calls on average. For 1,000 messages at OpenRout
 | `google/gemini-3.5-flash-lite` | $0.30 / $2.50 | $3–5 |
 | `google/gemini-3.8-flash` | $0.75 / $3.75 | $8–13 |
 
-**Spare model.** When the chosen model is unknown, refused, down or says nothing, the same call goes to
+**Spare model.** When the chosen model is unknown, refused, down, says nothing or repeats the same words over
+and over (the Qwen model once answered with a screen of «بس بس بس»), the same call goes to
 `openai/gpt-6-luna` (another maker, so one outage does not take both; it reads photos too). The log says
 `LLM model … did not answer`, and the answer of `POST /chat/message` carries `spare: true`: after changing
 `LLM_MODEL`, ask the assistant something and look for it. Only a rejected key (401) is not retried.
@@ -170,6 +171,13 @@ sentence in the other language is removed, and an answer with invented products 
 replaced by the real catalogue matches. So is one that says «مافيش في الكتالوج» although the search
 found parts and names none of them. Log lines: `Assistant answer sent back` and `Assistant answer replaced` (counts only).
 A first message that is only a greeting gets a fixed answer (`chat/agent/greeting.ts`), with no model call.
+So does someone stuck in an elevator («أنا محبوس في الاسانسير»): the safety steps of the site's own article,
+at once (`chat/agent/emergency.ts`).
+
+**What it may say about Montra** is `chat/knowledge/company-facts.ts`: the short card in every prompt and the ten
+topics of `get_company_info`. They follow the site: technicians and companies do the work and set their own fees
+(the old booking fees are told only while the admin switch `services.managedEnabled` is on), anyone can sell in
+the used market, factories quote for a cabin design. When a page or a rule changes, change it there too.
 
 **A plain question about a part is looked up before the model is asked** (`chat/agent/part-request.ts`):
 «عايز كالون باب», «بكام موتور 10 حصان». The parts whose own name has every word go into the prompt and

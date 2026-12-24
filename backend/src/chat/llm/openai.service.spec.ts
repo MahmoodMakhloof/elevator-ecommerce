@@ -287,6 +287,11 @@ describe('OpenAiLlmService', () => {
       expect([body(0).model, body(1).model]).toEqual(['meta/muse-ember-1.1', 'openai/gpt-6-luna']);
     });
 
+    it('nor one that says the same words over and over', async () => {
+      mockedAxios.post.mockResolvedValueOnce(ok({ content: `لقيت كارت كاس ${'بس '.repeat(300)}` })).mockResolvedValueOnce(ok({ content: 'ok' }));
+      await expect(withModel().generate(ask)).resolves.toEqual({ text: 'ok', spare: true });
+    });
+
     it('a wrong key is not a reason to try another model; when both are down the call fails', async () => {
       mockedAxios.post.mockRejectedValue({ response: { status: 401 } });
       await expect(withModel('google/gemini-3.8-flash').generate(ask)).rejects.toEqual({ response: { status: 401 } });

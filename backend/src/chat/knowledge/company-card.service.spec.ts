@@ -1,5 +1,6 @@
 import { createMockPrisma } from '../../../test/helpers/prisma.mock';
 import { CompanyCardService } from './company-card.service';
+import { CARD_MAX_CHARS } from './company-facts';
 
 const LINK = 'https://ipn.eg/S/montra/instapay/AbC123';
 const VALUES: Record<string, string> = {
@@ -60,7 +61,14 @@ describe('CompanyCardService', () => {
     expect(card).toContain('14 يوم');
   });
 
+  it('services: the open market unless the admin switch turns managed bookings on', async () => {
+    const res = (await service.getCompanyInfo({ topic: 'services' })) as { text: string };
+    expect(res.text).toContain('مش بتركّب ولا بتصين بنفسها');
+    expect(res.text).not.toContain('ج.م');
+  });
+
   it('reads service fees through readServicesConfig (stored value, else registry default)', async () => {
+    prisma.systemSetting.findUnique.mockImplementation(async ({ where }: any) => (where.key === 'services.managedEnabled' ? { value: '1' } : null));
     const res = await service.getCompanyInfo({ topic: 'services' });
     expect(res).toMatchObject({ topic: 'services' });
     const text = (res as { text: string }).text;
@@ -107,7 +115,7 @@ describe('CompanyCardService', () => {
 
   it('refuses an unknown topic with the list of valid ones', async () => {
     expect(await service.getCompanyInfo({ topic: 'prices' })).toEqual({
-      error: 'unknown topic; use one of: payment, shipping, returns_warranty, services, cabins, studio, projects, platform, contact',
+      error: 'unknown topic; use one of: payment, shipping, returns_warranty, services, used_market, cabins, studio, projects, platform, contact',
     });
     expect(await service.getCompanyInfo({})).toHaveProperty('error');
   });
@@ -152,6 +160,6 @@ describe('CompanyCardService', () => {
     );
     const facts = await service.getFacts();
     expect(facts.name.length).toBeLessThanOrEqual(30);
-    expect((await service.getCompanyCard()).length).toBeLessThanOrEqual(1000);
+    expect((await service.getCompanyCard()).length).toBeLessThanOrEqual(CARD_MAX_CHARS);
   });
 });

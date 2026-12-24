@@ -20,6 +20,8 @@ export interface CompanyFacts {
   businessHours: string;
   address: string;
   emergencyPhone: string;
+  /** Montra books and carries out the work itself (off since 2026-12-06: service-requests/managed-services.ts). */
+  managedServices: boolean;
   returnWindowDays: number;
   vatPercent: number;
   serviceFees: Record<ServiceType, number>;
@@ -45,6 +47,7 @@ export const COMPANY_INFO_TOPICS = [
   'shipping',
   'returns_warranty',
   'services',
+  'used_market',
   'cabins',
   'studio',
   'projects',
@@ -75,7 +78,7 @@ const egp = (n: number) => `${Math.round(n).toLocaleString('en-US')} ج.م`;
 type Line = string | false | null | undefined | { opt: string };
 
 /** Max characters of the rendered card / of one get_company_info topic. */
-export const CARD_MAX_CHARS = 1000;
+export const CARD_MAX_CHARS = 1150;
 export const TOPIC_MAX_CHARS = 1400;
 
 /**
@@ -177,7 +180,7 @@ function paymentLine(f: CompanyFacts): string {
     ? `: المبلغ كامل، أو عربون ${pct(f.payment.depositPercent)}% والباقي كاش عند الاستلام.`
     : ' بالمبلغ كامل.';
   const link = f.payment.instapayLink ? ` رابط الدفع بإنستاباي: ${f.payment.instapayLink}` : '';
-  return `الدفع: كل طلب لازم يتدفع مقدماً بتحويل بنكي أو إنستاباي لحساب ${f.name}${choice}${link}`;
+  return `الدفع في المتجر: كل طلب لازم يتدفع مقدماً بتحويل بنكي أو إنستاباي لحساب ${f.name}${choice} في عروض التجار الدفع للتاجر.${link}`;
 }
 
 /** ≤ ~300 tokens. Goes AFTER the static prompt, BEFORE the per-request memory block. */
@@ -192,7 +195,7 @@ export function renderCompanyCard(raw: CompanyFacts): string {
     `- الموقع: ${site}`,
     contact && { opt: `- ${contact}` },
     f.businessHours && { opt: `- مواعيد العمل: ${f.businessHours}` },
-    `- خدماتنا: قطع غيار المصاعد (${site}/categories)، تركيب وإصلاح وعقود صيانة وتحديث (${site}/services، الحجز ${site}/services/book)، استوديو تصميم الكبائن (${site}/studio)، مشروعات وقوائم كميات (${site}/projects/new)، أدلة صيانة (${site}/guides).`,
+    `- في ${f.name}: قطع غيار (${site}/categories)، عروض أسعار من التجار (${site}/market)، فنيون وشركات للتركيب والإصلاح والصيانة (${site}/technicians/request)، بيع وشراء المستعمل (${site}/used)، تصميم الكبائن (${site}/studio)، مشروعات وقوائم كميات (${site}/projects/new)، أدلة صيانة (${site}/guides)، أكواد أعطال (${site}/fault-codes).`,
     `- ${paymentLine(f)}`,
     `- الإرجاع: خلال ${f.returnWindowDays} يوم من الاستلام (${site}/warranty).`,
     `- الفواتير شاملة ضريبة القيمة المضافة ${f.vatPercent}%.`,
@@ -221,7 +224,7 @@ export function renderCompanyInfo(topic: CompanyInfoTopic, raw: CompanyFacts): s
     case 'payment': {
       const p = f.payment;
       return join([
-        `طرق الدفع في ${f.name}:`,
+        `طرق الدفع في متجر ${f.name} (لو اخترت عرض تاجر أو فني، الاتفاق والدفع معاه مباشرة):`,
         p.depositEnabled
           ? '- كل طلب قطع غيار جديد لازم يتدفع مقدماً بتحويل بنكي أو إنستاباي (المبلغ كامل أو عربون).'
           : '- كل طلب قطع غيار جديد لازم يتدفع مقدماً بتحويل بنكي أو إنستاباي (المبلغ كامل).',
@@ -263,6 +266,19 @@ export function renderCompanyInfo(topic: CompanyInfoTopic, raw: CompanyFacts): s
         `- تفاصيل الضمان والشروط: ${site}/warranty`,
       ]);
     case 'services':
+      // The open market (owner, 2026-12-06): Montra does not do the work and takes no fee for it.
+      if (!f.managedServices) {
+        return join([
+          `الفنيون والشركات في ${f.name} — الطلب من ${site}/technicians/request`,
+          `- ${f.name} مش بتركّب ولا بتصين بنفسها ومش بتاخد رسوم خدمة من العميل: الطلب بيوصل للفنيين والشركات الموثّقين في المنطقة، وكل واحد بيبعت عرضه برسوم الزيارة والسعر اللي هو بيحددهم.`,
+          '- أنواع الطلب: تركيب مصعد جديد، إصلاح عطل، صيانة، تحديث وتجديد. عقد الصيانة الدورية مع شركة مش فني.',
+          '- اللي بيتكتب في الطلب: نوع الخدمة، المحافظة، عدد الأدوار والحمولة والماركة لو معروفة، وصف المطلوب، وصور لو فيه.',
+          '- العميل بيقارن العروض والتقييمات، ويختار، ويكشف الرقم، ويتفق ويدفع للي اختاره مباشرة، ويقيّمه بعد الشغل.',
+          `- متابعة الطلبات والعروض: ${site}/technicians/jobs — عقود الصيانة: ${site}/technicians/contracts — دليل الفنيين والشركات: ${site}/technicians`,
+          `- مشروع كبير: مناقصة عروضها مقفولة وبتتفتح كلها في ميعاد واحد ${site}/tenders/new`,
+          `- سعر تقريبي لأسانسير جديد أو للصيانة الشهرية من غير تسجيل: حاسبة سعر الأسانسير ${site}/elevator-price-calculator`,
+        ]);
+      }
       return join([
         `خدمات المصاعد من ${f.name} — الحجز من ${site}/services/book`,
         '- رسوم المعاينة الأساسية لكل نوع خدمة:',
@@ -275,14 +291,22 @@ export function renderCompanyInfo(topic: CompanyInfoTopic, raw: CompanyFacts): s
         `- صفحات: كل الخدمات ${site}/services — التركيب ${site}/services/installation — الصيانة ${site}/services/maintenance — متابعة طلبات الخدمة ${site}/service-requests`,
         `- سعر تقريبي لأسانسير جديد أو للصيانة الشهرية من غير تسجيل: حاسبة سعر الأسانسير ${site}/elevator-price-calculator (السعر النهائي بعد المعاينة).`,
       ]);
+    case 'used_market':
+      return join([
+        `سوق المستعمل في ${f.name} — ${site}/used`,
+        `- أي حد مسجّل يقدر يبيع أو يشتري قطعة أو معدة مصاعد مستعملة أو فائض مخزون. البيع من ${site}/used/new: صور، القسم، عنوان، وصف وسعر.`,
+        '- إعلانات قطع الأمان (زي الحبال والجفرنير والبراشوت) بتتراجع قبل ما تظهر.',
+        `- المشتري بيدوس «تواصل» فيظهر له رقم البايع، والاتفاق والدفع بينهم مباشرة. ${f.name} مش طرف في البيع: عاين القطعة قبل ما تدفع.`,
+        `- مش لاقي اللي عايزه؟ إعلان «مطلوب» من ${site}/used/wanted/new — إعلاناتك: ${site}/used/mine`,
+      ]);
     case 'cabins':
       return join([
         `تصميم الكابينة مع ${f.name} — ابدأ من استوديو الكبائن ${site}/studio`,
-        '- بتختار المقاسات والخامات والتشطيبات في الاستوديو، والسعر التقديري بيظهرلك قبل الطلب.',
+        '- بتختار المقاسات والخامات والتشطيبات في الاستوديو، والسعر التقديري بيظهرلك قبل الطلب، أو تطلب بالتصميم عروض أسعار من مصانع الكبائن الموثّقة مجانًا.',
         f.cabinDepositPercent > 0
           ? `- لتأكيد الطلب بتدفع عربون ${pct(f.cabinDepositPercent)}% من سعر الكابينة تحويل بنكي أو إنستاباي لحساب ${f.name}، والباقي كاش عند الاستلام.`
           : '- طريقة الدفع بتظهر في صفحة الطلب قبل التأكيد.',
-        `- ${f.name} بتتابع التصنيع والتسليم بنفسها لحد ما الكابينة توصلك.`,
+        `- المصنع بيصنّع الكابينة ويشحنها، والتركيب مش داخل: بيعمله فني أو شركة تختارهم من ${site}/technicians/request`,
         '- مدة التصنيع بتتحدد مع كل طلب.',
         `- متابعة طلبات الكبائن: ${site}/cabin-orders`,
       ]);
@@ -309,12 +333,14 @@ export function renderCompanyInfo(topic: CompanyInfoTopic, raw: CompanyFacts): s
       return join([
         `صفحات ${f.name} للعملاء:`,
         `- قطع الغيار: الفئات ${site}/categories — كل القطع ${site}/items — دليل الأسعار ${site}/prices`,
-        `- أدلة صيانة وأعطال المصاعد ${site}/guides — المقالات ${site}/blog`,
-        `- الخدمات (تركيب، إصلاح، عقد صيانة، تحديث) ${site}/services — الحجز ${site}/services/book — متابعة طلبات الخدمة ${site}/service-requests`,
+        `- عروض أسعار قطع من التجار (الطلب مجاني) ${site}/market`,
+        `- فني أو شركة (تركيب، إصلاح، صيانة، تحديث): الطلب ${site}/technicians/request — الدليل ${site}/technicians`,
+        `- سوق المستعمل ${site}/used — بيع مستعمل ${site}/used/new`,
+        `- أدلة صيانة وأعطال المصاعد ${site}/guides — أكواد الأعطال ${site}/fault-codes — المقالات ${site}/blog`,
         `- حاسبة سعر الأسانسير (تركيب جديد وصيانة شهرية) ${site}/elevator-price-calculator`,
-        `- استوديو تصميم الكبائن ${site}/studio — طلبات الكبائن ${site}/cabin-orders`,
-        `- المشروعات وقوائم الكميات ${site}/projects`,
-        `- طلباتك ${site}/orders — الإرجاع ${site}/returns — الضمان ${site}/warranty`,
+        `- استوديو تصميم الكبائن ${site}/studio`,
+        `- المشروعات وقوائم الكميات ${site}/projects — مناقصة ${site}/tenders/new`,
+        `- كل طلباتك وعروضها ${site}/requests — طلبات المتجر ${site}/orders — الإرجاع ${site}/returns — الضمان ${site}/warranty`,
         `- المحفظة (رصيدك وشحنه بتحويل) ${site}/wallet — مكافآت ${f.name} (خصم تلقائي حسب مشترياتك) ${site}/rewards`,
         `- الدعم والشكاوى ${site}/support — إزاي المنصة بتشتغل ${site}/how-it-works`,
         '- صفحات الطلبات والمحفظة والدعم محتاجة تسجيل دخول.',
@@ -330,7 +356,7 @@ export function renderCompanyInfo(topic: CompanyInfoTopic, raw: CompanyFacts): s
         f.supportEmail && f.supportEmail !== f.email && `- بريد الدعم والشكاوى: ${f.supportEmail}`,
         f.businessHours && { opt: `- مواعيد العمل: ${f.businessHours}` },
         f.address && { opt: `- العنوان: ${f.address}` },
-        f.emergencyPhone && { opt: `- طوارئ أعطال المصاعد: ${f.emergencyPhone}` },
+        f.managedServices && f.emergencyPhone && { opt: `- طوارئ أعطال المصاعد: ${f.emergencyPhone}` },
         `- تذاكر الدعم والشكاوى من حسابك: ${site}/support`,
         `- الموقع: ${site}`,
       ]);

@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SettingsFacadeService } from '../../settings/settings-facade.service';
 import { PaymentOptionsService } from '../../settings/payment-options.service';
+import { isManagedServicesEnabled } from '../../service-requests/managed-services';
 import { readServicesConfig } from '../../service-requests/service-settings';
 import {
   POLICY_DEFAULTS,
@@ -93,9 +94,10 @@ export class CompanyCardService {
   }
 
   private async loadFacts(): Promise<CompanyFacts> {
-    const [values, services, numbers, payment, shippingRates] = await Promise.all([
+    const [values, services, managedServices, numbers, payment, shippingRates] = await Promise.all([
       this.settings.getValues(CARD_SETTING_KEYS),
       readServicesConfig(this.settings),
+      isManagedServicesEnabled(this.prisma),
       getNumericSettings(this.prisma, [
         POLICY_KEYS.RETURN_WINDOW_DAYS,
         POLICY_KEYS.CABIN_DEPOSIT_PERCENT,
@@ -121,6 +123,7 @@ export class CompanyCardService {
       businessHours: v('contact.businessHours'),
       address: v('contact.address'),
       emergencyPhone: (services.emergencyPhone ?? '').trim(),
+      managedServices,
       returnWindowDays: positiveOr(
         numbers[POLICY_KEYS.RETURN_WINDOW_DAYS],
         POLICY_DEFAULTS[POLICY_KEYS.RETURN_WINDOW_DAYS],

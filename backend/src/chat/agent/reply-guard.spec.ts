@@ -1,4 +1,4 @@
-import { correctionFor, deniesIt, deniesWhatWasFound, dropSentences, hasProblems, knownFacts, moneyIn, plainPunctuation, reviewReply, stripForeign, withoutEmoji } from './reply-guard';
+import { correctionFor, deniesIt, deniesWhatWasFound, dropSentences, hasProblems, knownFacts, moneyIn, plainPunctuation, repeatsItself, reviewReply, stripForeign, withoutEmoji } from './reply-guard';
 import { greetingReply } from './greeting';
 
 /** Answers the live assistant gave on 2026-12-24 (the first one is the owner's report). */
@@ -234,6 +234,20 @@ describe('greetingReply', () => {
 
   it('passes its own checks', () => {
     for (const business of [true, false]) expect(hasProblems(reviewReply(ar('هلا', business)!, facts(['هلا'])))).toBe(false);
+  });
+});
+
+describe('repeatsItself', () => {
+  it('knows an answer that is stuck', () => {
+    expect(repeatsItself(`لقيت كارت كنترول من نوع سانش إنفرتر كارت كاس ${'بس '.repeat(400)}`)).toBe(true);
+    expect(repeatsItself('أهلا ' + 'عايز موتور، '.repeat(8))).toBe(true);
+    expect(repeatsItself('of the of the of the of the of the of the end')).toBe(true);
+  });
+
+  it('leaves lists, sizes and emphasis alone', () => {
+    expect(repeatsItself('- حبل 8 مم\n- حبل 10 مم\n- حبل 13 مم\n- حبل 16 مم\n- حبل 6 مم\n- حبل 5 مم\n- حبل 4 مم')).toBe(false);
+    expect(repeatsItself('- - - - - - - - 0 0 0 0 0 0 0 0')).toBe(false);
+    expect(repeatsItself('لا لا لا، السعر مش كده')).toBe(false);
   });
 });
 
