@@ -21,7 +21,7 @@ describe("storage folders (one list for the service, the probe and the migration
   });
 
   it("covers the folders StorageService writes, including tenders, market-files and uploads/voice", () => {
-    expect([...PRIVATE_STORAGE_DIRS].sort()).toEqual(["market-files", "receipts", "tenders", "verification", "whatsapp-media"]);
+    expect([...PRIVATE_STORAGE_DIRS].sort()).toEqual(["market-files", "receipts", "studio", "tenders", "verification", "whatsapp-media"]);
     expect(PUBLIC_STORAGE_DIRS).toContain("uploads/voice");
   });
 
@@ -65,6 +65,7 @@ describe("planMigration", () => {
         [`tenders/${F("pdf")}`, "montra-private", false],
         [`market-files/${F("pdf")}`, "montra-private", false],
         [`whatsapp-media/${F("pdf")}`, "montra-private", false],
+        [`studio/${F("pdf")}`, "montra-private", false],
       ].sort(),
     );
     expect(unknownPrivate).toEqual([]);

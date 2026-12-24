@@ -109,6 +109,10 @@ export class ItemsAdminService {
       where.category = { parentId: null };
     }
 
+    if (dto.pictures) {
+      where.studioImage = dto.pictures === 'studio' ? { not: null } : null;
+    }
+
     return where;
   }
 

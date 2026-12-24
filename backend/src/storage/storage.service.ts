@@ -16,7 +16,7 @@ import { S3Credentials, payloadHash, presignUrl, signRequest, EMPTY_SHA256 } fro
  *
  * Keys mirror the historical paths, so a URL keeps its shape across drivers:
  *   public   uploads/<file>, uploads/voice/<file>
- *   private  receipts/, verification/, tenders/, market-files/ <file>
+ *   private  receipts/, verification/, tenders/, market-files/, studio/ <file>
  *            (PRIVATE_STORAGE_DIRS)
  */
 
@@ -64,7 +64,7 @@ export function readStorageConfig(env: NodeJS.ProcessEnv = process.env): Storage
  *   private  under ./private-uploads locally, in the private bucket on S3
  */
 export const PUBLIC_STORAGE_DIRS = ["uploads", "uploads/voice"] as const;
-export const PRIVATE_STORAGE_DIRS = ["receipts", "verification", "tenders", "market-files", "whatsapp-media"] as const;
+export const PRIVATE_STORAGE_DIRS = ["receipts", "verification", "tenders", "market-files", "whatsapp-media", "studio"] as const;
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 

@@ -1628,6 +1628,8 @@ model Item {
   brandId        String?
   specifications Json? // JSON field for flexible specs
   images         Json? // Array of image URLs
+  /// Which of `images` is the professional picture made in the admin (image-studio); null: none yet.
+  studioImage    String?  @db.VarChar(500)
   minStock       Int      @default(10) // Minimum stock threshold for low stock warnings
   isActive       Boolean  @default(true) // Hidden from the storefront when false
   // Shipping dimensions and weight

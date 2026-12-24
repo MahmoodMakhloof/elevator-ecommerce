@@ -124,6 +124,22 @@ export class UploadService {
     });
   }
 
+  /**
+   * A finished catalogue picture from the picture studio, and the same picture
+   * without the watermark. The clean copy is private, under the same name: a new
+   * watermark can then be stamped without drawing (and checking) everything again.
+   */
+  async uploadStudioPicture(file: Express.Multer.File, clean: Express.Multer.File | undefined, uploader: Uploader) {
+    const url = await this.uploadImage(file, uploader);
+    const mime = clean?.buffer?.length ? this.detectImageMimeFromBuffer(clean.buffer) : null;
+    if (mime) {
+      const name = url.slice(url.lastIndexOf("/") + 1).replace(/\.[a-z0-9]+$/, `.${UploadService.ALLOWED_IMAGE_TYPES[mime]}`);
+      // The picture itself is saved: losing the spare copy must not undo it.
+      await this.storage.put(`studio/${name}`, clean!.buffer, mime, "private").catch((e) => console.error("Clean picture copy failed:", e));
+    }
+    return url;
+  }
+
   private async saveValidatedImage(
     file: Express.Multer.File,
     uploader: Uploader,

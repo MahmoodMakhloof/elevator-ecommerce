@@ -222,7 +222,11 @@ export class ItemsService {
         ...(dto.specifications !== undefined && {
           specifications: dto.specifications,
         }),
-        ...(dto.images !== undefined && { images: dto.images as any }),
+        ...(dto.images !== undefined && {
+          images: dto.images as any,
+          // Its professional picture was taken off: it counts as having none again.
+          ...(item.studioImage && !dto.images.includes(item.studioImage) && { studioImage: null }),
+        }),
         ...(dto.minStock !== undefined && { minStock: dto.minStock }),
         ...(dto.isActive !== undefined && { isActive: dto.isActive }),
         ...(dto.length !== undefined && { length: dto.length }),
