@@ -34,7 +34,7 @@ describe("OpsInboxService", () => {
       "orderDeposits", "cabinDeposits", "commissionPayments", "tenderPayments", "providerSubscriptions",
       "customerVerifications", "partnerApplications",
       "marketReports", "serviceReports", "usedReports", "usedListings",
-      "pendingReview", "itemRequests", "returns", "supportTickets", "serviceRequests",
+      "pendingReview", "itemRequests", "returns", "supportTickets",
       "marketPayments", "jobPayments",
     ]) {
       expect(keys).toContain(k);

@@ -13,7 +13,6 @@ export type NeedsActionKey =
   | "commissionPayments"
   | "tenderPayments"
   | "providerSubscriptions"
-  | "serviceRequests"
   | "walletTopups"
   | "marketSubscriptions"
   | "marketFeatured"
@@ -23,7 +22,6 @@ export type NeedsActionKey =
   // money released by hand
   | "walletWithdrawals"
   | "walletAdjustments"
-  | "financialDispositions"
   // growth programmes
   | "referralReview"
   | "dealRewards"
@@ -73,45 +71,51 @@ export interface OpsInboxItem {
   oldestAgeHours?: number | null;
 }
 
-/** Fixed order of the panel: receipts, disputes and stuck fulfilment, verification, reports, content, then the rest. */
+/** Fixed order of the panel: money first, then stuck work and disputes, reviews and reports, growth. Labels are short: they sit in small tiles. */
 export const NEEDS_ACTION_SOURCES: readonly NeedsActionSource[] = [
-  { key: "orderDeposits", label: "إيصالات عربون الطلبات", href: "/dashboard/order-deposits" },
-  { key: "cabinDeposits", label: "إيصالات عربون الكبائن", href: "/dashboard/cabin-orders/deposits" },
-  { key: "commissionPayments", label: "إيصالات سداد مستحقات التجار", href: "/dashboard/commissions/payments" },
-  { key: "tenderPayments", label: "إيصالات رسوم المناقصات", href: "/dashboard/tenders/payments" },
-  { key: "providerSubscriptions", label: "إيصالات اشتراك الفنيين", href: "/dashboard/providers/subscriptions" },
-  { key: "serviceRequests", label: "طلبات خدمة تحتاج إجراء", href: "/dashboard/service-requests" },
-  { key: "walletTopups", label: "إيصالات شحن المحفظة", href: "/dashboard/wallet" },
-  { key: "marketSubscriptions", label: "إيصالات اشتراك التجار في السوق", href: "/dashboard/market-settings" },
-  { key: "marketFeatured", label: "إيصالات الظهور المميز للتجار", href: "/dashboard/market-settings" },
-  { key: "platformCharges", label: "إيصالات فواتير مونترا (تمييز إعلان، عمولة عقود)", href: "/dashboard/platform-charges" },
-  { key: "marketPayments", label: "إيصالات مدفوعات السوق المُدار بانتظار التأكيد", href: "/dashboard/market-payments" },
-  { key: "jobPayments", label: "إيصالات دفع فني فوري بانتظار التأكيد", href: "/dashboard/providers/instant?view=payments" },
-  { key: "walletWithdrawals", label: "طلبات سحب رصيد", href: "/dashboard/wallet/withdrawals" },
-  { key: "walletAdjustments", label: "قيود محفظة بانتظار موافقة ثانية", href: "/dashboard/wallet" },
-  { key: "financialDispositions", label: "مبالغ تحتاج قرار مالي", href: "/dashboard/financial-reviews" },
-  { key: "cabinDisputes", label: "نزاعات كبائن والعربون محجوز", href: "/dashboard/cabin-orders?attention=DISPUTED" },
-  { key: "instantJobDisputes", label: "نزاعات فني فوري تنتظر قرارًا", href: "/dashboard/providers/instant?view=disputes" },
-  { key: "contractVisitDisputes", label: "زيارات صيانة اعترض عليها العملاء", href: "/dashboard/providers/contracts?disputed=1" },
-  { key: "cabinEscalated", label: "كبائن رفضتها كل المصانع (إسناد يدوي)", href: "/dashboard/cabin-orders?attention=ESCALATED" },
-  { key: "subOrdersNeedSourcing", label: "طلبات فرعية تحتاج توفير مورّد", href: "/dashboard/fulfilment?kind=needsSourcing" },
-  { key: "subOrdersDeliveryFailed", label: "طلبات فرعية تعذّر توصيلها", href: "/dashboard/fulfilment?kind=deliveryFailed" },
-  { key: "customerVerifications", label: "طلبات توثيق الفنيين والشركات", href: "/dashboard/verifications" },
-  { key: "partnerApplications", label: "طلبات انضمام شركاء", href: "/dashboard/partner-applications" },
-  { key: "marketReports", label: "بلاغات السوق المفتوح", href: "/dashboard/market-reports" },
-  { key: "serviceReports", label: "بلاغات الفنيين والشركات", href: "/dashboard/providers/reports" },
-  { key: "usedReports", label: "بلاغات سوق المستعمل", href: "/dashboard/used-market?tab=reports" },
-  { key: "usedListings", label: "إعلانات مستعمل بانتظار مراجعة الأمان", href: "/dashboard/used-market?tab=pending" },
-  { key: "pendingReview", label: "مراجعة أسعار معلّقة", href: "/dashboard/listings/pending-review" },
-  { key: "itemRequests", label: "طلبات إضافة أصناف", href: "/dashboard/item-requests" },
-  { key: "referralReview", label: "دعوات «هات زميلك» بانتظار المراجعة", href: "/dashboard/referrals" },
-  { key: "dealRewards", label: "مكافآت تأكيد صفقة محجوزة", href: "/dashboard/approvals?tab=dealRewards" },
-  { key: "dealRewardDisputes", label: "مكافآت صفقة اعترض عليها التاجر", href: "/dashboard/approvals?tab=dealRewards" },
-  { key: "supplierTasks", label: "مهام «دوّر على مورّد» مفتوحة", href: "/dashboard/supplier-tasks" },
-  { key: "pilotWaitlist", label: "قائمة انتظار خارج منطقة التجربة", href: "/dashboard/pilot" },
+  { key: "orderDeposits", label: "عربون الطلبات", href: "/dashboard/order-deposits" },
+  { key: "cabinDeposits", label: "عربون الكبائن", href: "/dashboard/cabin-orders/deposits" },
+  { key: "marketPayments", label: "مدفوعات السوق المُدار", href: "/dashboard/market-payments" },
+  { key: "jobPayments", label: "دفع فني فوري", href: "/dashboard/providers/instant?view=payments" },
+  { key: "walletTopups", label: "شحن المحفظة", href: "/dashboard/wallet" },
+  { key: "walletWithdrawals", label: "سحب رصيد", href: "/dashboard/wallet/withdrawals" },
+  { key: "walletAdjustments", label: "قيود محفظة للموافقة", href: "/dashboard/wallet" },
+  { key: "commissionPayments", label: "سداد مستحقات التجار", href: "/dashboard/commissions/payments" },
+  { key: "platformCharges", label: "فواتير مونترا", href: "/dashboard/platform-charges" },
+  { key: "marketSubscriptions", label: "اشتراك التجار", href: "/dashboard/market-settings" },
+  { key: "marketFeatured", label: "ظهور مميّز للتجار", href: "/dashboard/market-settings" },
+  { key: "providerSubscriptions", label: "اشتراك الفنيين", href: "/dashboard/providers/subscriptions" },
+  { key: "tenderPayments", label: "رسوم المناقصات", href: "/dashboard/tenders/payments" },
+  { key: "supportTickets", label: "تذاكر الدعم", href: "/dashboard/support" },
   { key: "returns", label: "مرتجعات جديدة", href: "/dashboard/returns" },
-  { key: "supportTickets", label: "تذاكر دعم مفتوحة", href: "/dashboard/support" },
+  { key: "subOrdersNeedSourcing", label: "طلبات بلا مورّد", href: "/dashboard/fulfilment?kind=needsSourcing" },
+  { key: "subOrdersDeliveryFailed", label: "توصيل متعذّر", href: "/dashboard/fulfilment?kind=deliveryFailed" },
+  { key: "cabinEscalated", label: "كبائن بلا مصنع", href: "/dashboard/cabin-orders?attention=ESCALATED" },
+  { key: "cabinDisputes", label: "نزاعات الكبائن", href: "/dashboard/cabin-orders?attention=DISPUTED" },
+  { key: "instantJobDisputes", label: "نزاعات فني فوري", href: "/dashboard/providers/instant?view=disputes" },
+  { key: "contractVisitDisputes", label: "زيارات معترض عليها", href: "/dashboard/providers/contracts?disputed=1" },
+  { key: "customerVerifications", label: "توثيق الفنيين والشركات", href: "/dashboard/verifications" },
+  { key: "partnerApplications", label: "طلبات انضمام", href: "/dashboard/partner-applications" },
+  { key: "usedListings", label: "مراجعة المستعمل", href: "/dashboard/used-market?tab=pending" },
+  { key: "pendingReview", label: "مراجعة أسعار", href: "/dashboard/listings/pending-review" },
+  { key: "itemRequests", label: "طلبات إضافة أصناف", href: "/dashboard/item-requests" },
+  { key: "marketReports", label: "بلاغات السوق المفتوح", href: "/dashboard/market-reports" },
+  { key: "serviceReports", label: "بلاغات الفنيين", href: "/dashboard/providers/reports" },
+  { key: "usedReports", label: "بلاغات المستعمل", href: "/dashboard/used-market?tab=reports" },
+  { key: "supplierTasks", label: "مهام «دوّر على مورّد»", href: "/dashboard/supplier-tasks" },
+  { key: "referralReview", label: "دعوات للمراجعة", href: "/dashboard/referrals" },
+  { key: "dealRewards", label: "مكافآت صفقة محجوزة", href: "/dashboard/approvals?tab=dealRewards" },
+  { key: "dealRewardDisputes", label: "مكافآت معترض عليها", href: "/dashboard/approvals?tab=dealRewards" },
+  { key: "pilotWaitlist", label: "قائمة انتظار التجربة", href: "/dashboard/pilot" },
 ];
+
+/** What waits (overdue first, then the biggest) and what is clear, in panel order. */
+export function splitNeedsAction(rows: NeedsActionRow[]): { waiting: NeedsActionRow[]; clear: NeedsActionRow[]; total: number } {
+  const waiting = rows
+    .filter((r) => r.count > 0)
+    .sort((a, b) => Number(isOverdue(b.oldestAgeHours)) - Number(isOverdue(a.oldestAgeHours)) || b.count - a.count);
+  return { waiting, clear: rows.filter((r) => r.count === 0), total: waiting.reduce((n, r) => n + r.count, 0) };
+}
 
 /**
  * One row per source the backend answered for, in source order. Unknown keys

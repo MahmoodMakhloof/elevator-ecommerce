@@ -43,8 +43,6 @@ export const OPS_INBOX_SOURCES: readonly OpsInboxSource[] = [
     where: { status: "RECEIPT_SUBMITTED" } },
   { key: "providerSubscriptions", group: "receipts", model: "providerSubscription", ageField: "createdAt",
     where: { status: "RECEIPT_SUBMITTED" } },
-  { key: "serviceRequests", group: "receipts", model: "serviceRequest", ageField: "updatedAt",
-    where: { OR: [{ status: "RECEIPT_SUBMITTED" }, { status: "ACCEPTED", depositStatus: "RECEIPT_SUBMITTED" }] } },
   { key: "walletTopups", group: "receipts", model: "walletTopup", ageField: "updatedAt",
     where: { status: "RECEIPT_SUBMITTED" } },
   { key: "marketSubscriptions", group: "receipts", model: "marketSubscription", ageField: "updatedAt",
@@ -62,8 +60,6 @@ export const OPS_INBOX_SOURCES: readonly OpsInboxSource[] = [
   // Money an admin must release by hand (never automated).
   { key: "walletWithdrawals", group: "money", model: "walletWithdrawal", ageField: "createdAt", where: { status: "PENDING" } },
   { key: "walletAdjustments", group: "money", model: "walletAdjustmentRequest", ageField: "createdAt", where: { status: "PENDING" } },
-  { key: "financialDispositions", group: "money", model: "financialDisposition", ageField: "openedAt",
-    where: { status: "AWAITING_REVIEW" } },
   // Growth programmes: rewards held for a human (docs/REFERRAL.md, docs/DEAL_REWARD.md) and the pilot waitlist.
   { key: "referralReview", group: "growth", model: "referral", ageField: "createdAt", where: { status: { in: ["FLAGGED", "HELD"] } } },
   { key: "dealRewards", group: "growth", model: "dealConfirmReward", ageField: "createdAt", where: { status: { in: ["HELD", "CAPPED"] } } },

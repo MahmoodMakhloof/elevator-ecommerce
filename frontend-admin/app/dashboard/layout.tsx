@@ -6,6 +6,7 @@ import { AdminGate } from "@/components/shell/AdminGate";
 import { Sidebar } from "@/components/shell/Sidebar";
 import { CommandPalette } from "@/components/shell/CommandPalette";
 import { MobileNav } from "@/components/shell/MobileNav";
+import { PageTabs } from "@/components/shell/PageTabs";
 import { Topbar } from "@/components/shell/Topbar";
 import { SkipLink } from "@/components/shell/SkipLink";
 import { NavBadgesProvider } from "@/components/shell/use-nav-badges";
@@ -29,6 +30,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             <div className="flex min-w-0 flex-1 flex-col">
               <Topbar onOpenMenu={() => setMenuOpen(true)} onOpenPalette={() => setPaletteOpen(true)} />
               <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 outline-none sm:px-6 lg:px-8">
+                <PageTabs />
                 {children}
               </main>
             </div>

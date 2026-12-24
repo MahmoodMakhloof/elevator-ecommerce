@@ -31,6 +31,9 @@ test("Arabic dashboard and mobile navigation stay within the viewport", async ({
   // The drawer is a dialog titled "القائمة" (closed by Escape / the overlay).
   const drawer = page.getByRole("dialog", { name: "القائمة" });
   await expect(drawer).toBeVisible();
+  // Groups are folded until one is opened.
+  await expect(drawer.getByRole("link", { name: "التجار", exact: true })).toBeHidden();
+  await drawer.getByRole("button", { name: "السوق المفتوح" }).click();
   await expect(drawer.getByRole("link", { name: "التجار", exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await page.screenshot({ path: testInfo.outputPath("admin-mobile.png") });

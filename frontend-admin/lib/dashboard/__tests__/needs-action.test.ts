@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { NEEDS_ACTION_SOURCES, buildNeedsAction, isOverdue, waitingLabel } from "../needs-action";
+import { NEEDS_ACTION_SOURCES, buildNeedsAction, isOverdue, splitNeedsAction, waitingLabel } from "../needs-action";
 
 const inbox = (entries: Array<[string, number, (number | null)?]>) => ({
   generatedAt: "2026-12-03T12:00:00Z",
@@ -57,7 +57,7 @@ test("order follows the panel, not the response order; unknown keys are ignored"
 
 test("a source missing from the response is hidden; a zero count is kept", () => {
   const rows = buildNeedsAction(inbox([["returns", 0], ["usedReports", 4, 30]]));
-  assert.deepEqual(rows.map((r) => r.key), ["usedReports", "returns"]);
+  assert.deepEqual(rows.map((r) => r.key), ["returns", "usedReports"]);
   assert.equal(rows.find((r) => r.key === "returns")!.count, 0);
 });
 
@@ -74,6 +74,19 @@ test("bad shapes give an empty list; non-finite or negative counts are dropped",
   assert.deepEqual(buildNeedsAction({ items: "x" }), []);
   const rows = buildNeedsAction(inbox([["returns", Number.NaN], ["supportTickets", -1], ["usedReports", 1]]));
   assert.deepEqual(rows.map((r) => r.key), ["usedReports"]);
+});
+
+test("splitNeedsAction: overdue first, then the biggest; the clear ones keep the panel order", () => {
+  const { waiting, clear, total } = splitNeedsAction(
+    buildNeedsAction(inbox([["orderDeposits", 0], ["supportTickets", 9, 2], ["returns", 1, 60], ["usedReports", 3, 30], ["pilotWaitlist", 0]])),
+  );
+  assert.deepEqual(waiting.map((r) => r.key), ["usedReports", "returns", "supportTickets"]);
+  assert.deepEqual(clear.map((r) => r.key), ["orderDeposits", "pilotWaitlist"]);
+  assert.equal(total, 13);
+});
+
+test("labels fit a small tile", () => {
+  for (const s of NEEDS_ACTION_SOURCES) assert.ok(s.label.length <= 26, `${s.label} (${s.label.length})`);
 });
 
 test("waitingLabel and isOverdue", () => {

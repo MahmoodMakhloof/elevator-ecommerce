@@ -17,12 +17,18 @@ export interface MetricsQuery {
   from?: string;
   to?: string;
   countryCode?: string;
+  /** '1': ignore the counting start. */
+  all?: string;
 }
+
+/** When the owner started counting afresh (ISO; empty = from the first event). */
+export const COUNT_FROM_KEY = 'analytics.countFrom';
 
 /**
  * «المؤشرات» — GET /admin/metrics. North-star from the deal answers
  * (market_deals BOUGHT + service_deals HIRED: source of truth, unaffected by
- * event retention), funnels and active users from analytics_events.
+ * event retention), funnels and active users from analytics_events. Nothing
+ * before the counting start is added up, unless it is asked for.
  */
 @Injectable()
 export class AnalyticsDashboardService {
@@ -31,17 +37,39 @@ export class AnalyticsDashboardService {
   async overview(q: MetricsQuery, now = new Date()) {
     const w = metricsWindow(q.from, q.to, now);
     const cc = normalizeCountry(q.countryCode);
+    const countFrom = await this.countFrom();
+    const since = countFrom && q.all !== '1' && countFrom > w.start ? countFrom : null;
+    const start = since ?? w.start;
     const [northStar, funnels, active] = await Promise.all([
-      this.northStar(w.start, w.end, cc, now),
-      this.funnels(w.start, w.end, cc),
-      this.activeUsers(w.start, w.end, cc),
+      this.northStar(w.start, w.end, cc, now, since),
+      this.funnels(start, w.end, cc),
+      this.activeUsers(start, w.end, cc),
     ]);
-    return { window: { from: w.from, to: w.to, countryCode: cc }, northStar, funnels, activeUsers: active };
+    return { window: { from: w.from, to: w.to, countryCode: cc }, countFrom: countFrom?.toISOString() ?? null, northStar, funnels, activeUsers: active };
   }
 
-  async northStar(start: Date, end: Date, cc: string | null, now = new Date()) {
-    // Whole weeks: start the deal query on the Saturday of the first week.
-    const weekStart = new Date(`${weekStartOf(start)}T00:00:00Z`);
+  /** The counting start, or null when everything counts. */
+  async countFrom(): Promise<Date | null> {
+    const row = await this.prisma.systemSetting.findUnique({ where: { key: COUNT_FROM_KEY }, select: { value: true } });
+    const at = row?.value ? new Date(row.value) : null;
+    return at && Number.isFinite(at.getTime()) ? at : null;
+  }
+
+  /** «ابدأ العدّ من الآن»: the page adds up from this moment. The earlier events stay in the table. */
+  async restart(adminId: string, now = new Date()) {
+    const value = now.toISOString();
+    await this.prisma.systemSetting.upsert({
+      where: { key: COUNT_FROM_KEY },
+      update: { value, updatedBy: adminId },
+      create: { key: COUNT_FROM_KEY, value, category: 'analytics', updatedBy: adminId },
+    });
+    return { countFrom: value };
+  }
+
+  async northStar(start: Date, end: Date, cc: string | null, now = new Date(), since: Date | null = null) {
+    // Whole weeks: start the deal query on the Saturday of the first week (never before the counting start).
+    const firstWeek = new Date(`${weekStartOf(start)}T00:00:00Z`);
+    const weekStart = since && since > firstWeek ? since : firstWeek;
     const ccMarket = cc ? Prisma.sql`AND countryCode = ${cc}` : Prisma.empty;
     const [market, services] = await Promise.all([
       this.prisma.$queryRaw<Array<{ day: Date | string; market: string; n: bigint }>>`
@@ -55,7 +83,7 @@ export class AnalyticsDashboardService {
         WHERE answer = 'HIRED' AND answeredAt >= ${weekStart} AND answeredAt < ${end} ${ccMarket}
         GROUP BY DATE(answeredAt)`,
     ]);
-    return northStarSeries([...market, ...services.map((r) => ({ ...r, market: 'SERVICES' }))], weekStart, end, now);
+    return northStarSeries([...market, ...services.map((r) => ({ ...r, market: 'SERVICES' }))], firstWeek, end, now);
   }
 
   private async stepCount(step: FunnelStepDef, start: Date, end: Date, cc: string | null): Promise<number> {
@@ -96,6 +124,6 @@ export class AnalyticsDashboardService {
         WHERE surface <> 'SERVER' AND occurredAt >= ${start} AND occurredAt < ${end} ${ccSql}
         GROUP BY DATE(occurredAt), surface`,
     ]);
-    return { bySurface: activeUsersBySurface(totals), daily: dailyActiveSeries(daily, start, end) };
+    return { bySurface: activeUsersBySurface(totals), daily: dailyActiveSeries(daily, new Date(`${start.toISOString().slice(0, 10)}T00:00:00Z`), end) };
   }
 }

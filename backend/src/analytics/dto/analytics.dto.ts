@@ -47,6 +47,11 @@ export class IngestAnalyticsDto {
 }
 
 export class MetricsQueryDto {
+  @ApiPropertyOptional({ description: '1 = also what came before the counting start (POST /admin/metrics/restart)' })
+  @IsOptional()
+  @IsIn(['0', '1'])
+  all?: string;
+
   @ApiPropertyOptional({ example: '2026-09-01' })
   @IsOptional()
   @IsDateString()

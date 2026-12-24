@@ -7,18 +7,22 @@
  *  - Funnel per market: request → offer → contact reveal → deal, from the
  *    server-side analytics events in the date range.
  *  - Active users per surface (apps + web), from client events.
- * API: GET /admin/metrics?from&to&countryCode.
+ *  - The counting start: trial activity before it is kept but not added up.
+ * API: GET /admin/metrics?from&to&countryCode&all, POST /admin/metrics/restart.
  */
 
 import { useState } from "react";
-import { Activity, CalendarRange, Handshake, TrendingUp } from "lucide-react";
+import { Activity, CalendarRange, Handshake, RotateCcw, TrendingUp } from "lucide-react";
+import { toast } from "react-hot-toast";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { EmptyState, ErrorState, LoadingState, PageHeader, Section, StatCard } from "@/components/admin";
+import { DateText, EmptyState, ErrorState, LoadingState, PageHeader, Section, StatCard, useConfirm } from "@/components/admin";
 import { CountrySelect, useCountries } from "@/components/market/pickers";
 import { CHART_AXIS, CHART_COLORS, CHART_GRID } from "@/lib/chart-colors";
+import { apiErrorText } from "@/lib/i18n";
 import { isoDay, percentText } from "@/lib/market";
 import { SURFACE_AR, metricsAdmin, type MetricsOverview } from "@/lib/metrics";
 import { useAsync } from "@/lib/use-async";
@@ -161,7 +165,7 @@ function ActiveUsers({ a }: { a: MetricsOverview["activeUsers"] }) {
         </TableBody>
       </Table>
       <p className="p-3 text-xs text-muted-foreground">
-        المستخدم النشط = حساب مسجّل أو جهاز/متصفح مجهول الهوية أرسل حدثًا واحدًا على الأقل في الفترة. لا تُسجَّل أرقام هواتف ولا بريد ولا نصوص بحث.
+        المستخدم النشط = حساب مسجّل أو زائر بدون حساب فتح صفحة واحدة على الأقل في الفترة. لا تُحسب زيارات محركات البحث والبرامج الآلية، ولا تُسجَّل أرقام هواتف ولا بريد ولا نصوص بحث.
       </p>
     </Section>
   );
@@ -172,14 +176,44 @@ export default function MetricsPage() {
   const [from, setFrom] = useState(isoDay(83));
   const [to, setTo] = useState(isoDay(0));
   const [countryCode, setCountryCode] = useState("");
-  const data = useAsync(() => metricsAdmin.overview({ from, to, countryCode: countryCode || undefined }), [from, to, countryCode]);
+  const [showOld, setShowOld] = useState(false);
+  const data = useAsync(
+    () => metricsAdmin.overview({ from, to, countryCode: countryCode || undefined, all: showOld ? "1" : undefined }),
+    [from, to, countryCode, showOld],
+  );
+  const { confirm, confirmDialog } = useConfirm();
+  const countFrom = data.data?.countFrom ?? null;
+
+  const restart = async () => {
+    const { confirmed } = await confirm({
+      title: "بدء العدّ من الآن؟",
+      description: "تبدأ كل الأرقام في هذه الصفحة من صفر. لا يُحذف شيء، ويمكنك عرض الأرقام السابقة في أي وقت.",
+      confirmLabel: "ابدأ من الآن",
+    });
+    if (!confirmed) return;
+    try {
+      await metricsAdmin.restart();
+      setShowOld(false);
+      data.reload();
+      toast.success("بدأ العدّ من الآن");
+    } catch (e) {
+      toast.error(apiErrorText(e));
+    }
+  };
 
   return (
     <div className="space-y-5">
       <PageHeader
         title="المؤشرات"
         description="الصفقات المؤكدة أسبوعيًا (مؤشر النجم الشمالي)، ومسار كل سوق من الطلب حتى الصفقة، والمستخدمون النشطون في كل واجهة."
+        actions={
+          <Button variant="outline" onClick={() => void restart()}>
+            <RotateCcw aria-hidden="true" />
+            ابدأ العدّ من الآن
+          </Button>
+        }
       />
+      {confirmDialog}
 
       <div className="flex flex-wrap items-end gap-3">
         <div className="space-y-1">
@@ -192,9 +226,21 @@ export default function MetricsPage() {
         </div>
         <div className="w-52 space-y-1">
           <Label htmlFor="metrics-country">الدولة</Label>
-          <CountrySelect id="metrics-country" value={countryCode} onChange={setCountryCode} countries={countries} emptyLabel="كل الدول" />
+          <CountrySelect id="metrics-country" value={countryCode} onChange={setCountryCode} countries={countries} emptyLabel="كل الدول" className="h-12" />
         </div>
       </div>
+
+      {countFrom ? (
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+          <span>
+            {showOld ? "تعرض الأرقام كل ما سُجّل، ومنه ما قبل بدء العدّ في " : "العدّ بدأ "}
+            <DateText value={countFrom} withTime className="font-medium text-foreground" />
+          </span>
+          <Button variant="link" className="min-h-11 px-0" onClick={() => setShowOld((v) => !v)}>
+            {showOld ? "اعرض من بداية العدّ" : "اعرض الأرقام السابقة أيضًا"}
+          </Button>
+        </p>
+      ) : null}
 
       {data.error ? (
         <ErrorState error={data.error} onRetry={data.reload} />
@@ -205,7 +251,7 @@ export default function MetricsPage() {
           <NorthStar ns={data.data.northStar} />
           <Section title="مسار كل سوق: طلب ← عرض ← تواصل ← صفقة">
             {data.data.funnels.every((f) => f.steps.every((s) => s.count === 0)) ? (
-              <EmptyState title="لا توجد أحداث في هذه الفترة" description="تبدأ الأحداث بالتسجيل منذ تفعيل التتبّع؛ الفترات الأقدم فارغة." />
+              <EmptyState title="لا يوجد نشاط في هذه الفترة بعد" description="تظهر الأرقام هنا مع أول زيارة أو طلب." />
             ) : (
               <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                 {data.data.funnels.map((f) => (

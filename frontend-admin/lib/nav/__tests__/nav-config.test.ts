@@ -4,9 +4,12 @@ import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  NAV_ITEMS, NAV_GROUPS, REDIRECT_STUBS, getNavItems, getSidebarGroups,
+  NAV_ITEMS, NAV_GROUPS, getNavItems, getSidebarGroups, tabsFor, entryKeyOf,
   isNavItemActive, findActiveItem, resolveBreadcrumbs, canRoleOpen, FINANCE_HOME,
 } from "../nav-config";
+import { LEGACY_REDIRECTS } from "../legacy-redirects";
+import { waitingByPath, waitingInMenu } from "../waiting";
+import { NEEDS_ACTION_SOURCES } from "../../dashboard/needs-action";
 import { parseStoredJSON } from "../storage";
 
 const DASHBOARD = fileURLToPath(new URL("../../../app/dashboard", import.meta.url));
@@ -32,10 +35,66 @@ test("hrefs and keys are unique", () => {
 
 test("every static page is reachable from the nav or palette", () => {
   const reachable = new Set(NAV_ITEMS.map((i) => i.href.split("?")[0]));
-  for (const route of staticRoutes(DASHBOARD)) {
-    if (REDIRECT_STUBS.includes(route)) continue;
-    assert.ok(reachable.has(route), `${route} is missing from nav-config`);
+  const routes = staticRoutes(DASHBOARD);
+  for (const route of routes) assert.ok(reachable.has(route), `${route} is missing from nav-config`);
+  // And the other way round: no entry leads to a page that is not there.
+  for (const i of NAV_ITEMS) {
+    const path = i.href.split("?")[0];
+    if (path !== "/dashboard/countries/EG") assert.ok(routes.includes(path), `${path} has no page`);
   }
+});
+
+test("removed pages send old links to a page that exists", () => {
+  const routes = new Set([...staticRoutes(DASHBOARD), "/dashboard/countries/EG"]);
+  for (const { from, to } of LEGACY_REDIRECTS) {
+    assert.ok(!routes.has(from), `${from} still has a page`);
+    assert.ok(routes.has(to.split("?")[0]), `${from} → ${to}`);
+  }
+});
+
+test("a tab belongs to a menu entry of its own group, and both have a short name", () => {
+  const byKey = new Map(NAV_ITEMS.map((i) => [i.key, i]));
+  for (const i of NAV_ITEMS.filter((x) => x.placement === "tab")) {
+    const entry = byKey.get(i.of ?? "");
+    assert.equal(entry?.placement, "sidebar", i.key);
+    assert.equal(entry?.group, i.group, i.key);
+    assert.ok(i.tab && entry?.tab, `${i.key} / ${i.of} need a tab name`);
+  }
+});
+
+test("the menu stays short: at most eight entries in a group, and the first pages in view", () => {
+  for (const { group, items } of getSidebarGroups(true)) assert.ok(items.length <= 8, `${group.key}: ${items.length}`);
+  assert.deepEqual(getSidebarGroups(true)[0].items.map((i) => i.key), ["overview", "approvals"]);
+});
+
+test("the tab bar shows a menu entry with the pages beside it, on those pages only", () => {
+  const items = getNavItems(true);
+  const keys = (p: string) => tabsFor(p, items).map((i) => i.key);
+  assert.deepEqual(keys("/dashboard/orders"), ["orders", "fulfilment", "order-deposits"]);
+  assert.deepEqual(keys("/dashboard/fulfilment"), ["orders", "fulfilment", "order-deposits"]);
+  assert.deepEqual(keys("/dashboard/orders/some-id"), []);
+  assert.deepEqual(keys("/dashboard/banners"), []);
+  // FINANCE sees only the tabs it may open.
+  assert.deepEqual(tabsFor("/dashboard/wallet", getNavItems(false, "FINANCE")).map((i) => i.key), ["wallets", "wallet-withdrawals"]);
+});
+
+test("what waits is counted on the tab, on its menu entry and on the folded group", () => {
+  const waiting = waitingByPath([
+    { href: "/dashboard/order-deposits", count: 2 },
+    { href: "/dashboard/fulfilment?kind=needsSourcing", count: 1 },
+    { href: "/dashboard/fulfilment?kind=deliveryFailed", count: 3 },
+    { href: "/dashboard/support", count: 0 },
+  ]);
+  assert.deepEqual(waiting, { "/dashboard/order-deposits": 2, "/dashboard/fulfilment": 4 });
+  const { byEntry, byGroup } = waitingInMenu(waiting, getNavItems(true));
+  assert.deepEqual(byEntry, { orders: 6 });
+  assert.deepEqual(byGroup, { store: 6 });
+});
+
+test("every queue of «تحتاج إجراء» has its page in the menu, so its count shows there", () => {
+  const items = getNavItems(true).filter((i) => i.kind === "page" && i.placement !== "palette");
+  for (const s of NEEDS_ACTION_SOURCES) assert.ok(items.some((i) => i.href === s.href.split("?")[0]), s.href);
+  assert.equal(entryKeyOf(items.find((i) => i.key === "verifications")!), "providers");
 });
 
 test("every group has at least one sidebar item and every item has a known group", () => {
@@ -69,23 +128,28 @@ test("active state picks the most specific match", () => {
 
 test("breadcrumbs: group → page → detail", () => {
   assert.deepEqual(resolveBreadcrumbs("/dashboard/orders/abc"), [
-    { label: "العمليات" },
+    { label: "المتجر" },
     { label: "الطلبات", href: "/dashboard/orders" },
     { label: "تفاصيل" },
   ]);
+  // A tab names its menu entry on the way.
+  assert.deepEqual(resolveBreadcrumbs("/dashboard/order-deposits"), [
+    { label: "المتجر" },
+    { label: "الطلبات", href: "/dashboard/orders" },
+    { label: "عربون طلبات الأصناف" },
+  ]);
   assert.deepEqual(resolveBreadcrumbs("/dashboard/items/abc/edit"), [
-    { label: "الكتالوج" },
+    { label: "المتجر" },
     { label: "الأصناف", href: "/dashboard/items" },
     { label: "تعديل" },
   ]);
   assert.deepEqual(resolveBreadcrumbs("/dashboard/items/new"), [
-    { label: "الكتالوج" },
+    { label: "المتجر" },
     { label: "الأصناف", href: "/dashboard/items" },
     { label: "صنف جديد" },
   ]);
   assert.deepEqual(resolveBreadcrumbs("/dashboard"), [{ label: "لوحة التحكم" }]);
   assert.deepEqual(resolveBreadcrumbs("/dashboard/settings", "?tab=pricing"), [
-    { label: "النظام" },
     { label: "الإعدادات", href: "/dashboard/settings" },
     { label: "العمولات والتسعير" },
   ]);

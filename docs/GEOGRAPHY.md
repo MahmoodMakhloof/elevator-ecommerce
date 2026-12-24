@@ -148,8 +148,7 @@ Whatever SQL missed is picked up by `POST /admin/geo/backfill-regions` / the nig
 | Page | Before | Now |
 |---|---|---|
 | `/dashboard/countries`, `/countries/[code]` | Country, regions (name/order/active) | + commercial config card, region coordinates / store shipping / delivery zone, legacy-section linking, backfill button |
-| `/dashboard/sections*` | Section CRUD | banner → countries page (still works, mirrors to region) |
-| `/dashboard/service-coverage` | ServiceCoverage per section | unchanged |
+| `/dashboard/sections*`, `/dashboard/service-coverage` | Section CRUD, ServiceCoverage per section | removed 2026-12-24 (the same regions are edited in `/countries/[code]`); old links redirect to `/countries/EG` (`frontend-admin/lib/nav/legacy-redirects.ts`) |
 | traders/new, completed-projects, cabin-manufacturers | governorate free text | unchanged (backend resolves regionId) — phase 2: region select |
 | nav | — | palette entry `geo-egypt` → `/countries/EG` |
 

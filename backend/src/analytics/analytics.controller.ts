@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, HttpStatus, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { Public } from '../common/decorators/public.decorator';
@@ -32,8 +32,8 @@ export class AnalyticsController {
   @Throttle(INGEST_LIMIT)
   @HttpCode(HttpStatus.ACCEPTED)
   @ApiOperation({ summary: 'Batch of usage events from an app / web surface (auth optional; catalogue-validated)' })
-  ingest(@Body() dto: IngestAnalyticsDto, @CurrentUser('id') userId?: string) {
-    return this.analytics.ingest(dto, userId ?? null);
+  ingest(@Body() dto: IngestAnalyticsDto, @CurrentUser('id') userId?: string, @Headers('user-agent') userAgent?: string) {
+    return this.analytics.ingest(dto, userId ?? null, new Date(), userAgent);
   }
 }
 
@@ -49,6 +49,13 @@ export class AdminMetricsController {
   @ApiOperation({ summary: '«المؤشرات»: north-star (confirmed deals / week), funnels per market, active users by surface' })
   overview(@Query() q: MetricsQueryDto) {
     return this.dashboard.overview(q);
+  }
+
+  @Post('restart')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Start counting from now: earlier activity stays recorded and is shown only on request' })
+  restart(@CurrentUser('id') adminId: string) {
+    return this.dashboard.restart(adminId);
   }
 
   @Get('catalogue')

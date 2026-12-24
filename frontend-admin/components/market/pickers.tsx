@@ -81,16 +81,18 @@ export function CountrySelect({
   onChange,
   countries,
   emptyLabel,
+  className,
 }: {
   id?: string;
   value: string;
   onChange: (code: string) => void;
   countries: AdminCountry[];
+  className?: string;
   /** Adds a first "all / none" option with this label. */
   emptyLabel?: string;
 }) {
   return (
-    <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className={SELECT_CLASS}>
+    <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className={cn(SELECT_CLASS, className)}>
       {emptyLabel !== undefined && <option value="">{emptyLabel}</option>}
       {countries.map((c) => (
         <option key={c.code} value={c.code}>

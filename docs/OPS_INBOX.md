@@ -6,8 +6,11 @@ how long the oldest row has waited (amber after 24 hours).
 - Endpoint: `GET /admin/ops-inbox` (ADMIN only), `backend/src/admin/ops-inbox.service.ts`.
   Returns `{ generatedAt, items: [{ key, group, count, oldestAt, oldestAgeHours }] }`.
   A source whose query fails is left out (and logged) so one bad table never blanks the box.
-- Labels, links, order and icons: `frontend-admin/lib/dashboard/needs-action.ts` and
-  `frontend-admin/app/dashboard/page.tsx`. Same card style as before; no new components.
+- Labels, links, order and icons: `frontend-admin/lib/dashboard/needs-action.ts`. The box is
+  `frontend-admin/components/dashboard/NeedsActionPanel.tsx`, the first thing on the home page:
+  queues with something waiting are cards (late ones first), the clear ones a compact list under them.
+- The side menu shows the same counts beside the pages they belong to, also while a group is folded
+  (`frontend-admin/lib/nav/waiting.ts`).
 - Adding a queue: add a row to `OPS_INBOX_SOURCES` (backend), a `NeedsActionSource` (label + href)
   and an icon (admin). The unit tests fail if a key is duplicated or missing a link.
 
@@ -24,7 +27,6 @@ how long the oldest row has waited (amber after 24 hours).
 | Receipts | `platformCharges` | «فواتير مونترا» receipt `RECEIPT_SUBMITTED` (not `MARKET_INVOICE` / `JOB_PAYMENT`) | `updatedAt` | `/dashboard/platform-charges` |
 | Receipts | `marketPayments` | managed-market chat invoice `AWAITING_CONFIRMATION` (bank/InstaPay receipt) | `updatedAt` | `/dashboard/market-payments` |
 | Receipts | `jobPayments` | instant technician `JOB_PAYMENT` charge `RECEIPT_SUBMITTED` | `updatedAt` | `/dashboard/providers/instant?view=payments` |
-| Receipts | `serviceRequests` | visit-fee receipt, or accepted request with a deposit receipt | `updatedAt` | `/dashboard/service-requests` |
 | Disputes | `cabinDisputes` | cabin order with `disputeOpenedAt` set while the deposit is held (`CONFIRMED`) | `disputeOpenedAt` | `/dashboard/cabin-orders?attention=DISPUTED` |
 | Disputes | `instantJobDisputes` | instant technician job `DISPUTED` (customer or technician objected; an admin decides) | `disputedAt` | `/dashboard/providers/instant?view=disputes` |
 | Disputes | `contractVisitDisputes` | maintenance-contract visit `DISPUTED` by the customer | `updatedAt` | `/dashboard/providers/contracts?disputed=1` |
@@ -60,7 +62,7 @@ needs an approved template.
 
 ## Added with the business gaps (docs/APPROVALS.md)
 
-`walletTopups`, `marketSubscriptions` (receipts), `walletWithdrawals`, `walletAdjustments`, `financialDispositions` (money, always manual), `referralReview`, `dealRewards`, `dealRewardDisputes`, `pilotWaitlist` (growth). The full page with deadline, owners and the daily digest is «طابور الموافقات» (`/dashboard/approvals`).
+`walletTopups`, `marketSubscriptions` (receipts), `walletWithdrawals`, `walletAdjustments` (money, always manual), `referralReview`, `dealRewards`, `dealRewardDisputes`, `pilotWaitlist` (growth). The full page with deadline, owners and the daily digest is «طابور الموافقات» (`/dashboard/approvals`).
 
 ## Added with unmet demand (concierge item 4)
 
@@ -71,5 +73,5 @@ needs an approved template.
 - Prisma 5 refuses `{ field: { not: null } }` on a required column. The oldest-age lookup used it on every source, so
   every queue aged by `createdAt` / `updatedAt` (tender and provider receipts, reports, returns, support, ...) failed
   and was silently left out of the box. It now adds the filter only for nullable age fields (`ageFieldIsNullable`).
-- `financialDispositions` was aged by a field that does not exist (`createdAt`); it is `openedAt`.
+- `serviceRequests` and `financialDispositions` left the inbox on 2026-12-24 with their pages (bookings and contracts of the time Montra did the work itself).
 - A unit test fails if a source names an unknown model or age field.

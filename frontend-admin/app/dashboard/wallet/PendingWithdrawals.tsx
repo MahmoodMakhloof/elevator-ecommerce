@@ -13,7 +13,7 @@ import { useNavBadges } from "@/components/shell/use-nav-badges";
 import { ADMIN_LOCALE } from "@/lib/i18n";
 
 export function PendingWithdrawals() {
-  const { withdrawals } = useNavBadges();
+  const withdrawals = useNavBadges().waiting["/dashboard/wallet/withdrawals"] ?? 0;
   if (!withdrawals) return null;
   return (
     <section className="mb-6 rounded-lg border border-border bg-card p-4" aria-labelledby="pending-withdrawals">
