@@ -18,6 +18,8 @@
  *   hexarb    hard-coded hex in a Tailwind arbitrary value (fill-[#0A7BE8],
  *             bg-[#E6E9F0], dark:text-[#fff]): use a token (docs/MONTRA_DESIGN_SYSTEM.md
  *             section 3; the logo fills are fill-logo-wing / fill-logo-shaft).
+ *   effect    useEffect(() => el.scrollIntoView())  scroll, play and animate calls return a
+ *             promise in current browsers; returned from an effect it crashes the page on leaving it.
  *
  * ALLOWLIST below is a ratchet, not a licence: it lists the legacy and
  * marketing files that still violate a rule on 2026-12-07 and the rules they
@@ -47,6 +49,7 @@ export const RULES = {
   radius: /(?<![\w-])rounded(?:-[setblr]{1,2})?-3xl(?![\w-])/,
   gradient: /(?<![\w-])bg-gradient-/,
   hexarb: new RegExp(`(?<![\\w-])(?:bg|text|border(?:-[xytrblse])?|from|via|to|ring|ring-offset|fill|stroke|divide|outline|decoration|placeholder|accent|caret|shadow)-\\[#[0-9a-fA-F]{3,8}\\]`),
+  effect: /use(?:Layout)?Effect\(\(\) => [^{;]*\.(?:scroll\w*|play|animate|requestFullscreen)\(/,
   palette: new RegExp(`(?<![\\w-])(?:bg|text|border(?:-[xytrblse])?|from|via|to|ring|ring-offset|fill|stroke|divide|outline|decoration|placeholder|accent|caret|shadow)-(?:${PALETTE})-\\d{2,3}(?![\\w])|(?<![\\w-])bg-white(?![\\w-])`),
 };
 
