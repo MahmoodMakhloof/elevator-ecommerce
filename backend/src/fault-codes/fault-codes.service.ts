@@ -442,7 +442,8 @@ export class FaultCodesService {
       this.prisma.faultCode.count({ where }),
       this.prisma.faultCode.findMany({
         where,
-        orderBy: [{ status: 'asc' }, { updatedAt: 'desc' }],
+        // Codes loaded together share a time: in the order of their numbers.
+        orderBy: [{ status: 'asc' }, { updatedAt: 'desc' }, { code: 'asc' }],
         skip: (page - 1) * limit,
         take: limit,
         include: { model: { select: { id: true, slug: true, name: true, version: true, brand: { select: { id: true, slug: true, name: true } } } } },
@@ -610,8 +611,8 @@ export class FaultCodesService {
       ['- source_note: اسم الدليل وإصداره ورقم الصفحة، أو اسم الفني الموثّق الذي راجع الكود.'],
       ['- القوائم (الأسباب وخطوات الفحص والقطع) تُفصل بسطر جديد أو بـ ";".'],
       ['- related_item_slugs / related_category_slugs: الـ slug من رابط المنتج أو القسم في الموقع.'],
-      ['- segments: الشرط المنوّرة على الشاشة بحروفها: A فوق، B وC يمين، D تحت، E وF شمال، G في النص. مثال: ABF.'],
-      ['- display_note_ar / display_note_en: لو الشاشة مش بتعرض شكل ثابت، مثال: رقم الدور يظهر ويختفي.'],
+      ['- segments: الخطوط المضيئة على الشاشة بحروفها: A العلوي، B وC على اليمين، D السفلي، E وF على اليسار، G الأوسط. مثال: ABF.'],
+      ['- display_note_ar / display_note_en: إذا كانت الشاشة لا تعرض شكلًا ثابتًا، مثال: رقم الدور يظهر ويختفي.'],
       ['- topic: SAFETY (أمان وأبواب) أو TRAVEL (الحركة والنهايات) أو POWER (الكهرباء والماكينة) أو NOTICE (أوضاع وتنبيهات) أو LINK (اتصال الكروت).'],
       ['- guide_slugs: آخر جزء من رابط دليل الصيانة في الموقع، مثال: أقفال-الأبواب.'],
       ['- كل الأكواد المستوردة تدخل «مسودة» ولا تظهر للعامة قبل المراجعة. الأكواد التي تمت مراجعتها لا يغيّرها الاستيراد.'],

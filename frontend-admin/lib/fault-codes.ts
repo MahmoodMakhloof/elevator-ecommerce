@@ -29,6 +29,8 @@ export interface FaultModel {
   brandId: string;
   slug: string;
   name: string;
+  /** The card as technicians call it («كارت كاس»). */
+  nameAr: string | null;
   version: string | null;
   _count?: { codes: number };
 }
@@ -53,6 +55,12 @@ export interface FaultCode {
   checkStepsEn: string[] | null;
   relatedItemIds: string[] | null;
   relatedCategoryIds: string[] | null;
+  /** Lit bars of the card's display («ABF»), or null. */
+  segments: string | null;
+  displayNoteAr: string | null;
+  displayNoteEn: string | null;
+  topic: string | null;
+  guideSlugs: string[] | null;
   sourceType: FaultSource;
   sourceNote: string;
   sourceUrl: string | null;
@@ -75,6 +83,11 @@ export interface FaultCodeInput {
   checkStepsEn?: string[];
   relatedItemIds?: string[];
   relatedCategoryIds?: string[];
+  segments?: string;
+  displayNoteAr?: string;
+  displayNoteEn?: string;
+  topic?: string;
+  guideSlugs?: string[];
   sourceType: FaultSource;
   sourceNote: string;
   sourceUrl?: string;
@@ -115,6 +128,9 @@ export const PROBLEM_AR: Record<string, string> = {
   DUPLICATE_IN_FILE: "نفس الكود متكرر في الملف",
   ITEM_NOT_FOUND: "منتج مرتبط مش موجود (راجع الـ slug)",
   CATEGORY_NOT_FOUND: "قسم مرتبط مش موجود (راجع الـ slug)",
+  SEGMENTS_INVALID: "شكل الشاشة غير صحيح: استخدم الحروف من A إلى G فقط",
+  TOPIC_INVALID: "نوع الكود غير معروف",
+  GUIDE_NOT_FOUND: "دليل الصيانة غير موجود (راجع آخر جزء من رابطه)",
 };
 
 export function errorText(e: unknown, fallback: string): string {
@@ -134,8 +150,9 @@ export const faultCodesApi = {
   createBrand: (b: { name: string; nameAr?: string; kind?: FaultBrandKind; slug?: string }) => http.post("/admin/fault-codes/brands", b).then((r) => r.data),
   updateBrand: (id: string, b: { name?: string; nameAr?: string; kind?: FaultBrandKind; slug?: string }) => http.patch(`/admin/fault-codes/brands/${id}`, b).then((r) => r.data),
   deleteBrand: (id: string) => http.delete(`/admin/fault-codes/brands/${id}`).then((r) => r.data),
-  createModel: (b: { brandId: string; name: string; version?: string }) => http.post("/admin/fault-codes/models", b).then((r) => r.data),
-  updateModel: (id: string, b: { name?: string; version?: string }) => http.patch(`/admin/fault-codes/models/${id}`, b).then((r) => r.data),
+  options: () => http.get<{ topics: string[]; guides: Array<{ slug: string; titleAr: string }> }>("/admin/fault-codes/options").then((r) => r.data),
+  createModel: (b: { brandId: string; name: string; nameAr?: string; version?: string }) => http.post("/admin/fault-codes/models", b).then((r) => r.data),
+  updateModel: (id: string, b: { name?: string; nameAr?: string; version?: string }) => http.patch(`/admin/fault-codes/models/${id}`, b).then((r) => r.data),
   deleteModel: (id: string) => http.delete(`/admin/fault-codes/models/${id}`).then((r) => r.data),
   codes: (q: { status?: FaultStatus; brandId?: string; modelId?: string; q?: string; page?: number; limit?: number }) =>
     http
