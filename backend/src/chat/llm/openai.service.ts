@@ -8,9 +8,10 @@ import { LlmConfig, llmHeaders, modelFor, requestParams, resolveLlmConfig, spare
  * OpenAI-compatible LLM provider (OpenRouter, OpenAI or any compatible gateway).
  *
  * Configuration: llm-config.ts — LLM_API_KEY / LLM_API_URL / LLM_MODEL with the
- * older OPENAI_* names as fallbacks. With an OpenRouter key the endpoint and a
- * cheap Qwen model are the defaults, the OpenRouter attribution headers are
- * sent, and a spare model answers when the chosen one fails. No API keys are hardcoded — a missing key is a fatal configuration error.
+ * older OPENAI_* names as fallbacks. With an OpenRouter key the endpoint and the
+ * model have defaults, the OpenRouter attribution headers are sent, and a spare
+ * model answers when the chosen one fails or says nothing. No API keys are
+ * hardcoded — a missing key is a fatal configuration error.
  */
 @Injectable()
 export class OpenAiLlmService extends LlmService {
@@ -28,10 +29,10 @@ export class OpenAiLlmService extends LlmService {
     try {
       return await this.complete(model, params);
     } catch (error) {
-      const spare = spareModelFor(this.cfg, model, hasImage, error?.response?.status);
+      const spare = spareModelFor(this.cfg, model, error?.response?.status);
       if (!spare) throw error;
       this.logger.error(`LLM model ${model} did not answer: ${spare} takes this call`);
-      return this.complete(spare, params);
+      return { ...(await this.complete(spare, params)), spare: true };
     }
   }
 
@@ -169,6 +170,8 @@ export class OpenAiLlmService extends LlmService {
       let text = message.content || '';
       // Strip <think>...</think> tags if reasoning is present in output
       text = text.replace(/<think>[\s\S]*?<\/think>\s*/g, '');
+      // A model that spent its whole cap on thinking says nothing: that is a failed call, not an answer.
+      if (!text.trim()) throw new Error(`empty answer (${choice.finish_reason ?? 'no reason'})`);
 
       return { text };
     } catch (error) {

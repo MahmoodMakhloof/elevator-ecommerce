@@ -118,17 +118,17 @@ A 429 carries `Retry-After` and `code: "RATE_LIMITED"`.
 ### Assistant LLM («مساعد مونترا»)
 
 The chat assistant talks to any OpenAI-compatible `/chat/completions` endpoint
-(`backend/src/chat/llm/llm-config.ts`). Production uses **OpenRouter** with a cheap
-Qwen model that supports tool calling.
+(`backend/src/chat/llm/llm-config.ts`). Production uses **OpenRouter** with
+`meta/muse-ember-1.1`: it calls tools, reads photos and is the cheapest that does the job (table below).
 
 | Variable | Default | Notes |
 |---|---|---|
 | `LLM_API_KEY` | — (falls back to `OPENAI_API_KEY`) | **Required** (one of the two). The backend does not start without a key. Keep it in the VPS `.env` only — never in the repo, docs, tests or commit messages. |
 | `LLM_API_URL` | `OPENAI_API_URL`, else OpenRouter for an `sk-or-` key, else OpenAI | |
-| `LLM_MODEL` | `OPENAI_MODEL`, else `qwen/qwen3-30b-a3b-instruct-2507` on OpenRouter (`gpt-4o-mini` elsewhere) | must support tool calling |
-| `LLM_VISION_MODEL` | `qwen/qwen3-vl-30b-a3b-instruct` with the default OpenRouter model | used for part-photo turns (the default model is text-only) |
+| `LLM_MODEL` | `OPENAI_MODEL`, else `meta/muse-ember-1.1` on OpenRouter (`gpt-4o-mini` elsewhere) | must support tool calling |
+| `LLM_VISION_MODEL` | — (`LLM_MODEL`) | part-photo turns, only when `LLM_MODEL` cannot read pictures |
 | `LLM_SUMMARY_MODEL` | `OPENAI_SUMMARY_MODEL`, else `LLM_MODEL` | conversation summaries |
-| `LLM_MAX_TOKENS` | 900 | reply cap per model call; a model that thinks first gets 1,600 more, because its thinking is paid from the same cap |
+| `LLM_MAX_TOKENS` | 900 | reply cap per model call; a model that thinks first gets 2,400 more, because its thinking is paid from the same cap |
 | `LLM_TIMEOUT_MS` | 30000 | per model call |
 
 With OpenRouter the backend sends `HTTP-Referer: https://montralift.com` and `X-Title: Montra`,
@@ -138,16 +138,31 @@ and `provider.require_parameters` when tools are offered (only hosts that honour
 `LLM_VISION_MODEL`, `LLM_SUMMARY_MODEL`) in GitHub → Settings → Secrets and variables → Actions →
 Variables, then run the deploy again; the deploy writes it into the server's `.env`. Clearing the
 Variable keeps the last value on the server: to go back, set it to the old id. The id must be an
-OpenRouter one that supports tool calling, and photos unless `LLM_VISION_MODEL` is set
-(`google/gemini-3.8-flash` does both). What each family needs is in `requestParams()`: a low
-temperature for Qwen, a short thinking effort for Gemini 3+ and GPT‑5+, and Gemini's
-`reasoning_details` go back with its tool calls (it refuses the next step without them).
+OpenRouter one that supports tool calling, and photos unless `LLM_VISION_MODEL` is set. What each
+family needs is in `requestParams()`: a low temperature for Qwen, a short thinking effort for Muse,
+Gemini 3+ and GPT‑5+ (Muse left alone thinks at its longest, which is slow and paid for), and the
+`reasoning_details` of a model that thinks go back with its tool calls (Gemini refuses the next step
+without them).
 
-**Spare model.** When the chosen model is unknown, refused or down, the same call goes to
-`qwen/qwen3-30b-a3b-instruct-2507` (photos: `qwen/qwen3-vl-30b-a3b-instruct`) and the log says
-`LLM model … did not answer`. Only a rejected key (401) is not retried.
+**What a message costs.** The fixed instructions and the tool list are about 6,400 tokens and go with
+every call; a message takes two calls on average. For 1,000 messages at OpenRouter's prices of
+24 December 2026 (the low end when the second call finds the first one's prompt cached):
+
+| Model | Input / output per million | 1,000 messages |
+|---|---|---|
+| `meta/muse-ember-1.1` (in use) | $0.07 / $0.35 | $0.7–1.2 |
+| `openai/gpt-6-luna` (spare) | $0.10 / $0.50 | $1.3–1.7 |
+| `qwen/qwen3-30b-a3b-instruct-2507` (until 24 December 2026) | $0.09 / $0.30 | $1.3–1.4 |
+| `google/gemini-3.5-flash-lite` | $0.30 / $2.50 | $3–5 |
+| `google/gemini-3.8-flash` | $0.75 / $3.75 | $8–13 |
+
+**Spare model.** When the chosen model is unknown, refused, down or says nothing, the same call goes to
+`openai/gpt-6-luna` (another maker, so one outage does not take both; it reads photos too). The log says
+`LLM model … did not answer`, and the answer of `POST /chat/message` carries `spare: true`: after changing
+`LLM_MODEL`, ask the assistant something and look for it. Only a rejected key (401) is not retried.
 
 **Every answer is checked before it is sent** (`chat/agent/reply-guard.ts`, web, apps and WhatsApp):
+emoji are taken out, and the server looks for
 letters of another script (Chinese, Russian…), prices that are in no tool result, company card or
 earlier message, «لقيت…» / «متوفر فورًا» before anything was looked up, and Gulf words. The model
 gets one chance to fix it (for invented products it is made to call `search_parts`); then the

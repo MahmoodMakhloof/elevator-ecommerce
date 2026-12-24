@@ -1,6 +1,6 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import * as sanitizeHtml from 'sanitize-html';
-import { LlmService, LlmMessage } from './llm/llm.service';
+import { LlmGenerateParams, LlmMessage, LlmService, LlmTurn } from './llm/llm.service';
 import { ChatToolsService, ChatPart } from './tools/chat-tools.service';
 import { TOOL_DECLARATIONS, ToolDeclaration, executeTool } from './tools/tool-declarations';
 import { ELEVATOR_FAULTS_KB } from './knowledge/elevator-faults-kb';
@@ -38,7 +38,7 @@ import {
 import { faultReply, onlyAboutCode, saysWhatWasFound, withoutOwnCauses } from './agent/fault-reply';
 import { askedFaultCode, carriedFault } from './agent/fault-request';
 import { askedPart } from './agent/part-request';
-import { correctionFor, deniesIt, deniesWhatWasFound, dropSentences, hasProblems, isInvented, knownFacts, plainPunctuation, reviewReply, stripForeign } from './agent/reply-guard';
+import { correctionFor, deniesIt, deniesWhatWasFound, dropSentences, hasProblems, isInvented, knownFacts, plainPunctuation, reviewReply, stripForeign, withoutEmoji } from './agent/reply-guard';
 import { greetingReply } from './agent/greeting';
 import { linksToCards, plainLinks } from './agent/reply-links';
 import { t } from '../i18n/i18n';
@@ -156,6 +156,8 @@ export interface ChatResult {
   recentProducts: RecentProduct[];
   /** Structured cards (orders, offers, confirm «تأكيد / إلغاء», links). Web only; [] otherwise. */
   cards: ChatCard[];
+  /** The chosen model did not answer and the spare one did: how a changed LLM_MODEL is checked (docs/OPERATIONS.md). */
+  spare?: true;
 }
 
 @Injectable()
@@ -313,10 +315,16 @@ export class ChatService {
     /** An answer that is ready before the model is asked. */
     const fixed = greeting ?? ready?.text ?? null;
 
-    let turn: Awaited<ReturnType<LlmService['generate']>>;
+    let spare = false;
+    const askModel = async (toolChoice?: LlmGenerateParams['toolChoice']) => {
+      const answered = await this.llm.generate({ system, history, tools: toolDecls, ...(toolChoice ? { toolChoice } : {}) });
+      spare ||= !!answered?.spare;
+      return answered;
+    };
+    let turn: LlmTurn;
     let llmFailed = false;
     try {
-      turn = fixed ? { text: fixed } : await this.llm.generate({ system, history, tools: toolDecls });
+      turn = fixed ? { text: fixed } : await askModel();
     } catch (err) {
       // WhatsApp keeps its own failure handling (hand-over to staff).
       if (channel !== 'web') throw err;
@@ -347,7 +355,7 @@ export class ChatService {
         // Products from nowhere and no search yet: the model has to search now, whatever it would rather say.
         const mustSearch = isInvented(problems) && !ABOUT_WORK.test(lastUserText) && !toolCallsLog.some((c) => c.name === 'search_parts');
         const toolChoice = lastStep ? ('none' as const) : mustSearch ? { tool: 'search_parts' } : undefined;
-        const again = await this.llm.generate({ system, history, tools: toolDecls, ...(toolChoice ? { toolChoice } : {}) }).catch(() => null);
+        const again = await askModel(toolChoice).catch(() => null);
         // No second answer: the first one goes through safeAnswer() below.
         if (!again?.text && !again?.toolCalls?.length) break;
         turn = again;
@@ -395,7 +403,7 @@ export class ChatService {
       try {
         // The last allowed step offers no tools, so the model has to answer in words.
         const lastStep = i === MAX_ITERATIONS - 1 || toolCallCount >= AGENT_LIMITS.maxToolCalls;
-        turn = await this.llm.generate({ system, history, tools: toolDecls, ...(lastStep ? { toolChoice: 'none' as const } : {}) });
+        turn = await askModel(lastStep ? 'none' : undefined);
       } catch (err) {
         if (channel !== 'web') throw err;
         this.logger.warn(`Assistant LLM failed mid-turn: ${(err as Error).message}`);
@@ -458,7 +466,7 @@ export class ChatService {
     }
     const shown = dedupeParts(parts);
     recentProducts = mergeRecentProducts(recentProducts, sanitizeRecentProducts(productsFromParts(shown)));
-    return { conversationId, reply, parts: shown, actions, summary, summarizedCount, recentProducts, cards: channel === 'web' ? boundCards(cards) : [] };
+    return { conversationId, reply, parts: shown, actions, summary, summarizedCount, recentProducts, cards: channel === 'web' ? boundCards(cards) : [], ...(spare ? { spare: true as const } : {}) };
   }
 
   /**
@@ -471,7 +479,7 @@ export class ChatService {
     ctx: { review: (text: string) => ReturnType<typeof reviewReply>; locale: AgentLocale; query: string; parts: ChatPart[]; fixed: boolean },
   ): Promise<string> {
     if (ctx.fixed) return text;
-    const clean = plainPunctuation(text);
+    const clean = withoutEmoji(plainPunctuation(text));
     const problems = ctx.review(clean);
     if (isInvented(problems)) {
       this.logger.warn(`Assistant answer replaced: prices=${problems.prices.length} claims=${problems.claims.length}`);

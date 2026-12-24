@@ -233,3 +233,18 @@ export function plainPunctuation(text: string): string {
     .replace(/[」』》】]/g, arabic ? '»' : '"')
     .replace(/[\uFF01-\uFF5E]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
 }
+
+/** One emoji with its marks. ™ © ® and arrows are text and stay. */
+const EMOJI = String.raw`(?:[\p{Emoji_Presentation}\u2600-\u27BF]|\p{Extended_Pictographic}(?=\uFE0F))[\p{Emoji_Modifier}\uFE0F\u200D]*`;
+const EMOJI_RUN = new RegExp(`[^\\S\\n]*(?:${EMOJI}[^\\S\\n]*)+`, 'gu');
+
+/** The answer without emoji, like every other screen of Montra (docs/MONTRA_DESIGN_SYSTEM.md). */
+export function withoutEmoji(text: string): string {
+  return text
+    .replace(/([\d#*])\uFE0F?\u20E3\s*/gu, '$1. ')
+    .replace(EMOJI_RUN, (run: string, at: number, all: string) => {
+      const next = all.slice(at + run.length, at + run.length + 1);
+      // Nothing at the edge of a line or before a mark; one space between two words.
+      return at === 0 || all[at - 1] === '\n' || !next || /[\n.,:;!?،؛؟<]/.test(next) ? '' : ' ';
+    });
+}
