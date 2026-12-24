@@ -51,6 +51,13 @@ test("Arabic status selection preserves the API status value", async ({ page }) 
   expect((await updated).postDataJSON()).toEqual({ status: "CONFIRMED" });
 });
 
+test("a page with tabs can be left for another page", async ({ page }) => {
+  await page.goto(`${ADMIN_URL}/dashboard/orders`);
+  await expect(page.getByRole("navigation", { name: "صفحات مرتبطة" }).getByRole("link", { name: "كل الطلبات" })).toBeVisible();
+  await page.locator("aside").getByRole("link", { name: "لوحة التحكم", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "لوحة التحكم" })).toBeVisible();
+});
+
 test("user roles appear in Arabic", async ({ page }) => {
   await page.goto(`${ADMIN_URL}/dashboard/users`);
   await expect(page.getByRole("heading", { level: 1, name: "المستخدمون" })).toBeVisible();

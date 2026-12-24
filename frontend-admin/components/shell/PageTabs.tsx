@@ -20,7 +20,10 @@ export function PageTabs() {
 
   // On a phone the bar scrolls sideways: keep the current tab in view.
   const current = useRef<HTMLAnchorElement>(null);
-  useEffect(() => current.current?.scrollIntoView({ block: "nearest", inline: "center" }), [pathname]);
+  useEffect(() => {
+    // Braces: scrollIntoView returns a promise in current browsers, and an effect may only return its clean-up.
+    void current.current?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, [pathname]);
 
   if (!tabs.length) return null;
   return (
