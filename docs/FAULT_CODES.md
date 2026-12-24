@@ -60,7 +60,8 @@ Public (no login, reviewed only) — `backend/src/fault-codes/fault-codes.contro
 
 - `GET /public/fault-codes` — brands and models that have reviewed codes, with counts
   (every code below comes with `segments`, `displayNote*` and `topic`; the code page adds `guides` and `siblings`)
-- `GET /public/fault-codes/search?q=` — by code, model, brand or meaning (max 20; throttled)
+- `GET /public/fault-codes/search?q=` — by code, model, brand or meaning (max 20; throttled). Every word must
+  match («كاس 16»); words around a code («كود», «عطل», «كارت») are dropped, and «E 35» also reads as `E35`
 - `GET /public/fault-codes/paths` — every public path (sitemap)
 - `GET /public/fault-codes/:brand`, `/:brand/:model`, `/:brand/:model/:code`
 
@@ -94,7 +95,9 @@ created. Every imported code is a **draft**. Up to 2000 codes per file; the work
   the display, the codes that share the pressed bars, the list with search and groups), with the other
   cards above it when there are more; `/fault-codes/<brand>`, `/fault-codes/<brand>/<model>`,
   `/fault-codes/<brand>/<model>/<code>` (shape, meaning, guides, parts, source, previous / next, share).
-  «لم تجد الكود؟» sends a missing code to the team on WhatsApp. Server-rendered, 5-minute revalidation, canonical,
+  «لم تجد الكود؟» sends a missing code to the team on WhatsApp. The parts search (`/items?search=`, and the
+  app's) shows the code above the products when the text looks like one («كود 16», `E21`) or no product
+  matches. Server-rendered, 5-minute revalidation, canonical,
   hreflang ar / en / x-default (English is the same page with `?lang=en`, rendered in English),
   FAQPage + HowTo + BreadcrumbList JSON-LD, sitemap entries (none while the library is empty),
   `noindex` for search results and for the empty library. Links to the guides and the article.

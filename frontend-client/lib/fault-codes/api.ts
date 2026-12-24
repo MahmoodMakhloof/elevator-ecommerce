@@ -61,11 +61,7 @@ export interface FaultCodePage extends FaultShape {
   siblings: FaultShape[];
 }
 
-export interface FaultSearchHit {
-  code: string;
-  codeSlug: string;
-  meaningAr: string;
-  meaningEn: string | null;
+export interface FaultSearchHit extends FaultShape {
   model: { slug: string; name: string; nameAr?: string | null; version: string | null };
   brand: { slug: string; name: string; nameAr: string | null };
   path: string;

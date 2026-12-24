@@ -1,17 +1,14 @@
 /**
- * Fault codes inside the parts search: a technician types «E21» in the one search field and
- * gets the code's meaning above the products. Only for text that looks like a code, or when
+ * Fault codes inside the parts search: a technician types «E21» or «كود 16» in the one search field
+ * and gets the code's meaning above the products. Only for text that looks like a code, or when
  * no product matches, so a search for a part stays a list of parts.
  */
 
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { Icon, SectionHeader, SegmentTile, Text, elevation, faultCodesApi, inReadingOrder, joinList, useApi, useFaultText, useTheme } from '@montra/core';
+import { Icon, SectionHeader, SegmentTile, Text, elevation, faultCodesApi, inReadingOrder, joinList, looksLikeCode, useApi, useFaultText, useTheme } from '@montra/core';
 
 const MAX = 3;
-
-/** «E21», «ER 45», «F-07», «21»: short, with a digit. */
-const looksLikeCode = (q: string) => q.length <= 10 && /\d/.test(q) && /^[A-Za-z0-9 ._-]+$/.test(q);
 
 export function FaultHits({ q, noProducts }: { q: string; noProducts: boolean }) {
   const theme = useTheme();

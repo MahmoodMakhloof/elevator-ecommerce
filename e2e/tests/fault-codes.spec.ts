@@ -31,6 +31,14 @@ test('a shape no code has offers the closest ones; the open door is the flashing
   await expect(reader.getByText('الباب مفتوح')).toBeVisible()
 })
 
+test('the parts search answers a code too, and hands it to the library', async ({ page }) => {
+  await page.goto(`/items?search=${encodeURIComponent('كود 16')}`)
+  const hits = page.locator('section', { has: page.locator('#fault-hits') })
+  await expect(hits.getByRole('link', { name: /مشكلة في أمان الكالون/ })).toBeVisible()
+  await hits.getByRole('link', { name: 'الكل' }).click()
+  await expect(page.locator('section', { has: page.locator('#fault-list') }).getByRole('listitem')).toHaveCount(1)
+})
+
 test('codes are found by number and by words, in both languages', async ({ page }) => {
   await page.goto('/fault-codes')
   const list = page.locator('section', { has: page.locator('#fault-list') })

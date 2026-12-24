@@ -125,7 +125,7 @@ function BoardCodes({
   const listAt = useRef(0);
   const res = useApi((signal) => listFaultCodes(board.brand.slug, board.model.slug, signal), []);
   const codes = res.data ?? [];
-  const list = filterCodes(codes, { q, topic });
+  const list = filterCodes(codes, { q, topic, board: boardName(board) });
   const topics = TOPICS.filter((x) => codes.some((x2) => x2.topic === x.id));
   const open = (x: FaultShape) => onOpen({ brand: board.brand.slug, model: board.model.slug, code: x.codeSlug });
 

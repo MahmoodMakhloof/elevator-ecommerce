@@ -5,6 +5,7 @@ import {
   markDuplicates,
   normalizeCode,
   normalizeQuery,
+  searchWords,
   normalizeSegments,
   parseImportRow,
   toLines,
@@ -84,6 +85,16 @@ describe('fault-code rules', () => {
 
   it('search text uses Latin digits', () => {
     expect(normalizeQuery('  E ٣٥  ')).toBe('E 35');
+  });
+
+  it('a search is its words, without the ones around a code; letters before a number read both ways', () => {
+    expect(searchWords('كاس 16')).toEqual([['كاس', '16']]);
+    expect(searchWords('كود العطل ٤ في كارت كاس؟')).toEqual([['4', 'كاس']]);
+    expect(searchWords('E 35')).toEqual([['E', '35'], ['E 35']]);
+    expect(searchWords('KAS 16')).toEqual([['KAS', '16'], ['KAS 16']]);
+    expect(searchWords('استوب الكابينة')).toEqual([['استوب', 'الكابينة']]);
+    expect(searchWords('كود')).toEqual([['كود']]);
+    expect(searchWords('  ')).toEqual([]);
   });
 
   it('import rows: version is part of the model identity, problems are listed, duplicates flagged', () => {

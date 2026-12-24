@@ -90,19 +90,39 @@ export function foldText(text: string): string {
     .trim();
 }
 
-export function filterCodes<T extends FaultShape>(codes: readonly T[], by: { q?: string; topic?: string | null }): T[] {
+/** «16», «E21», «F-07», «كود 16», «عطل ٤»: what a technician types in the parts search when the card shows a code. */
+export function looksLikeCode(text: string): boolean {
+  const q = foldText(text);
+  return /^[a-z]{0,3} ?\d{1,3}$/.test(q) || (/\d/.test(q) && /(^| )(ال)?(كود|عطل|خطا|ايرور|error|code|fault)( |$)/.test(q));
+}
+
+/** Words around a code that say nothing about which one. */
+const AROUND_CODE = /^(ال|لل|بال)?(كود|اكواد|عطل|اعطال|رقم|خطا|ايرور|كارت|كارته|كروت|في|علي|بتاع|error|errors|code|codes|fault|faults|card|on|no|number)$/;
+
+/** The codes a search means, inside the list of one card (`board`, its name). */
+export function filterCodes<T extends FaultShape>(codes: readonly T[], by: { q?: string; topic?: string | null; board?: string }): T[] {
   const inTopic = by.topic ? codes.filter((c) => c.topic === by.topic) : [...codes];
-  const q = foldText(by.q ?? "");
-  if (!q) return inTopic;
-  if (/^\d+$/.test(q)) {
+  const said = foldText(by.q ?? "").split(" ").filter(Boolean);
+  if (!said.length) return inTopic;
+  const found = matching(inTopic, said);
+  if (found.length) return found;
+  // «كود 16 كاس» in the list of the KAS card is «16».
+  const board = foldText(by.board ?? "").split(" ");
+  const kept = said.filter((w) => !AROUND_CODE.test(w) && !board.includes(w));
+  return kept.length ? matching(inTopic, kept) : inTopic;
+}
+
+function matching<T extends FaultShape>(codes: readonly T[], words: string[]): T[] {
+  const isNumber = (w: string) => /^\d+$/.test(w);
+  const same = (c: T, w: string) => isNumber(c.code) && Number(c.code) === Number(w);
+  if (words.length === 1 && isNumber(words[0])) {
     // «4» is «04»; while typing «1», the codes that start with it stay in view after it.
-    const same = inTopic.filter((c) => /^\d+$/.test(c.code) && Number(c.code) === Number(q));
-    return [...same, ...inTopic.filter((c) => !same.includes(c) && foldText(c.code).startsWith(q))];
+    const exact = codes.filter((c) => same(c, words[0]));
+    return [...exact, ...codes.filter((c) => !exact.includes(c) && foldText(c.code).startsWith(words[0]))];
   }
-  const words = q.split(" ");
-  return inTopic.filter((c) => {
+  return codes.filter((c) => {
     const text = foldText([c.code, c.meaningAr, c.meaningEn, c.displayNoteAr, c.displayNoteEn, topicLabel(c.topic, "ar"), topicLabel(c.topic, "en")].filter(Boolean).join(" "));
-    return words.every((w) => text.includes(w));
+    return words.every((w) => (isNumber(w) && isNumber(c.code) ? same(c, w) : text.includes(w)));
   });
 }
 

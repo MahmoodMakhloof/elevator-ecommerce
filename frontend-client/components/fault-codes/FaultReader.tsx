@@ -59,7 +59,7 @@ export function FaultReader({
     setMovingSlug(null);
   };
   const others = reading.near.length ? reading.near : reading.more.slice(0, 6);
-  const list = filterCodes(codes, { q, topic });
+  const list = filterCodes(codes, { q, topic, board });
   const topics = TOPICS.filter((x) => codes.some((c) => c.topic === x.id));
 
   return (

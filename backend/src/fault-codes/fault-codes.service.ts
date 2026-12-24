@@ -30,6 +30,7 @@ import {
   markDuplicates,
   normalizeCode,
   normalizeQuery,
+  searchWords,
   normalizeSegments,
   parseImportRow,
   toLines,
@@ -203,25 +204,30 @@ export class FaultCodesService {
     };
   }
 
-  /** Code or model search over reviewed codes (max 20 hits). */
+  /** Search over reviewed codes (max 20 hits): every word is a code, a card, a brand or part of the meaning («كاس 16», «كود 4»). */
   async publicSearch(rawQ: unknown) {
     const q = normalizeQuery(rawQ);
     if (q.length < 1) return { q, results: [] };
-    const asCode = normalizeCode(q);
+    const readings = searchWords(q);
+    const about = (w: string, alone: boolean) => ({
+      OR: [
+        // A number beside other words is the code itself; alone it may still be half typed.
+        ...(alone ? [{ code: { contains: normalizeCode(w) } }, { codeSlug: { contains: codeToSlug(w) || w } }] : []),
+        { code: { in: codeSpellings(w) } },
+        ...(w.length > 1
+          ? [
+              { model: { name: { contains: w } } },
+              { model: { brand: { name: { contains: w } } } },
+              { model: { brand: { nameAr: { contains: w } } } },
+              { model: { nameAr: { contains: w } } },
+              { meaningAr: { contains: w } },
+              { meaningEn: { contains: w } },
+            ]
+          : []),
+      ],
+    });
     const rows = await this.prisma.faultCode.findMany({
-      where: {
-        ...PUBLIC_CODE,
-        OR: [
-          { code: { contains: asCode } },
-          { codeSlug: { contains: codeToSlug(q) || q } },
-          { model: { name: { contains: q } } },
-          { model: { brand: { name: { contains: q } } } },
-          { model: { brand: { nameAr: { contains: q } } } },
-          { model: { nameAr: { contains: q } } },
-          { meaningAr: { contains: q } },
-          { meaningEn: { contains: q } },
-        ],
-      },
+      where: { ...PUBLIC_CODE, OR: readings.map((words) => ({ AND: words.map((w) => about(w, words.length === 1)) })) },
       orderBy: [{ code: 'asc' }],
       take: 20,
       select: {
@@ -233,8 +239,9 @@ export class FaultCodesService {
         model: { select: { slug: true, name: true, nameAr: true, version: true, brand: { select: { slug: true, name: true, nameAr: true } } } },
       },
     });
-    // Exact code matches first.
-    rows.sort((a, b) => Number(b.code === asCode) - Number(a.code === asCode));
+    // The code itself first, «4» for «04» too.
+    const exact = new Set(readings.flat().flatMap((w) => codeSpellings(w)));
+    rows.sort((a, b) => Number(exact.has(b.code)) - Number(exact.has(a.code)));
     return {
       q,
       results: rows.map((r) => ({

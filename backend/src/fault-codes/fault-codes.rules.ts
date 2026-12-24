@@ -223,6 +223,25 @@ export function normalizeQuery(raw: unknown): string {
     .slice(0, 60);
 }
 
+/** Words around a code that say nothing about which one: «كود عطل 16 في كارت كاس» is «16» and «كاس». */
+const AROUND_CODE = /^(?:ال|لل|بال)?(?:كود|اكواد|أكواد|عطل|اعطال|أعطال|رقم|خطا|خطأ|ايرور|إيرور|كارت|كارته|كارتة|كروت|في|على|علي|بتاع|error|errors|code|codes|fault|faults|card|on|no|number)$/i;
+
+/**
+ * The words to look for, all of them; the whole query when it is nothing but words around a code. A second
+ * reading joins letters to the number after them: «E 35» is the code E35, while «KAS 16» is a card and a code.
+ */
+export function searchWords(raw: unknown): string[][] {
+  const q = normalizeQuery(raw);
+  if (!q) return [];
+  const words = q
+    .split(/[\s،,؟?:#]+/)
+    .filter((w) => w && !AROUND_CODE.test(w))
+    .slice(0, 5);
+  if (!words.length) return [[q]];
+  const at = words.findIndex((w, i) => /^[a-z]{1,3}$/i.test(w) && /^\d{1,4}$/.test(words[i + 1] ?? ''));
+  return at < 0 ? [words] : [words, [...words.slice(0, at), `${words[at]} ${words[at + 1]}`, ...words.slice(at + 2)]];
+}
+
 // ── Excel import ──────────────────────────────────────────────────────────
 
 /** Column order of the import sheet (and the template). */
