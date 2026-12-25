@@ -83,7 +83,7 @@ export function InstallationContent({
               </Badge>
             </div>
             <h1 className="text-3xl font-bold tracking-tight md:text-5xl">
-              {L("تركيب مصعد جديد بعروض من شركات موثّقة", "New elevator installation, with offers from verified companies")}
+              {L("تركيب أسانسير جديد بعروض من شركات موثّقة", "New elevator installation, with offers from verified companies")}
             </h1>
             <p className="mx-auto max-w-2xl text-lg leading-relaxed text-ink-foreground/75">
               {L(

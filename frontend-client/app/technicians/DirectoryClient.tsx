@@ -123,7 +123,7 @@ export function DirectoryClient({ initial = null }: { initial?: Paged<ProviderCa
       <div className="mb-6 grid items-center gap-6 md:grid-cols-[minmax(0,1fr)_340px]">
         <div className="flex flex-col gap-4">
           <div>
-            <h1 className="m-0 text-2xl font-bold leading-[1.35]">{L("الفنيون والشركات", "Technicians and companies")}</h1>
+            <h1 className="m-0 text-2xl font-bold leading-[1.35]">{L("شركات المصاعد والفنيون", "Technicians and companies")}</h1>
             <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
               {L("فنيون وشركات تركيب وصيانة موثّقون من مونترا. تواصل مباشرة أو اطلب عروضًا من عدة فنيين.", "Installation and maintenance technicians and companies verified by Montra. Contact one directly or get offers from several.")}
             </p>

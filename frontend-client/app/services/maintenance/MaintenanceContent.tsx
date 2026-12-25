@@ -65,7 +65,7 @@ export function MaintenanceContent() {
               </Badge>
             </div>
             <h1 className="text-3xl font-bold tracking-tight md:text-5xl">
-              {L("صيانة وإصلاح المصاعد", "Elevator maintenance and repair")}
+              {L("صيانة الأسانسير وإصلاح المصاعد", "Elevator maintenance and repair")}
             </h1>
             <p className="mx-auto max-w-2xl text-lg leading-relaxed text-ink-foreground/75">
               {L(
