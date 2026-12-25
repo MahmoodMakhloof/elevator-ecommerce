@@ -61,6 +61,17 @@ export interface CalculatorEstimate {
 
 export type EstimateResponse = { priced: false } | ({ priced: true } & CalculatorEstimate);
 
+/** One priced cell of GET /client/calculator/table. */
+export interface PriceTableRow extends CalculatorEstimate {
+  floors: number;
+  tier: Tier;
+  capacity: `${Capacity}`;
+  doorType: DoorType;
+  machineType: MachineType;
+}
+
+export type PriceTableResponse = { enabled: false } | { enabled: true; updatedAt: string | null; rows: PriceTableRow[] };
+
 export const TIER_LABELS: Record<Tier, { title: string; hint: string }> = {
   ECONOMY: { title: "اقتصادي", hint: "مكونات صيني ومحلي" },
   STANDARD: { title: "متوسط", hint: "مكونات تركي" },

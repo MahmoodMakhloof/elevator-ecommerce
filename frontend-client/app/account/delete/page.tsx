@@ -7,7 +7,7 @@ import { DeleteAccountInfo } from "./DeleteAccountInfo";
  * the apps (Account → Delete account) and on /profile.
  */
 export const metadata: Metadata = {
-  title: "حذف الحساب — Delete your account | Montra",
+  title: { absolute: "حذف الحساب (Delete your account) | مونترا" },
   description:
     "كيف تحذف حسابك في مونترا ومونترا للأعمال، وما البيانات التي تُحذف وما الذي نحتفظ به ولماذا. How to delete your Montra account and what happens to your data.",
 };

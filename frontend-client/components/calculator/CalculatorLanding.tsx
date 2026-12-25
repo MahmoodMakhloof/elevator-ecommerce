@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ElevatorCalculator } from "@/components/calculator/ElevatorCalculator";
+import { ElevatorPriceTable } from "@/components/calculator/ElevatorPriceTable";
 import { CategoryGuide } from "@/components/catalog/CategoryGuide";
 import { BreadcrumbJsonLd } from "@/components/seo/BreadcrumbJsonLd";
 import { JsonLd } from "@/components/seo/JsonLd";
@@ -96,6 +97,8 @@ export async function CalculatorLanding({
 
       <ElevatorCalculator config={config} preset={content.preset} initial={initial} />
 
+      {content.preset.mode === "elevator" && <PriceTable content={content} isHub={isHub} />}
+
       <div className="mt-14 border-t pt-10">
         <CategoryGuide content={content} url={url} siblingNames={siblingNames} />
         <nav aria-label="حسابات أخرى" className="mx-auto mt-6 max-w-3xl">
@@ -122,5 +125,21 @@ export async function CalculatorLanding({
         </nav>
       </div>
     </PageContainer>
+  );
+}
+
+/** The table that answers the page's own question, next to the calculator. */
+function PriceTable({ content, isHub }: { content: CalculatorPageContent; isHub: boolean }) {
+  const { buildingType, floors, capacity } = content.preset;
+  const by = content.priceTable ?? (isHub ? "floors" : "building");
+  const villa = buildingType === "VILLA";
+  return (
+    <ElevatorPriceTable
+      buildingType={buildingType}
+      floors={villa ? [1, 2, 3, 4] : undefined}
+      focusFloors={by === "building" ? floors : undefined}
+      focusCapacity={by === "capacity" ? capacity : undefined}
+      className="mt-8"
+    />
   );
 }

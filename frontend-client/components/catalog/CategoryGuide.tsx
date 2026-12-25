@@ -2,6 +2,8 @@ import Link from "next/link";
 import type { CategoryContent } from "@/content/categories/types";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { guideBySlug } from "@/content/guides";
+import { relatedArticles } from "@/content/related-articles";
+import { cn } from "@/lib/utils";
 
 /**
  * The authored buying guide under a category's product grid: sections,
@@ -26,6 +28,7 @@ export function CategoryGuide({
     .map((slug) => guideBySlug(slug))
     .filter((g): g is NonNullable<typeof g> => Boolean(g));
   const siblings = content.relatedCategories.filter((s) => siblingNames[s]);
+  const articles = relatedArticles(content.slug);
 
   return (
     <article className="mx-auto max-w-3xl space-y-4 leading-relaxed">
@@ -58,11 +61,12 @@ export function CategoryGuide({
           )}
           {s.table && (
             <div className="overflow-x-auto rounded-lg border">
-              <table className="w-full min-w-[32rem] text-sm">
+              {/* Up to three columns fit a phone; wider tables scroll sideways. */}
+              <table className={cn("w-full text-sm", s.table.headers.length > 3 && "min-w-[32rem]")}>
                 <thead className="bg-muted/50">
                   <tr>
                     {s.table.headers.map((h) => (
-                      <th key={h} scope="col" className="px-3 py-2 text-start font-semibold">{h}</th>
+                      <th key={h} scope="col" className="px-2 py-2 text-start font-semibold md:px-3">{h}</th>
                     ))}
                   </tr>
                 </thead>
@@ -71,9 +75,9 @@ export function CategoryGuide({
                     <tr key={r} className="border-t">
                       {row.map((cell, c) =>
                         c === 0 ? (
-                          <th key={c} scope="row" className="px-3 py-2 text-start font-medium">{cell}</th>
+                          <th key={c} scope="row" className="px-2 py-2 text-start align-top font-medium md:px-3">{cell}</th>
                         ) : (
-                          <td key={c} className="px-3 py-2">{cell}</td>
+                          <td key={c} className="px-2 py-2 align-top md:px-3">{cell}</td>
                         ),
                       )}
                     </tr>
@@ -99,8 +103,22 @@ export function CategoryGuide({
         </div>
       </section>
 
-      {(guides.length > 0 || siblings.length > 0) && (
+      {(guides.length > 0 || siblings.length > 0 || articles.length > 0) && (
         <nav aria-label="روابط ذات صلة" className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {articles.length > 0 && (
+            <div>
+              <h2 className="mb-2 text-base font-bold">مقالات تساعدك</h2>
+              <ul className="space-y-1.5">
+                {articles.map((a) => (
+                  <li key={a.href}>
+                    <Link href={a.href} className="text-primary hover:underline">
+                      {a.title}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {guides.length > 0 && (
             <div>
               <h2 className="mb-2 text-base font-bold">أدلة الأعطال والصيانة</h2>

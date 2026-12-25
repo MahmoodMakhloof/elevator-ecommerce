@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SITE_URL } from "@/lib/seo/site";
 import { MarketLanding } from "./MarketLanding";
 
 const TITLE = "اطلب أي قطعة مصاعد واستلم عروض أسعار من التجار — مونترا";
@@ -8,6 +9,7 @@ const DESCRIPTION =
 export const metadata: Metadata = {
   title: { absolute: TITLE },
   description: DESCRIPTION,
+  alternates: { canonical: `${SITE_URL}/market` },
   openGraph: { title: TITLE, description: DESCRIPTION, type: "website" },
 };
 

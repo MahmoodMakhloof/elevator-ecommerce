@@ -78,8 +78,8 @@ export const translations = {
     },
 
     blog: {
-      hubTitle: 'المدونة',
-      hubSubtitle: 'مقالات وأدلة وأخبار حول المصاعد وقطع الغيار من Montra.',
+      hubTitle: 'مقالات المصاعد والأسانسير',
+      hubSubtitle: 'شرح بسيط للأسعار والأنواع والأعطال والصيانة وقطع الغيار، قبل أن تشتري أو تتعاقد.',
       readMore: 'اقرأ المزيد',
       featured: 'مميز',
       all: 'الكل',

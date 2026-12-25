@@ -248,3 +248,60 @@ export function publicCalculatorConfig(raw: string | null | undefined): PublicCa
   if (!status.elevatorEnabled && !status.maintenanceEnabled) return { enabled: false };
   return { enabled: true, ...status, options: calculatorOptions(card) };
 }
+
+/** Longest list of floor counts one price table may ask for. */
+export const MAX_TABLE_FLOORS = 12;
+
+export interface PriceTableQuery {
+  buildingType: BuildingType;
+  floors: number[];
+}
+
+/** Parse GET /client/calculator/table's query string; throws on a bad value. */
+export function parsePriceTableQuery(q: Record<string, unknown>): PriceTableQuery {
+  const buildingType = oneOf(q.buildingType, BUILDING_TYPES, "buildingType");
+  if (typeof q.floors !== "string") throw new Error("floors: invalid value");
+  const floors = q.floors.split(",").map((f) => (/^\d{1,2}$/.test(f.trim()) ? Number(f) : Number.NaN));
+  if (floors.length > MAX_TABLE_FLOORS || floors.some((f) => !Number.isInteger(f) || clampFloors(f, buildingType) !== f)) {
+    throw new Error("floors: invalid value");
+  }
+  return { buildingType, floors: [...new Set(floors)].sort((a, b) => a - b) };
+}
+
+export interface PriceTableRow extends ElevatorEstimate {
+  floors: number;
+  tier: CalculatorTier;
+  capacity: CalculatorCapacity;
+  doorType: DoorType;
+  machineType: MachineType;
+}
+
+export type PublicPriceTable = { enabled: false } | { enabled: true; updatedAt: string | null; rows: PriceTableRow[] };
+
+/**
+ * What GET /client/calculator/table returns: the same total ranges the
+ * estimate endpoint gives, for every priced tier × capacity at the asked
+ * floor counts, so a page can print a price table in its HTML. Each cell uses
+ * the first priced door and machine (the calculator's own defaults), and the
+ * row says which. A cell the card cannot price is left out, never guessed.
+ */
+export function publicPriceTable(
+  query: PriceTableQuery,
+  card: ElevatorRateCard | null,
+  updatedAt: Date | null = null,
+): PublicPriceTable {
+  if (!card || !rateCardStatus(card).elevatorEnabled) return { enabled: false };
+  const rows: PriceTableRow[] = [];
+  for (const tier of CALCULATOR_TIERS) {
+    for (const capacity of CALCULATOR_CAPACITIES) {
+      const { doors, machines } = pricedOptions(card, tier, capacity);
+      if (!doors.length || !machines.length) continue;
+      for (const floors of query.floors) {
+        const choice = { buildingType: query.buildingType, floors, tier, capacity, doorType: doors[0], machineType: machines[0] };
+        const e = computeElevatorEstimate(choice, card);
+        if (e) rows.push({ floors, tier, capacity, doorType: doors[0], machineType: machines[0], ...e });
+      }
+    }
+  }
+  return rows.length ? { enabled: true, updatedAt: updatedAt?.toISOString() ?? null, rows } : { enabled: false };
+}

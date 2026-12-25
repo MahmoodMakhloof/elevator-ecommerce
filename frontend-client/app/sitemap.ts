@@ -2,6 +2,7 @@ import type { MetadataRoute } from 'next'
 import { ALL_GUIDES } from '@/content/guides'
 import { PRICE_SCENARIOS, scenarioPath } from '@/content/calculator'
 import { fetchBlogPosts } from '@/lib/blog/api'
+import { fullImageUrl } from '@/lib/blog/localize'
 import { fetchAllCategories, fetchAllItemsForSitemap, fetchBrands } from '@/lib/catalog/server'
 import { MIN_INDEXABLE_PRODUCTS } from '@/lib/seo/brand'
 import { fetchCompletedProjects } from '@/lib/trust/server'
@@ -79,6 +80,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     lastModified: p.updatedAt,
     changeFrequency: 'monthly' as const,
     priority: 0.7,
+    // Our own pictures only: product photos are not original yet, so they stay out.
+    ...(p.coverImage ? { images: [fullImageUrl(p.coverImage, { absolute: true })] } : {}),
   }))
 
   // Product detail pages — the bulk of indexable catalog surface. Degrades to

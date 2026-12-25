@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { ChargesClient } from "./ChargesClient";
 
 export const metadata: Metadata = {
-  title: "فواتير مونترا — Montra",
+  title: { absolute: "فواتير مونترا" },
   robots: { index: false, follow: false },
 };
 

@@ -15,7 +15,7 @@ import { guideHref, splitGuideTitle, toHubGuide } from '@/components/guides/hub-
 import { SITE_URL } from '@/lib/seo/site'
 
 export const metadata: Metadata = {
-  title: 'دليل صيانة المصاعد — معرفة للعميل ومرجع للفني | Montra',
+  title: { absolute: 'دليل أعطال وصيانة المصاعد للمالك والفني | مونترا' },
   description:
     'افهم أعطال المصعد والتصرف الآمن عند حدوثها. أدلة للكهرباء والميكانيكا والأبواب، إرشادات للمالك، ومراجع فنية مع نموذج ثلاثي الأبعاد.',
   alternates: { canonical: `${SITE_URL}/guides` },

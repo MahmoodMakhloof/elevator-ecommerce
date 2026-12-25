@@ -108,7 +108,7 @@ export function ProductCard({
           {showImage ? (
             <Image
               src={trimmedSrc(image)}
-              alt=""
+              alt={itemName}
               fill
               priority={priority}
               sizes={sizes}

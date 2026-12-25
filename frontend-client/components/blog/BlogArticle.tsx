@@ -8,12 +8,25 @@ import {
   formatDate,
 } from "@/lib/blog/localize";
 
-export function BlogArticle({ post, locale }: { post: BlogPost; locale: Locale }) {
+export function BlogArticle({
+  post,
+  locale,
+  extra,
+}: {
+  post: BlogPost;
+  locale: Locale;
+  /** Live block shown after the opening paragraph (see article-extras). */
+  extra?: React.ReactNode;
+}) {
   const title = postTitle(post, locale);
   const html = postContent(post, locale);
   const cover = fullImageUrl(post.coverImage);
   const cat = post.category ? categoryName(post.category, locale) : null;
   const dir = locale === "ar" ? "rtl" : "ltr";
+  // The opening ends where the first section starts; without an extra block
+  // the body stays one piece.
+  const cut = extra ? html.indexOf("<h2") : -1;
+  const [intro, body] = cut > 0 ? [html.slice(0, cut), html.slice(cut)] : ["", html];
 
   return (
     <article dir={dir} className="mx-auto max-w-3xl px-4 py-7">
@@ -47,10 +60,9 @@ export function BlogArticle({ post, locale }: { post: BlogPost; locale: Locale }
         </div>
       )}
 
-      <div
-        className="blog-prose mt-8"
-        dangerouslySetInnerHTML={{ __html: html }}
-      />
+      {intro && <div className="blog-prose mt-8" dangerouslySetInnerHTML={{ __html: intro }} />}
+      {extra && <div className="mt-6">{extra}</div>}
+      <div className="blog-prose mt-8" dangerouslySetInnerHTML={{ __html: body }} />
     </article>
   );
 }

@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { FaultReader } from "@/components/fault-codes/FaultReader";
 import { FaultEmpty, FaultLearnMore, FaultMissing, FaultSearchForm, FaultShell, SectionTitle, withLang } from "@/components/fault-codes/FaultUi";
+import { HubGuide } from "@/components/seo/HubGuide";
+import { faultCodesHub } from "@/content/pages/fault-codes-hub.data";
+import { SITE_URL } from "@/lib/seo/site";
 import { fetchFaultBrands, fetchFaultModel, fetchFaultSearch } from "@/lib/fault-codes/api";
 import { fcCopy } from "@/lib/fault-codes/copy";
 import { boardLabel } from "@/lib/fault-codes/reader";
@@ -40,6 +43,7 @@ export default async function FaultCodesHome({ searchParams }: { searchParams: S
   ]);
 
   return (
+    <>
     <FaultShell lang={lang} path={faultPath()} crumbs={[{ label: t.home, href: "/" }, { label: t.library }]} title={t.heroTitle} lead={t.heroLead}>
       {many ? <FaultSearchForm lang={lang} q={q} /> : null}
 
@@ -105,5 +109,8 @@ export default async function FaultCodesHome({ searchParams }: { searchParams: S
 
       <FaultLearnMore lang={lang} />
     </FaultShell>
+      {/* The guide is Arabic; the English view stays the reader alone. */}
+      {lang === "ar" && !q ? <HubGuide content={faultCodesHub} url={`${SITE_URL}${faultPath()}`} title={faultCodesHub.h1Ar} /> : null}
+    </>
   );
 }

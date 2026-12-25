@@ -57,7 +57,8 @@ export function sanitizeBlogHtml(html: string): string {
     ],
     allowedAttributes: {
       a: ['href', 'title', 'target', 'rel'],
-      img: ['src', 'alt', 'title'],
+      // width/height keep the page from jumping while a picture loads.
+      img: ['src', 'alt', 'title', 'width', 'height', 'loading'],
       th: ['scope'],
       td: ['colspan', 'rowspan'],
     },

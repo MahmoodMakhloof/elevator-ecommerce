@@ -4,7 +4,7 @@ import { ServicesContent } from "./ServicesContent";
 import { SITE_URL } from "@/lib/seo/site";
 
 export const metadata: Metadata = {
-  title: "قطع غيار وتركيب وصيانة الأسانسيرات — عروض من جهات موثّقة | Montra",
+  title: { absolute: "تركيب وصيانة اسانسير وقطع غيار: عروض موثّقة | مونترا" },
   description:
     "سوق مونترا لخدمات الأسانسير: قطع غيار، وتركيب أسانسير جديد، وصيانة مصاعد وإصلاح أعطال، بعروض من تجار وفنيين وشركات موثّقين تقارن بينها وتتعامل معها مباشرة.",
   alternates: { canonical: `${SITE_URL}/services` },

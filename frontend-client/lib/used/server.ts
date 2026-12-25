@@ -1,6 +1,6 @@
 import "server-only";
 import { fetchFromApi } from "@/lib/api/server";
-import type { Listing, SellerPage } from "./types";
+import type { Listing, Page, SellerPage } from "./types";
 
 /** USED-MARKET — server reads for SEO pages (anonymous: masked text, never contact data). */
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -11,6 +11,16 @@ export async function fetchPublicListing(id: string): Promise<Listing | null> {
     return await fetchFromApi<Listing>(`/used/listings/${id}`, undefined, { revalidate: 120 });
   } catch {
     return null;
+  }
+}
+
+/** The newest public listings, for the first HTML of /used (crawlers and the moment before the app loads). */
+export async function fetchLatestListings(limit = 20): Promise<Listing[]> {
+  try {
+    const page = await fetchFromApi<Page<Listing>>(`/used/listings?sort=newest&page=1&limit=${limit}`, undefined, { revalidate: 300 });
+    return Array.isArray(page?.items) ? page.items : [];
+  } catch {
+    return [];
   }
 }
 
