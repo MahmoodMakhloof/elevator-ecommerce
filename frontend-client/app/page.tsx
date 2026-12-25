@@ -23,10 +23,10 @@ import { fetchProvidersSitemap } from "./technicians/_lib/server";
  */
 export const revalidate = 300;
 
-const TITLE = "قطع غيار المصاعد بأفضل سعر من تجار موثّقين | مونترا";
+const TITLE = "قطع غيار مصاعد في مصر: عروض أسعار من تجار موثّقين | مونترا";
 const DESCRIPTION =
-  "اطلب عروض أسعار قطع غيار المصاعد مجانًا: ماكينة، كنترول، أبواب، كابينة. تجار وفنيو مصاعد موثّقون، ومناقصات مصاعد بعطاءات مختومة، في مصر والعالم العربي.";
-const OG_IMAGE = { url: "/og", width: 1200, height: 630, alt: "مونترا: قطع غيار المصاعد بأفضل سعر من تجار موثّقين" };
+  "قطع غيار مصاعد وأسانسيرات في مصر: ماكينات وكنترول وأبواب وكبائن. اطلب مرة واحدة مجانًا، وقارن عروض أسعار التجار، وابحث عن فني أو شركة صيانة موثّقة.";
+const OG_IMAGE = { url: "/og", width: 1200, height: 630, alt: "مونترا: قطع غيار مصاعد في مصر بعروض أسعار من تجار موثّقين" };
 
 export const metadata: Metadata = {
   // `absolute` opts out of the "%s | brand" template for the homepage.

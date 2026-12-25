@@ -9,22 +9,28 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { SITE_URL } from "@/lib/seo/site";
 
 const SITE = SITE_URL;
-const PAGE_SIZE = 9;
+// Every article within one click of the hub: 30 of them today, two pages from the 31st.
+const PAGE_SIZE = 30;
+const META_TITLE = "مقالات المصاعد: أسعار وأنواع وأعطال وصيانة | مونترا";
+const META_DESCRIPTION =
+  "مقالات عملية عن المصاعد في مصر: أسعار الأسانسيرات وتكلفة التركيب، وأنواع قطع الغيار، والأعطال وحلولها، ومقاسات البئر، وعقود الصيانة، والتراخيص.";
 
-export async function generateMetadata(): Promise<Metadata> {
-  const locale: Locale = 'ar';
-  const t = translations[locale].blog;
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<{ categorySlug?: string; page?: string }>;
+}): Promise<Metadata> {
+  const { categorySlug, page } = await searchParams;
+  const n = Math.max(1, Number(page) || 1);
+  // A numbered page lists different articles, so it is its own canonical; a
+  // category filter is a view of the same list.
+  const canonical = n > 1 && !categorySlug ? `${SITE}/blog?page=${n}` : `${SITE}/blog`;
+  const title = n > 1 ? `${META_TITLE} — صفحة ${n}` : META_TITLE;
   return {
-    title: `${t.hubTitle} | Montra`,
-    description: t.hubSubtitle,
-    alternates: { canonical: `${SITE}/blog` },
-    openGraph: {
-      title: `${t.hubTitle} | Montra`,
-      description: t.hubSubtitle,
-      url: `${SITE}/blog`,
-      type: "website",
-      siteName: "Montra",
-    },
+    title: { absolute: title },
+    description: META_DESCRIPTION,
+    alternates: { canonical },
+    openGraph: { title, description: META_DESCRIPTION, url: canonical, type: "website", siteName: "مونترا" },
   };
 }
 

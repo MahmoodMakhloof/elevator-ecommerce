@@ -12,7 +12,7 @@ import { legacyBookingRedirect } from "@/lib/services/offer-request";
 // the tree: customers with bookings made before the change still follow
 // them in /service-requests, and admin still manages them.
 export const metadata: Metadata = {
-  title: "اطلب عروض فنيين وشركات | Montra",
+  title: { absolute: "اطلب عروض فنيين وشركات | مونترا" },
   robots: { index: false, follow: false },
 };
 

@@ -1,14 +1,17 @@
 import type { Metadata } from "next";
 import { DirectoryClient } from "./DirectoryClient";
+import { HubGuide } from "@/components/seo/HubGuide";
+import { techniciansHub } from "@/content/pages/technicians-hub.data";
 import { fetchDirectoryFirstPage } from "./_lib/server";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { SITE_URL } from "@/lib/seo/site";
 
 // The layout template adds the site name; the title carries only the page's words.
 export const metadata: Metadata = {
-  title: "فنيو وشركات المصاعد الموثّقون",
-  description: "دليل فنيي وشركات تركيب وصيانة المصاعد الموثّقين في مصر والدول العربية. قارن التقييمات واطلب عروضًا من عدة فنيين.",
+  title: { absolute: techniciansHub.metaTitleAr },
+  description: techniciansHub.metaDescriptionAr,
   alternates: { canonical: `${SITE_URL}/technicians` },
+  openGraph: { type: "website", title: techniciansHub.metaTitleAr, description: techniciansHub.metaDescriptionAr, url: `${SITE_URL}/technicians` },
 };
 
 export const revalidate = 300;
@@ -38,6 +41,7 @@ export default async function TechniciansPage() {
         />
       )}
       <DirectoryClient initial={initial} />
+      <HubGuide content={techniciansHub} url={`${SITE_URL}/technicians`} title="شركات مصاعد وفنيين صيانة أسانسير في مصر: كيف تختار؟" />
     </>
   );
 }

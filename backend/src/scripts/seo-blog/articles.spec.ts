@@ -4,7 +4,7 @@ import { sanitizeBlogHtml } from '../../blogs/blog-content.util';
 import { ARTICLES } from './articles';
 import { contentHash } from './hash';
 import { SEEDED_CONTENT_HASHES } from './seeded-hashes';
-import { CATEGORY_SLUGS, GUIDE_SLUGS, STATIC_PATHS } from './site-paths';
+import { CATEGORY_SLUGS, GUIDE_SLUGS, PRICE_SCENARIO_SLUGS, STATIC_PATHS } from './site-paths';
 
 /**
  * Quality gate for the SEO articles. These rules exist because each one was
@@ -40,6 +40,7 @@ function isKnownInternal(href: string): boolean {
   if (section === 'categories') return CATEGORY_SLUGS.includes(slug);
   if (section === 'guides') return GUIDE_SLUGS.includes(slug);
   if (section === 'blog') return BLOG_SLUGS.includes(slug);
+  if (section === 'elevator-price') return PRICE_SCENARIO_SLUGS.includes(slug);
   return false;
 }
 

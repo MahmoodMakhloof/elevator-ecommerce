@@ -70,7 +70,7 @@ export async function generateMetadata({
     : clampDescription(
         category.descriptionAr ||
           category.description ||
-          `${name} للمصاعد والأسانسير: اشترِ بسعر واضح من متجر مونترا، أو اطلب عروض أسعار من تجار موثّقين في بلدك وقارن بينها.`,
+          `${name} للمصاعد والأسانسير: شاهد الأنواع والمواصفات، ثم اطلب عروض أسعار من تجار موثّقين وقارن بينها.`,
       );
 
   return {
@@ -106,7 +106,7 @@ export default async function CategoryPage({
     content?.leadAr ||
     category.descriptionAr ||
     category.description ||
-    `${name} للمصاعد والأسانسير: أسعار واضحة في المتجر، أو اطلب عروض أسعار من تجار موثّقين.`;
+    `${name} للمصاعد والأسانسير: شاهد الأنواع والمواصفات، ثم اطلب عروض أسعار من تجار موثّقين.`;
 
   const [{ items, total }, allCategories] = await Promise.all([
     fetchCatalogPage({ categoryId: category.id, limit: SNAPSHOT_LIMIT }),

@@ -17,6 +17,27 @@ export const STATIC_PATHS = [
   '/how-it-works',
   '/warranty',
   '/about',
+  '/market',
+  '/used',
+  '/technicians',
+  '/fault-codes',
+  '/elevator-price-calculator',
+];
+
+/** /elevator-price/[slug] — frontend-client/content/calculator (PRICE_SCENARIOS). */
+export const PRICE_SCENARIO_SLUGS = [
+  '3-floors-building',
+  '4-floors-building',
+  '5-floors-building',
+  '6-floors-building',
+  '7-floors-building',
+  '8-floors-building',
+  '10-floors-building',
+  '12-floors-building',
+  '4-persons',
+  '6-persons',
+  'villa-home-elevator',
+  'maintenance-monthly-cost',
 ];
 
 export const CATEGORY_SLUGS = [

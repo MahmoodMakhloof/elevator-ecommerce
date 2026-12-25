@@ -17,12 +17,12 @@ import { SITE_URL } from "@/lib/seo/site";
  */
 export const revalidate = 300;
 
-const TITLE = "قطع غيار المصاعد والأسانسير";
+const TITLE = "كتالوج قطع غيار المصاعد والأسانسير بالصور | مونترا";
 const DESCRIPTION =
-  "تصفح كتالوج قطع غيار المصاعد والأسانسير في مصر: ماكينات، أبواب، لوحات تحكم، كابلات وأكثر. أسعار واضحة في المتجر، أو اطلب عروض أسعار مجانية من تجار موثّقين.";
+  "كتالوج قطع غيار المصاعد في مصر بالصور والمواصفات: ماكينات، أبواب، كروت كنترول، كوالين، كابلات وأكثر من ألف قطعة. اختر القطعة واطلب عروض أسعار مجانية من التجار.";
 
 export const metadata: Metadata = {
-  title: TITLE,
+  title: { absolute: TITLE },
   description: DESCRIPTION,
   alternates: { canonical: `${SITE_URL}/items` },
   openGraph: {

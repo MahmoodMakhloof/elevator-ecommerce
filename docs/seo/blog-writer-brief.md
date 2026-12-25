@@ -9,20 +9,18 @@ Read `docs/seo/blog-content-plan-2026-09.md` first (plan, keyword research, rule
    exactly. Fill `titleAr`, `excerptAr`, `metaTitleAr`, `metaDescriptionAr`,
    `contentAr`. Build the HTML with the helpers in `../helpers` (`figure`, `faq`,
    `related`, `cta`, `link`) inside a template literal.
-2. `frontend-client/scripts/blog-art/covers/<name>.mjs` — cover art. Copy the
-   shape of `covers/spare-parts-prices.mjs`: `{ kicker, lines, art }`. `lines` =
-   the title split into 1–3 short lines (≤ ~20 Arabic chars each). `art` = an
-   original SVG illustration of the topic drawn in the left 760×900 area.
-   Palette and font rules are in the header of `scripts/blog-art/render.mjs`.
-3. `frontend-client/scripts/blog-art/diagrams/<name>-<what>.svg` — 1 or 2
-   genuinely informative diagrams (1200px wide, e.g. 1200×700), e.g. a labelled
-   cutaway, a comparison, a decision flow, a checklist, a cost-breakdown
-   (without money figures). Arabic labels, same palette, dark navy background.
-   Referenced in the article as `figure('/images/blog/<name>-<what>.webp', alt, caption)`.
-4. Render: `cd frontend-client && node scripts/blog-art/render.mjs <name>`,
-   then LOOK at every output .webp with the Read tool. Fix overlapping or
-   clipped text, broken Arabic, empty areas. Iterate until it looks
-   professional.
+2. **Cover and figure** — 3D scenes made with the kit in
+   `frontend-client/scripts/blog-art/3d` (read its README). A cover is one clear
+   subject that tells the reader what the article is about, without a title on
+   it. A figure is a working view with numbered pins; the numbers are explained
+   in an `<ol>` right after `figure()`, never as text on the picture.
+   The flat drawings in `covers/` and `diagrams/` are the old style: do not add
+   new ones.
+3. `python3 -I export.py` writes the WebP files and
+   `backend/src/scripts/seo-blog/picture-sizes.ts` (width/height, so the page
+   does not jump while a picture loads).
+4. LOOK at every output picture, large and at phone width. Wrong pin, cut
+   object, black metal, unreadable label: fix and render again.
 5. Verify: `cd backend && npx jest src/scripts/seo-blog -t '<slug>'`.
    Everything must pass EXCEPT the "content hash registered" test — ignore that
    one and do NOT edit `seeded-hashes.ts`, `articles/index.ts`, `site-paths.ts`,
@@ -93,9 +91,14 @@ any facts you were unsure of or verified (with source URLs).
   (decree 144/2009). Read `/blog/رخصة-الاسانسير` and `/blog/صيانة-الاسانسير`
   (articles/license.ts, maintenance.ts) and stay consistent with them.
 - **Cabin designer** lives at `/studio` (`/design-cabin` is a redirect — never link it).
-- **Images:** use `figure()` as-is (it emits a self-closing `<img />`). In SVG, any
-  `<text>` that mixes Arabic with digits/Latin needs `direction="rtl"` or it
-  renders in the wrong order.
+- **Images:** use `figure()` as-is (it emits a self-closing `<img />` with its size). If the
+  article continues with another list right after the pins' `<ol>`, put a short
+  sentence between them, or the reader takes both for one list.
+- **What Montra is (and is not):** an open market. Parts are sold by traders and
+  the store; installation and maintenance are done by verified companies and
+  technicians who send their own offers. Never write that Montra installs,
+  maintains, visits a site or guarantees someone else's work, and never promise
+  "live prices": most prices come as offers.
 - **Suppliers:** the catalogue's `brand` field and many item names contain
   VENDOR names (EGEC, El Gamal/الجمل, Vitoria, Mega-Electric, Star Tek,
   التوني, Ultimatro…). Never name them. Only real manufacturer brands.

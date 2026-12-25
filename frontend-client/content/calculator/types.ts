@@ -23,6 +23,12 @@ export interface CalculatorPageContent extends CategoryContent {
   /** Short name for breadcrumbs and link lists. */
   breadcrumbAr: string;
   preset: CalculatorPreset;
+  /**
+   * What the page's price table compares: every height (the calculator page),
+   * the preset's height (building pages) or the preset's capacity (person
+   * pages). Building pages leave it out.
+   */
+  priceTable?: "floors" | "building" | "capacity";
 }
 
 const ARABIC_WORD = /[؀-ۿ]/;

@@ -35,6 +35,10 @@ export function BlogCard({
           <img
             src={cover}
             alt={title}
+            width={1280}
+            height={720}
+            loading={featured ? "eager" : "lazy"}
+            decoding="async"
             className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
           />
         ) : (

@@ -5,9 +5,11 @@ import {
   computeMaintenanceEstimate,
   maintenanceBand,
   parseEstimateQuery,
+  parsePriceTableQuery,
   pricedOptions,
   publicCalculatorConfig,
   publicEstimate,
+  publicPriceTable,
   stopsForFloors,
   type ElevatorEstimateInput,
 } from "./elevator-estimate";
@@ -158,5 +160,40 @@ describe("public payloads", () => {
     expect(() => parseEstimateQuery({ ...ok, capacity: "999" })).toThrow(/capacity/);
     expect(() => parseEstimateQuery({ ...ok, floors: "abc" })).toThrow(/floors/);
     expect(() => parseEstimateQuery({ ...ok, mode: "x" })).toThrow(/mode/);
+  });
+});
+
+describe("price table", () => {
+  const q = parsePriceTableQuery({ buildingType: "RESIDENTIAL", floors: "5,3,3" });
+
+  it("parses, sorts and dedupes the floor counts and rejects anything the calculator would clamp", () => {
+    expect(q).toEqual({ buildingType: "RESIDENTIAL", floors: [3, 5] });
+    expect(parsePriceTableQuery({ buildingType: "VILLA", floors: "1,2" }).floors).toEqual([1, 2]);
+    for (const floors of ["1", "41", "4.5", "x", "", undefined, "2,3,4,5,6,7,8,9,10,11,12,13,14"]) {
+      expect(() => parsePriceTableQuery({ buildingType: "RESIDENTIAL", floors })).toThrow(/floors/);
+    }
+    expect(() => parsePriceTableQuery({ buildingType: "TOWER", floors: "4" })).toThrow(/buildingType/);
+  });
+
+  it("gives the estimate endpoint's own ranges for every priced cell, and nothing for the others", () => {
+    const at = new Date("2026-12-01T00:00:00Z");
+    const t = publicPriceTable(q, card(), at);
+    if (!t.enabled) throw new Error("expected enabled");
+    expect(t.updatedAt).toBe("2026-12-01T00:00:00.000Z");
+    expect(t.rows.map((r) => [r.tier, r.capacity, r.floors, r.stops])).toEqual([
+      ["STANDARD", "630", 3, 4],
+      ["STANDARD", "630", 5, 6],
+    ]);
+    for (const r of t.rows) {
+      expect({ low: r.low, high: r.high, stops: r.stops }).toEqual(
+        computeElevatorEstimate(input({ floors: r.floors, doorType: r.doorType, machineType: r.machineType }), card()),
+      );
+    }
+    expect(JSON.stringify(t)).not.toMatch(/items|labelAr|Factor|spread/i);
+  });
+
+  it("is off with no card or an unpriced one", () => {
+    expect(publicPriceTable(q, null)).toEqual({ enabled: false });
+    expect(publicPriceTable(q, emptyElevatorRateCard())).toEqual({ enabled: false });
   });
 });

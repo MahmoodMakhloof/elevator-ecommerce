@@ -21,8 +21,15 @@ export function BlogJsonLd({ post, locale }: { post: BlogPost; locale: Locale })
     ...(image ? { image: [image] } : {}),
     ...(post.publishedAt ? { datePublished: post.publishedAt } : {}),
     dateModified: post.updatedAt,
-    author: { "@type": post.author ? "Person" : "Organization", name: post.author || "Montra" },
-    publisher: { "@type": "Organization", name: "Montra", url: SITE },
+    // Articles are signed by the team, not by a person.
+    author: { "@type": "Organization", name: post.author || "فريق مونترا", url: `${SITE}/about` },
+    publisher: {
+      "@type": "Organization",
+      name: "مونترا",
+      alternateName: "Montra",
+      url: SITE,
+      logo: { "@type": "ImageObject", url: `${SITE}/montra-logo.svg` },
+    },
     mainEntityOfPage: url,
   };
 

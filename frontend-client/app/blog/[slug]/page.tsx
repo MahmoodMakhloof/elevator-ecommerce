@@ -7,6 +7,7 @@ import { fetchBlogPostBySlug } from "@/lib/blog/api";
 import { postTitle, postExcerpt, pick, fullImageUrl } from "@/lib/blog/localize";
 import { BlogArticle } from "@/components/blog/BlogArticle";
 import { BlogJsonLd } from "@/components/blog/BlogJsonLd";
+import { articleExtra } from "@/components/blog/article-extras";
 import { SITE_URL } from "@/lib/seo/site";
 
 const SITE = SITE_URL;
@@ -28,7 +29,8 @@ export async function generateMetadata({
   const image = fullImageUrl(post.coverImage, { absolute: true });
 
   return {
-    title: metaTitle,
+    // Seeded titles already end with «| مونترا»; the layout would add the brand again.
+    title: metaTitle.includes("مونترا") ? { absolute: metaTitle } : metaTitle,
     description: metaDescription || undefined,
     alternates: { canonical: url },
     openGraph: {
@@ -39,6 +41,7 @@ export async function generateMetadata({
       siteName: "Montra",
       ...(image ? { images: [{ url: image }] } : {}),
       ...(post.publishedAt ? { publishedTime: post.publishedAt } : {}),
+      ...(post.updatedAt ? { modifiedTime: post.updatedAt } : {}),
     },
     twitter: {
       card: image ? "summary_large_image" : "summary",
@@ -73,7 +76,7 @@ export default async function BlogPostPage({
           {t.backToBlog}
         </Link>
       </div>
-      <BlogArticle post={post} locale={locale} />
+      <BlogArticle post={post} locale={locale} extra={articleExtra(post.slug)} />
     </>
   );
 }
