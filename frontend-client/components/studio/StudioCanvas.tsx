@@ -3,13 +3,14 @@
 import dynamic from "next/dynamic";
 import { useMemo, useRef, type Ref } from "react";
 import { AlertTriangle, RefreshCw } from "lucide-react";
-import type { Cabin3DHandle, Cabin3DSelection, Cabin3DSurface } from "@/components/cabin/Cabin3DView";
+import type { Cabin3DHandle, Cabin3DSelection } from "@/components/cabin/Cabin3DView";
 import { CabinDrawing } from "@/components/cabin/CabinDrawing";
 import { Button } from "@/components/ui/button";
 import { StudioBrandBadge } from "./StudioBrandBadge";
 import { StudioPlan } from "./ease/StudioPlan";
 import { elevationSheet } from "@/lib/cabin/drawings";
 import { COP_WIDTH_MM } from "@/lib/cabin/geometry";
+import { quickCardAt } from "@/lib/cabin/quick-parts";
 import { useStudioText, type StudioKey } from "@/lib/cabin/studio-i18n";
 import type { WallId } from "@/lib/cabin/types";
 import { DEFAULT_DOOR_WIDTH, useCabinDesignStore } from "@/lib/store/cabinDesign.store";
@@ -25,6 +26,9 @@ import { MobileCanvasToolbar } from "./MobileCanvasToolbar";
 import { useImmersiveStore } from "@/lib/cabin/three/immersive.store";
 import type { FrameInsets } from "@/lib/cabin/three/camera-fit";
 import { useCompactLayout } from "./StudioSheet";
+import { dotAt, dotPositions } from "./quick/dots";
+import { EditPoints } from "./quick/EditPoints";
+import { QuickEditor } from "./quick/QuickEditor";
 
 /**
  * What floats over the 3D canvas, in CSS px, so the camera frames the cabin in
@@ -60,17 +64,6 @@ const VIEWS: Array<{ id: StudioView; label: StudioKey; short: StudioKey; pro?: b
   { id: "side", label: "view.side", short: "m.view.side" },
   { id: "split", label: "view.split", short: "m.view.split", pro: true },
 ];
-
-/** A click on the model opens the tool that edits what was clicked (and the section, for a fixture). */
-const TOOL_FOR_SURFACE: Record<Cabin3DSurface, [StudioTool, StudioFocusTarget | null]> = {
-  WALL: ["walls", null],
-  CEILING: ["ceiling", null],
-  FLOOR: ["floor", null],
-  COP: ["cop", null],
-  MIRROR: ["layout", "MIRROR"],
-  HANDRAIL: ["layout", "HANDRAIL"],
-  FEATURE_PANEL: ["layout", "FEATURE_PANEL"],
-};
 
 /** What the 3D view outlines: the part the open tool is editing. */
 function highlightFor(
@@ -132,12 +125,14 @@ export function StudioCanvas({
   const view = useStudioUiStore((s) => s.view);
   const setView = useStudioUiStore((s) => s.setView);
   const setTool = useStudioUiStore((s) => s.setTool);
-  const focusOn = useStudioUiStore((s) => s.focusOn);
-  const setSelectedWall = useStudioUiStore((s) => s.setSelectedWall);
   const tool = useStudioUiStore((s) => s.tool);
   const selectedWall = useStudioUiStore((s) => s.selectedWall);
   const focusTarget = useStudioUiStore((s) => s.focus?.target ?? null);
-  const highlight = readOnly ? null : highlightFor(tool, selectedWall, focusTarget);
+  const quick = useStudioUiStore((s) => (readOnly ? null : s.quick));
+  const dots = useStudioUiStore((s) => s.dots);
+  const quickSeen = useStudioUiStore((s) => s.quickSeen);
+  const section = useRef<HTMLElement>(null);
+  const highlight = readOnly ? null : (quick?.key ?? highlightFor(tool, selectedWall, focusTarget));
   const pro = useStudioUiStore((s) => s.mode === "pro");
   const placing = useStudioUiStore((s) => s.placingDoor) && !readOnly;
   const compactLayout = useCompactLayout();
@@ -174,17 +169,21 @@ export function StudioCanvas({
   const front = useMemo(() => elevationSheet(drawingInput, "FRONT"), [drawingInput]);
   const side = useMemo(() => elevationSheet(drawingInput, "LEFT"), [drawingInput]);
 
-  const onSelect3D = (target: Cabin3DSelection) => {
+  /** A tap on a part opens its quick editor beside it (and its full panel behind, on desktop). */
+  const pick = (key: string, at: { x: number; y: number } | undefined, index = 0) => {
     if (readOnly) return;
-    if (target.kind === "door") {
-      selectDoor(target.id);
-      setTool("doors");
-    } else {
-      const [toolFor, section] = TOOL_FOR_SURFACE[target.slot];
-      // A wall opens the Walls panel on that wall's own controls.
-      if (target.slot === "WALL" && target.wall) setSelectedWall(target.wall);
-      focusOn(toolFor, section);
-    }
+    if (key.startsWith("DOOR:")) selectDoor(key.slice(5));
+    const frame = section.current?.getBoundingClientRect();
+    const canvas = section.current?.querySelector("canvas")?.getBoundingClientRect();
+    // The split view's 3D half sits beside the plan: the card is placed in the whole canvas.
+    const spot = at && frame && canvas ? quickCardAt({ x: at.x + canvas.left - frame.left, y: at.y + canvas.top - frame.top }, frame, getComputedStyle(section.current!).direction === "rtl") : null;
+    // Tapped again, a part keeps its card where it is.
+    const open = useStudioUiStore.getState().quick;
+    useStudioUiStore.getState().openQuick(key, { index, at: open?.x != null && open.y != null && open.key === key ? { x: open.x, y: open.y } : spot });
+  };
+  const onSelect3D = (target: Cabin3DSelection, at: { x: number; y: number }) => {
+    const key = target.kind === "door" ? `DOOR:${target.id}` : target.slot === "WALL" && target.wall ? `WALL:${target.wall}` : target.slot;
+    pick(key, at, target.kind === "surface" ? target.index : 0);
   };
 
   /** A placement click (3D or plan): `offset` is the new door's start. Placing ends once it lands. */
@@ -208,6 +207,7 @@ export function StudioCanvas({
     if (current === "3d" || current === "split") setView("plan");
   };
 
+  const showDots = dots && !readOnly && !placing && !walkIn && (active === "3d" || active === "split");
   const three = (
     <Cabin3DView
       ref={viewRef}
@@ -219,6 +219,9 @@ export function StudioCanvas({
       // The 3D view offsets by the passenger default width; re-centre for this type's door.
       onPlaceDoor={(wall, offset) => placeDoor(wall, offset + DEFAULT_DOOR_WIDTH / 2 - doorWidth / 2)}
       onSelect={onSelect3D}
+      onMiss={() => useStudioUiStore.getState().closeQuick()}
+      partAt={showDots ? dotAt : undefined}
+      draggable={!readOnly}
       onUnavailable={onUnavailable}
       landing={!readOnly && tool === "landing"}
       frameInsets={compactLayout ? PHONE_INSETS : DESKTOP_INSETS}
@@ -250,6 +253,7 @@ export function StudioCanvas({
 
   return (
     <section
+      ref={section}
       data-studio-canvas
       // Programmatic focus target only (e.g. when the start screen closes).
       tabIndex={-1}
@@ -259,13 +263,21 @@ export function StudioCanvas({
     >
       {/* the active view */}
       <div className="absolute inset-0">
-        {active === "3d" && !defer3D && three}
+        {active === "3d" && !defer3D && (
+          <>
+            {three}
+            {showDots && <EditPoints onPick={(key) => pick(key, dotPositions.get(key))} />}
+          </>
+        )}
         {active === "plan" && plan}
         {active === "front" && drawing(front, "view.front")}
         {active === "side" && drawing(side, "view.side")}
         {active === "split" && (
           <div className="grid h-full grid-cols-2">
-            <div className="relative min-w-0 border-e border-border">{three}</div>
+            <div className="relative min-w-0 border-e border-border">
+              {three}
+              {showDots && <EditPoints onPick={(key) => pick(key, dotPositions.get(key))} />}
+            </div>
             <div className="relative min-w-0">{plan}</div>
           </div>
         )}
@@ -321,6 +333,25 @@ export function StudioCanvas({
           })}
         </div>
       </div>
+
+      {/* Until the first tap on a part: what the dots are for. */}
+      {showDots && active === "3d" && !defer3D && !quickSeen && (
+        <p
+          data-quick-hint
+          className="pointer-events-none absolute inset-x-0 top-14 mx-auto w-fit max-w-[calc(100%-1.5rem)] rounded-full bg-foreground/85 px-4 py-1.5 text-center text-xs font-medium text-background"
+        >
+          {t("quick.hint")}
+        </p>
+      )}
+
+      {/* Desktop: the tapped part's editor, beside it (phones: a strip in the sheet's place, see StudioShell). */}
+      {quick && !compactLayout && (
+        <QuickEditor
+          compact={false}
+          style={quick.x !== null && quick.y !== null ? { left: quick.x, top: quick.y, maxHeight: `calc(100% - ${quick.y + 12}px)` } : undefined}
+          className={quick.x === null ? "end-3 top-14" : undefined}
+        />
+      )}
 
       {/* The 3D view shows its own placement hint; the plan needs one too. */}
       {placing && active === "plan" && (

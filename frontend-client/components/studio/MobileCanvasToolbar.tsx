@@ -14,6 +14,7 @@ import {
   Layers,
   RotateCcw,
   ScanEye,
+  MousePointerClick,
   Search,
   ShieldCheck,
   X,
@@ -156,6 +157,8 @@ export function MobileCanvasToolbar({ show3d, readOnly = false, onPhoto }: Mobil
   const walkIn = useImmersiveStore((s) => s.walkIn);
   const saved = useCabinDesignStore((s) => !!s.savedDesignId);
   const focusOn = useStudioUiStore((s) => s.focusOn);
+  const dots = useStudioUiStore((s) => s.dots);
+  const setDots = useStudioUiStore((s) => s.setDots);
   const checks = useCompliance();
   const [open, setOpen] = useState(false);
   /** An action that opens another dialog runs once this sheet has closed and let go of focus. */
@@ -265,6 +268,7 @@ export function MobileCanvasToolbar({ show3d, readOnly = false, onPhoto }: Mobil
                           disabled={controls.inside}
                           onClick={controls.toggleXray}
                         />
+                        {!readOnly && <Row icon={MousePointerClick} label={t("quick.dots")} pressed={dots} onClick={() => setDots(!dots)} />}
                         <Row icon={Box} label={t("imm.ar")} onClick={after(() => imm().setArOpen(true))} />
                       </ul>
                     </section>

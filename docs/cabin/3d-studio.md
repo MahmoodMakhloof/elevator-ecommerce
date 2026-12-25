@@ -8,6 +8,14 @@ Doors are real openings: each wall is cut around its doors, framed in the door f
 
 Performance: one renderer, scene and PMREM environment per mount; a design edit rebuilds only the cabin group (geometries disposed, materials cached by appearance). Textures are cached across mounts and only bound once decoded. Frames render on demand, so an idle studio uses no GPU time. Pixel ratio is capped at 1.75 and MSAA is skipped on high-DPI screens.
 
+## Editing on the cabin itself
+
+- A tap on any part (wall, floor, ceiling, door, control panel, mirror, handrail, feature panel) opens its **quick editor** (`components/studio/quick/QuickEditor.tsx`): the part's finishes plus the few things people change on it. Desktop: a card beside the cabin, with the full panel open in the inspector. Phones (and the customer app's WebView): a low strip in the sheet's place; «كل الاختيارات» opens the full panel.
+- **Edit points** (`EditPoints.tsx`) mark what can be tapped. The pointer goes through them to the canvas, which asks `dotAt` first, so orbiting and dragging can start on one; for the keyboard and screen readers they are buttons. «نقط التعديل» hides them.
+- The **selected** door, control panel, mirror or feature panel slides along its wall when dragged, by mouse or finger. A drag anywhere else still turns the cabin. One undo step per drag; it settles on the wall's middle within 35 mm (`lib/cabin/quick-parts.ts`).
+- A wall's finish goes to that wall or to all of them (`setAllWallsFinish`, one undo step).
+- On phones the sheet rests on its tool chips only (`lib/studio/sheet-snap.ts`), so the cabin has the screen; asking for a panel (`panelAsks`) raises it to half.
+
 ## Material assets
 
 `frontend-client/public/materials/cabin/` contains walnut, brushed steel, Carrara marble and granite WebP textures (about 386 KB combined). Generated with the built-in imagegen tool, then resized and compressed. Representative visual samples, not supplier-certified photographs. Gold and rose-gold are tinted brushed-metal previews; reflective finishes use a studio environment, not ray-traced interior reflections. Unknown catalog options remain selectable and priced, with a neutral visual fallback.

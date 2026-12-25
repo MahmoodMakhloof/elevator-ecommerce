@@ -439,6 +439,10 @@ interface CabinDesignState {
   resetLayout: () => void;
   /** One wall's own finish; null = the main wall finish. */
   setWallFinish: (wall: WallId, optionId: string | null) => void;
+  /** The main wall finish on every wall: own finishes give way to it, bands and glass stay. One undo step. */
+  setAllWallsFinish: (optionId: string) => void;
+  /** Puts a mirror or a handrail on `wall`, choosing the catalog's first when the design has none. One undo step. */
+  placeOnWall: (slot: "MIRROR" | "HANDRAIL", wall: WallId) => void;
   /** A two-tone wall (lower band + upper band); null = one tone. */
   setWallSplit: (wall: WallId, split: { heightMm: number; lowerOptionId: string | null } | null) => void;
   /** Panoramic glass on a wall (validation flags a wall with a door or the panel). */
@@ -1258,6 +1262,38 @@ export const useCabinDesignStore = create<CabinDesignState>()(
         setWallFinish: (wall, optionId) => {
           const t = wallTreatment(get().effectiveLayout(), wall);
           get().setLayout({ walls: withWall(get().effectiveLayout(), wall, { ...t, optionId }) });
+        },
+
+        setAllWallsFinish: (optionId) => {
+          const s = get();
+          const group = groupForSlot(s.catalog, "WALL");
+          if (!group) return;
+          let layout = s.effectiveLayout();
+          const own = (["FRONT", "BACK", "LEFT", "RIGHT"] as WallId[]).filter((w) => wallTreatment(layout, w).optionId);
+          if (!own.length && s.selections[group.id]?.[0] === optionId) return;
+          s.checkpoint();
+          for (const w of own) layout = { ...layout, walls: withWall(layout, w, { ...wallTreatment(layout, w), optionId: null }) };
+          if (own.length) s.setLayout({ walls: layout.walls }, { checkpoint: false });
+          set((state) => ({ selections: { ...state.selections, [group.id]: [optionId] } }));
+          get().scheduleQuote();
+        },
+
+        placeOnWall: (slot, wall) => {
+          const group = groupForSlot(get().catalog, slot);
+          if (!group?.options.length) return;
+          get().checkpoint();
+          const had = !!get().selections[group.id]?.length;
+          if (!had) set((s) => ({ selections: { ...s.selections, [group.id]: [group.options[0].id] } }));
+          const layout = get().effectiveLayout();
+          const length = wallLengthMm(wall, get().dimensions);
+          if (slot === "HANDRAIL") {
+            const walls = had ? layout.handrail.walls : [];
+            get().setLayout({ handrail: { ...layout.handrail, walls: [...new Set([...walls, wall])] } }, { checkpoint: false });
+          } else if (layout.mirror) {
+            const widthMm = Math.min(layout.mirror.widthMm, length);
+            get().setLayout({ mirror: { ...layout.mirror, wall, widthMm, offsetMm: Math.round((length - widthMm) / 2) } }, { checkpoint: false });
+          }
+          get().scheduleQuote();
         },
 
         setWallSplit: (wall, split) => {

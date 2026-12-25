@@ -539,7 +539,7 @@ test("lighting mood and panel details are kept with the design across a reload",
   await onboarded(page);
   await page.goto("/studio?mode=pro");
 
-  await page.getByRole("button", { name: "Ceiling" }).click();
+  await page.getByRole("button", { name: "Ceiling", exact: true }).click();
   const colour = page.getByRole("radiogroup", { name: "Light colour" });
   await colour.getByRole("radio", { name: "Warm" }).click();
   await expect(colour.getByRole("radio", { name: "Warm" })).toBeChecked();
@@ -547,17 +547,17 @@ test("lighting mood and panel details are kept with the design across a reload",
   await page.getByRole("switch", { name: "Cove light around the ceiling" }).click();
   await expect(page.getByRole("switch", { name: "Cove light around the ceiling" })).toHaveAttribute("aria-checked", "true");
 
-  await page.getByRole("button", { name: "Control panel" }).click();
+  await page.getByRole("button", { name: "Control panel", exact: true }).click();
   await page.getByRole("radiogroup", { name: "Buttons" }).getByRole("radio", { name: "Square" }).click();
   await page.getByRole("radiogroup", { name: "Display" }).getByRole("radio", { name: "TFT colour" }).click();
   await page.getByRole("switch", { name: "Braille on the buttons" }).click();
   await expect(page.getByRole("radiogroup", { name: "Display" }).getByRole("radio", { name: "TFT colour" })).toBeChecked();
 
   await page.reload();
-  await page.getByRole("button", { name: "Control panel" }).click();
+  await page.getByRole("button", { name: "Control panel", exact: true }).click();
   await expect(page.getByRole("radiogroup", { name: "Buttons" }).getByRole("radio", { name: "Square" })).toBeChecked();
   await expect(page.getByRole("switch", { name: "Braille on the buttons" })).toHaveAttribute("aria-checked", "true");
-  await page.getByRole("button", { name: "Ceiling" }).click();
+  await page.getByRole("button", { name: "Ceiling", exact: true }).click();
   await expect(page.getByRole("radiogroup", { name: "Light colour" }).getByRole("radio", { name: "Warm" })).toBeChecked();
 
   // Simple mode keeps the light colour and the cove, not the brightness.
@@ -581,7 +581,92 @@ test("tapping a wall on the 3D cabin opens that wall's controls", async ({ page 
   await expect(
     page.getByRole("radiogroup", { name: "Choose a wall" }).getByRole("radio", { name: /^Right wall/ }),
   ).toBeChecked();
-  await expect(page.getByRole("heading", { name: "Right wall" })).toBeVisible();
+  // Its quick editor opens beside it.
+  await expect(page.getByRole("region", { name: "Edit: Right wall" })).toBeVisible();
+});
+
+/** Taps a part at its edit point, as a finger or a mouse would (the point itself lets the pointer through). */
+async function tapPart(page: Page, key: string, how: "mouse" | "touch" = "mouse") {
+  const point = page.locator(`[data-part^="${key}"]`).first();
+  await expect(point).toBeVisible();
+  const box = (await point.boundingBox())!;
+  const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  if (how === "touch") await page.touchscreen.tap(at.x, at.y);
+  else await page.mouse.click(at.x, at.y);
+  return at;
+}
+
+test("edit on the cabin: a tapped wall changes beside it, one or all walls, and the panel slides with the mouse", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 800 });
+  await onboarded(page);
+  await page.goto("/studio");
+  await expect(page.locator("[data-quick-hint]")).toBeVisible();
+  await page.waitForTimeout(1200);
+
+  await tapPart(page, "WALL:BACK");
+  const wall = page.getByRole("region", { name: "Edit: Back wall" });
+  await expect(wall).toBeVisible();
+  await expect(page.locator("[data-quick-hint]")).toHaveCount(0);
+  const wood = wall.getByRole("radio", { name: "WOOD_VENEER_HPL" });
+  await wood.click();
+  await expect(wood).toBeChecked();
+  // Only this wall: another one keeps the main finish.
+  await tapPart(page, "WALL:RIGHT");
+  const right = page.getByRole("region", { name: "Edit: Right wall" });
+  await expect(right.getByRole("radio", { name: "WOOD_VENEER_HPL" })).not.toBeChecked();
+  await right.getByRole("radio", { name: "All walls" }).click();
+  await right.getByRole("radio", { name: "WOOD_VENEER_HPL" }).click();
+  await expect(right.getByRole("radio", { name: "WOOD_VENEER_HPL" })).toBeChecked();
+  // One undo step for all four.
+  await right.getByRole("button", { name: "Undo" }).click();
+  await expect(right.getByRole("radio", { name: "WOOD_VENEER_HPL" })).not.toBeChecked();
+
+  // The control panel: the first tap selects it, then it slides along its wall; one undo puts it back.
+  const offset = () => page.evaluate(() => JSON.parse(localStorage.getItem("cabin-design-storage") ?? "{}")?.state?.cop?.offsetMm ?? null);
+  const at = await tapPart(page, "COP");
+  await expect(page.getByRole("region", { name: "Edit: Control panel" })).toBeVisible();
+  const before = await offset();
+  expect(before).not.toBeNull();
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down();
+  for (let i = 1; i <= 8; i++) await page.mouse.move(at.x - i * 8, at.y - i * 2);
+  await expect(page.getByText(/mm from the edge|Centred/)).toBeVisible();
+  await page.mouse.up();
+  await expect.poll(offset).not.toBe(before);
+  await page.getByRole("region", { name: "Edit: Control panel" }).getByRole("button", { name: "Undo" }).click();
+  await expect.poll(offset).toBe(before);
+
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-quick-editor]")).toHaveCount(0);
+  // Keyboard: an edit point is a button.
+  await page.locator('[data-part="FLOOR"]').focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("region", { name: "Edit: Floor" })).toBeVisible();
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  test("the cabin keeps the screen: a tapped part opens a low strip, and «All options» its full panel", async ({ page }) => {
+    await onboarded(page);
+    await page.goto("/studio");
+    const canvas = page.locator("[data-studio-canvas]");
+    await expect(page.locator("[data-studio-sheet='peek']")).toBeVisible();
+    expect((await canvas.boundingBox())!.height).toBeGreaterThan(640);
+    await page.waitForTimeout(1200);
+
+    await tapPart(page, "FLOOR", "touch");
+    const strip = page.getByRole("region", { name: "Edit: Floor" });
+    await expect(strip).toBeVisible();
+    // Most of the screen is still the cabin.
+    await expect.poll(async () => (await canvas.boundingBox())!.height).toBeGreaterThan(540);
+    await strip.getByRole("radio", { name: "GRANITE" }).tap();
+    await expect(strip.getByRole("radio", { name: "GRANITE" })).toBeChecked();
+
+    await strip.getByRole("button", { name: "All options" }).tap();
+    await expect(page.locator("[data-studio-sheet='half']")).toBeVisible();
+    await expect(page.locator("#studio-inspector-title")).toHaveText("Floor");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  });
 });
 
 /* ------------------------------------------- studio v2: ease of use */
@@ -683,7 +768,7 @@ test("Top view: Tab to a door, arrow keys move it 10 / 1 / 100 mm with announcem
   // A click on a wall in the plan opens that wall's controls.
   await page.locator("[data-plan-wall='BACK'] [data-plan-wall-hit]").click();
   await expect(page.locator("#studio-inspector-title")).toHaveText("Walls");
-  await expect(page.getByRole("heading", { name: "Back wall" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Edit: Back wall" })).toBeVisible();
 
   // Measurements overlay.
   await page.getByRole("button", { name: "Measurements" }).click();
@@ -905,7 +990,7 @@ test("pro v2: panels, mirror shape, ceiling lights, floor border and the landing
   await expect(shape.getByRole("radio", { name: "Arch" })).toBeChecked();
 
   // Ceiling: linear light strips instead of the ceiling's own lights.
-  await page.getByRole("button", { name: "Ceiling" }).click();
+  await page.getByRole("button", { name: "Ceiling", exact: true }).click();
   await page.getByRole("button", { name: /^Light layout/ }).click();
   await page.getByRole("switch", { name: "Choose the light layout" }).click();
   await page.getByRole("radiogroup", { name: "Layout" }).getByRole("radio", { name: "Linear" }).click();

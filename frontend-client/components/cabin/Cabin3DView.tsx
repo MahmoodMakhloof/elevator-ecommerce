@@ -9,6 +9,7 @@ import {
   DEFAULT_DOOR_WIDTH,
   useCabinDesignStore,
 } from "@/lib/store/cabinDesign.store";
+import { dragOffset, grabbedIndex, isDraggable } from "@/lib/cabin/quick-parts";
 import { brandedSnapshot } from "@/lib/cabin/export/brand-canvas";
 import { drawDimensionLines, mmLabel, type DimensionLine, type Px } from "@/lib/cabin/export/dimension-overlay";
 import { materialAppearance } from "@/lib/cabin/materials";
@@ -261,7 +262,8 @@ export type Cabin3DSurface = "WALL" | "CEILING" | "FLOOR" | "COP" | "MIRROR" | "
 /** What a click on the model picked: a door, or one of the cabin's surfaces (a wall names which). */
 export type Cabin3DSelection =
   | { kind: "door"; id: string }
-  | { kind: "surface"; slot: Cabin3DSurface; wall?: WallId };
+  /** `index`: which mirror or feature panel, when there are several. */
+  | { kind: "surface"; slot: Cabin3DSurface; wall?: WallId; index?: number };
 
 /**
  * The key a picked part highlights under: `WALL:BACK`, `DOOR:<id>`, `CEILING`,
@@ -270,6 +272,13 @@ export type Cabin3DSelection =
 export function pickKeyOf(selection: Cabin3DSelection): string {
   if (selection.kind === "door") return `DOOR:${selection.id}`;
   return selection.slot === "WALL" && selection.wall ? `WALL:${selection.wall}` : selection.slot;
+}
+
+/** The other way round: the part a highlight key names. */
+export function selectionOfKey(key: string): Cabin3DSelection {
+  if (key.startsWith("DOOR:")) return { kind: "door", id: key.slice(5) };
+  if (key.startsWith("WALL:")) return { kind: "surface", slot: "WALL", wall: key.slice(5) as WallId };
+  return { kind: "surface", slot: key as Cabin3DSurface };
 }
 
 /** A mesh's highlight key from its tags, or null for an untagged one. */
@@ -367,7 +376,17 @@ export interface Cabin3DViewProps {
   /** Hovering a pickable part tints it (desktop pointers only). */
   hover?: boolean;
   onPlaceDoor?: (wall: WallId, offsetMm: number) => void;
-  onSelect?: (target: Cabin3DSelection) => void;
+  /** `at`: the tap, in CSS px inside the canvas. */
+  onSelect?: (target: Cabin3DSelection, at: { x: number; y: number }) => void;
+  /** A tap that met nothing of the cabin. */
+  onMiss?: () => void;
+  /** The part whose edit point is at a spot of the canvas (CSS px); it wins over the surface behind it. */
+  partAt?: (x: number, y: number) => string | null;
+  /**
+   * Doors, the control panel, mirrors and feature panels slide along their wall when dragged — only the part
+   * already selected (`highlight`), so a drag anywhere else still turns the cabin.
+   */
+  draggable?: boolean;
   /** Classes for the outer frame, e.g. `h-full` so the view fills its container. */
   className?: string;
   /** Studio layout: no header/footer, fills its frame, camera buttons as a small floating pill. */
@@ -422,6 +441,9 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
     hover = false,
     onPlaceDoor,
     onSelect,
+    onMiss,
+    partAt,
+    draggable = false,
     className,
     compact = false,
     onUnavailable,
@@ -456,6 +478,8 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
   const [xray, setXray] = useState(true);
   const [inside, setInside] = useState(false);
   const [failed, setFailed] = useState(false);
+  /** Where a dragged part is on its wall, shown beside the finger. */
+  const [readout, setReadout] = useState<{ x: number; y: number; edgeMm: number | null } | null>(null);
   const walkIn = useImmersiveStore((s) => s.walkIn);
   const unavailable = useRef(onUnavailable);
   useEffect(() => {
@@ -474,9 +498,9 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
   /** The design last built into the scene (immersive extensions read it). */
   const builtDesign = useRef<BuiltDesign | null>(null);
   // Latest values for the long-lived event handlers, without re-creating the studio.
-  const live = useRef({ addMode, onPlaceDoor, onSelect, doors, dimensions, selectDoor, xray, inside, exploded, compact, highlight, hover, landing, frameInsets });
+  const live = useRef({ addMode, onPlaceDoor, onSelect, onMiss, partAt, draggable, doors, dimensions, selectDoor, xray, inside, exploded, compact, highlight, hover, landing, frameInsets });
   useEffect(() => {
-    live.current = { addMode, onPlaceDoor, onSelect, doors, dimensions, selectDoor, xray, inside, exploded, compact, highlight, hover, landing, frameInsets };
+    live.current = { addMode, onPlaceDoor, onSelect, onMiss, partAt, draggable, doors, dimensions, selectDoor, xray, inside, exploded, compact, highlight, hover, landing, frameInsets };
   });
 
   useImperativeHandle(ref, () => ({
@@ -869,7 +893,7 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
     const setHover = (key: string | null) => {
       if (key === hoverKey) return;
       hoverKey = key;
-      canvas.style.cursor = live.current.addMode ? "copy" : key ? "pointer" : "grab";
+      canvas.style.cursor = live.current.addMode ? "copy" : key ? (live.current.draggable && key === live.current.highlight && isDraggable(key) ? "ew-resize" : "pointer") : "grab";
       requestRender();
     };
     const trackHover = (event: PointerEvent) => {
@@ -921,15 +945,121 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
       requestRender();
     };
     let turning: { x: number; y: number } | null = null;
-    // A drag here only orbits the camera; a future 3D door drag must call checkpoint() once at drag start.
+
+    /* Dragging the selected part along its wall. One undo step, made when it first moves. */
+    interface Grab {
+      key: string;
+      index: number;
+      wall: WallId;
+      /** From the part's start to the finger, so it does not jump under it. */
+      hold: number;
+      moved: boolean;
+      controls: boolean;
+    }
+    let grab: Grab | null = null;
+    let grabEvent: PointerEvent | null = null;
+    let grabFrame = 0;
+    const inCanvas = (event: PointerEvent) => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+    };
+    /** Millimetres along `wall` (as the plan counts them) under the pointer, on the wall's inside face. */
+    const alongAt = (event: PointerEvent, wall: WallId): number | null => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
+      raycaster.setFromCamera(pointer, camera);
+      const { frame: wallFrame, flip } = parts.get(wall)!.group.userData as { frame: THREE.Group; flip: boolean };
+      wallFrame.updateWorldMatrix(true, false);
+      const ray = raycaster.ray.clone().applyMatrix4(wallFrame.matrixWorld.clone().invert());
+      if (Math.abs(ray.direction.z) < 1e-4) return null;
+      const distance = -ray.origin.z / ray.direction.z;
+      if (distance <= 0) return null;
+      const x = (ray.origin.x + ray.direction.x * distance) * 1000;
+      return flip ? wallLengthMm(wall, live.current.dimensions) - x : x;
+    };
+    /** The wall a mesh hangs on. */
+    const wallOf = (object: THREE.Object3D | null): WallId | null => {
+      for (let o = object; o; o = o.parent) for (const wall of WALLS) if (parts.get(wall)?.group === o) return wall;
+      return null;
+    };
+    const fixturesOf = (key: string) => {
+      const drawn = useCabinDesignStore.getState().drawnLayout();
+      return key === "MIRROR" ? mirrorsOf(drawn) : key === "FEATURE_PANEL" ? featurePanelsOf(drawn) : [];
+    };
+    /** Which of several mirrors or panels a hit is on. */
+    const indexOf = (key: string, found: THREE.Intersection | undefined, event: PointerEvent): number => {
+      const wall = found && meshKey(found.object.userData) === key ? wallOf(found.object) : null;
+      const along = wall && alongAt(event, wall);
+      return wall && along !== null ? Math.max(0, grabbedIndex(fixturesOf(key), wall, along as number)) : 0;
+    };
+    const partOf = (key: string, index: number): { wall: WallId; offsetMm: number; widthMm: number } | null => {
+      const s = useCabinDesignStore.getState();
+      if (key.startsWith("DOOR:")) return s.doors.find((d) => d.id === key.slice(5)) ?? null;
+      if (key === "COP") return s.cop && { ...s.cop, widthMm: COP_WIDTH_MM };
+      return fixturesOf(key)[index] ?? null;
+    };
+    const startGrab = (event: PointerEvent): boolean => {
+      const { draggable, highlight, addMode, exploded } = live.current;
+      if (!draggable || addMode || exploded || ext.takeover || !highlight || !isDraggable(highlight) || !event.isPrimary || event.button !== 0) return false;
+      const { x, y } = inCanvas(event);
+      const found = hit(event);
+      if (live.current.partAt?.(x, y) !== highlight && (!found || meshKey(found.object.userData) !== highlight)) return false;
+      const index = indexOf(highlight, found, event);
+      const part = partOf(highlight, index);
+      const along = part && alongAt(event, part.wall);
+      if (!part || along === null) return false;
+      grab = { key: highlight, index, wall: part.wall, hold: along - part.offsetMm, moved: false, controls: controls.enabled };
+      controls.enabled = false;
+      canvas.setPointerCapture(event.pointerId);
+      return true;
+    };
+    const dragGrab = () => {
+      grabFrame = 0;
+      if (!grab || !grabEvent || disposed) return;
+      const part = partOf(grab.key, grab.index);
+      const along = alongAt(grabEvent, grab.wall);
+      if (!part || along === null) return;
+      const length = wallLengthMm(grab.wall, live.current.dimensions);
+      const next = dragOffset(along - grab.hold, part.widthMm, length);
+      const s = useCabinDesignStore.getState();
+      if (next !== part.offsetMm) {
+        if (!grab.moved) s.checkpoint();
+        grab.moved = true;
+        if (grab.key.startsWith("DOOR:")) s.moveDoor(grab.key.slice(5), next);
+        else if (grab.key === "COP") s.moveCop(next);
+        else if (grab.key === "MIRROR") s.updateMirror(grab.index, { offsetMm: next }, { checkpoint: false });
+        else s.updateFeaturePanel(grab.index, { offsetMm: next }, { checkpoint: false });
+      }
+      const now = partOf(grab.key, grab.index);
+      if (!now) return;
+      const after = length - now.offsetMm - now.widthMm;
+      setReadout({ ...inCanvas(grabEvent), edgeMm: Math.abs(now.offsetMm - after) <= 1 ? null : Math.round(Math.min(now.offsetMm, after)) });
+    };
+    const endGrab = () => {
+      if (!grab) return;
+      controls.enabled = grab.controls;
+      grab = null;
+      grabEvent = null;
+      setReadout(null);
+    };
     const onDown = (event: PointerEvent) => {
       down = { x: event.clientX, y: event.clientY };
+      // A second finger is a pinch: let go of the part.
+      if (grab) endGrab();
+      if (startGrab(event)) return;
       if (live.current.inside && !live.current.addMode) {
         turning = { x: event.clientX, y: event.clientY };
         canvas.setPointerCapture(event.pointerId);
       }
     };
     const onTurn = (event: PointerEvent) => {
+      if (grab) {
+        // The first few pixels are still a tap.
+        if (!grab.moved && down && Math.hypot(event.clientX - down.x, event.clientY - down.y) <= 6) return;
+        grabEvent = event;
+        if (!grabFrame) grabFrame = requestAnimationFrame(dragGrab);
+        return;
+      }
       if (!turning) return;
       look.yaw -= (event.clientX - turning.x) * 0.005;
       look.pitch = Math.min(
@@ -949,6 +1079,7 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
     };
     const onUp = (event: PointerEvent) => {
       turning = null;
+      endGrab();
       if (!down || Math.hypot(event.clientX - down.x, event.clientY - down.y) > 6) {
         down = null;
         return;
@@ -963,15 +1094,13 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
         }
         return;
       }
-      const data = found?.object.userData;
-      const doorId = data?.doorId as string | undefined;
-      live.current.selectDoor(doorId ?? null);
-      if (doorId) live.current.onSelect?.({ kind: "door", id: doorId });
-      else if (data) {
-        const slot = (data.surface as Cabin3DSurface | undefined) ?? (data.wall ? "WALL" : undefined);
-        if (slot)
-          live.current.onSelect?.({ kind: "surface", slot, ...(slot === "WALL" ? { wall: data.wall as WallId } : {}) });
-      }
+      const at = inCanvas(event);
+      const key = live.current.partAt?.(at.x, at.y) ?? (found ? meshKey(found.object.userData) : null);
+      const target = key ? selectionOfKey(key) : null;
+      live.current.selectDoor(target?.kind === "door" ? target.id : null);
+      if (!key || !target) return live.current.onMiss?.();
+      if (target.kind === "surface" && (key === "MIRROR" || key === "FEATURE_PANEL")) target.index = indexOf(key, found, event);
+      live.current.onSelect?.(target, at);
     };
     const onLeave = () => {
       setHover(null);
@@ -987,6 +1116,7 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
     canvas.addEventListener("pointerdown", onDown);
     canvas.addEventListener("pointerup", onUp);
     canvas.addEventListener("pointerleave", onLeave);
+    canvas.addEventListener("pointercancel", endGrab);
     const lost = (event: Event) => {
       event.preventDefault();
       setFailed(true);
@@ -1010,6 +1140,8 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
       canvas.removeEventListener("pointerdown", onDown);
       canvas.removeEventListener("pointerup", onUp);
       canvas.removeEventListener("pointerleave", onLeave);
+      canvas.removeEventListener("pointercancel", endGrab);
+      cancelAnimationFrame(grabFrame);
       canvas.removeEventListener("webglcontextlost", lost);
       scene.traverse((obj) => {
         if (obj instanceof THREE.Mesh) obj.geometry.dispose();
@@ -1288,6 +1420,15 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
                 "اضغط على أي جدار لإضافة باب هناك",
                 "Tap a wall to place a door there",
               )}
+            </p>
+          )}
+          {readout && (
+            <p
+              role="status"
+              style={{ left: readout.x, top: Math.max(8, readout.y - 64) }}
+              className="pointer-events-none absolute -translate-x-1/2 whitespace-nowrap rounded-full bg-foreground/90 px-3 py-1.5 text-xs font-semibold tabular-nums text-background"
+            >
+              {readout.edgeMm === null ? L("في المنتصف", "Centred") : L(`${readout.edgeMm} مم من الحافة`, `${readout.edgeMm} mm from the edge`)}
             </p>
           )}
           {/* immersive extension: walk-in mode has its own controls */}

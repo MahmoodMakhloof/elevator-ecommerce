@@ -32,7 +32,6 @@ export function StartScreen({ className }: { className?: string }) {
 
   const setOnboarded = useStudioUiStore((s) => s.setOnboarded);
   const setMode = useStudioUiStore((s) => s.setMode);
-  const setTool = useStudioUiStore((s) => s.setTool);
   const setElevatorType = useCabinDesignStore((s) => s.setElevatorType);
   const applyModel = useCabinDesignStore((s) => s.applyModel);
   const startFromScratch = useCabinDesignStore((s) => s.startFromScratch);
@@ -45,7 +44,8 @@ export function StartScreen({ className }: { className?: string }) {
   }, [step]);
 
   const done = () => {
-    setTool("references");
+    // Not setTool: on a phone that would open the panel over the cabin they came to see.
+    useStudioUiStore.setState({ tool: "references" });
     setOnboarded(true);
   };
   const chooseType = (type: ElevatorType) => {
