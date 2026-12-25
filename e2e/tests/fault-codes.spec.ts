@@ -54,6 +54,7 @@ test('codes are found by number and by words, in both languages', async ({ page 
 })
 
 test('a card that writes its codes: a floor number, a screen text, its sheet, and the way to the guide and back', async ({ page }) => {
+  test.setTimeout(150_000)
   await page.goto('/fault-codes/vega/veg2000')
   const list = page.locator('section', { has: page.locator('#fault-list') })
   await list.getByRole('searchbox').fill('5')
@@ -64,7 +65,12 @@ test('a card that writes its codes: a floor number, a screen text, its sheet, an
   await expect(page.getByText('CAM TIMOUT ERR')).toBeVisible()
   await page.getByRole('link', { name: /^الكامة/ }).click()
   await expect(page.getByRole('heading', { name: 'ترتيب الفحص للفني' })).toBeVisible()
+  // Guide pages are built before the API is up: the codes come with the page's next refresh.
   const codes = page.locator('#guide-codes')
+  await expect(async () => {
+    await page.reload()
+    await expect(codes).toBeVisible({ timeout: 2000 })
+  }).toPass({ timeout: 90_000, intervals: [2000, 5000, 10_000] })
   await codes.getByRole('link', { name: /33/ }).click()
   await expect(page).toHaveURL(/\/fault-codes\/artronic\/sahab\/33$/)
 })

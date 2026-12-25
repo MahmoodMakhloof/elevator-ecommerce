@@ -14,9 +14,9 @@ const API_URL =
 
 const REVALIDATE = 300; // reviewed codes change rarely; a review surfaces within 5 minutes
 
-async function apiGet<T>(path: string): Promise<T | null> {
+async function apiGet<T>(path: string, revalidate: number = REVALIDATE): Promise<T | null> {
   try {
-    const res = await fetch(`${API_URL}${path}`, { next: { revalidate: REVALIDATE }, headers: { Accept: "application/json" } });
+    const res = await fetch(`${API_URL}${path}`, { next: { revalidate }, headers: { Accept: "application/json" } });
     if (!res.ok) return null;
     return (await res.json()) as T;
   } catch {
@@ -81,7 +81,10 @@ export interface GuideCodesBoard {
   model: { slug: string; name: string; nameAr?: string | null; version: string | null };
   codes: FaultShape[];
 }
-/** The codes that lead to a maintenance guide, card by card. */
-export const fetchCodesByGuide = async (slug: string) => (await apiGet<{ boards: GuideCodesBoard[] }>(`/public/fault-codes/by-guide/${seg(slug)}`))?.boards ?? [];
+/**
+ * The codes that lead to a maintenance guide, card by card. The guide pages are built while the API may be
+ * down (a deploy), so they ask again after a minute instead of five.
+ */
+export const fetchCodesByGuide = async (slug: string) => (await apiGet<{ boards: GuideCodesBoard[] }>(`/public/fault-codes/by-guide/${seg(slug)}`, 60))?.boards ?? [];
 export const fetchFaultPaths = async () =>
   (await apiGet<Array<{ brand: string; model: string; code: string; updatedAt: string }>>("/public/fault-codes/paths")) ?? [];
