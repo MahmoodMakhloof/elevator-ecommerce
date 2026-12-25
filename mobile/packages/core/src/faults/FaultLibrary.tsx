@@ -21,6 +21,7 @@ import { ListSkeleton } from '../ui/Skeleton';
 import { Text } from '../ui/Text';
 import { toast } from '../ui/Toast';
 import { elevation, useTheme } from '../ui/theme';
+import { CardSheetView } from './CardSheet';
 import { SegmentDisplay, SegmentTile } from './SegmentDisplay';
 import { TOPICS, boardLabel, filterCodes, readShape, toggleBar, topicLabel, type FaultShape } from './reader';
 
@@ -62,10 +63,10 @@ export function FaultLibraryScreen({ initialQuery = '', onOpen }: { initialQuery
     () =>
       (res.data ?? [])
         .flatMap((brand) => brand.models.filter((m) => m.codes > 0).map((model) => ({ key: `${brand.slug}/${model.slug}`, brand, model })))
-        .sort((a, b) => b.model.codes - a.model.codes),
+        // The cards read by their shape first (the page opens on the first), then by how many codes they have.
+        .sort((a, b) => (b.model.shapes ?? 0) - (a.model.shapes ?? 0) || b.model.codes - a.model.codes),
     [res.data],
   );
-  // The card with the most codes opens first.
   const board = boards.find((b) => b.key === picked) ?? boards[0];
 
   if (res.loading) return <ListSkeleton rows={6} />;
@@ -126,6 +127,7 @@ function BoardCodes({
   const res = useApi((signal) => listFaultCodes(board.brand.slug, board.model.slug, signal), []);
   const codes = res.data ?? [];
   const list = filterCodes(codes, { q, topic, board: boardName(board) });
+  const shaped = codes.some((x) => x.segments);
   const topics = TOPICS.filter((x) => codes.some((x2) => x2.topic === x.id));
   const open = (x: FaultShape) => onOpen({ brand: board.brand.slug, model: board.model.slug, code: x.codeSlug });
 
@@ -134,7 +136,7 @@ function BoardCodes({
 
   return (
     <>
-      {codes.some((x) => x.segments) ? <Reader codes={codes} board={boardName(board)} onOpen={open} /> : null}
+      {shaped ? <Reader codes={codes} board={boardName(board)} onOpen={open} /> : null}
       <View
         style={styles.body}
         onLayout={(e) => {
@@ -175,7 +177,7 @@ function BoardCodes({
             accessibilityLabel={`${t('common.faults.code')} ${x.code}, ${meaning(x)}`}
             style={({ pressed }) => [styles.row, { backgroundColor: c.card, borderRadius: theme.radius.lg, opacity: pressed ? 0.85 : 1 }, elevation(1)]}
           >
-            {x.segments || note(x) ? <SegmentTile lit={x.segments ?? ''} flashing={!x.segments} label={x.segments ? t('common.faults.shapeOf', { code: x.code }) : note(x)} /> : null}
+            {shaped && (x.segments || note(x)) ? <SegmentTile lit={x.segments ?? ''} flashing={!x.segments} label={x.segments ? t('common.faults.shapeOf', { code: x.code }) : note(x)} /> : null}
             <View style={styles.flex}>
               <Text variant="heading" tabular>
                 {x.code}
@@ -195,6 +197,7 @@ function BoardCodes({
             {t('common.faults.noneHere')}
           </Text>
         ) : null}
+        <CardSheetView brand={board.brand.slug} model={board.model.slug} />
         {!single ? <OtherBoards q={q} except={board.key} onOpen={onOpen} /> : null}
         <MissingCode />
       </View>

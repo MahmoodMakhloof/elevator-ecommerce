@@ -20,6 +20,8 @@ import { GuideConceptDiagram } from './GuideConceptDiagram'
 import { GuideChecklist } from './GuideChecklist'
 import { GuideLocationMap } from './GuideLocationMap'
 import { GuideQuick } from './GuideQuick'
+import { VisitChecklist } from './VisitChecklist'
+import { VISIT_GUIDE_SLUG, techPath } from '@/content/guides/tech'
 import { hasGenericOwnerAction, quickOf } from '@/content/guides/quick'
 const CATEGORIES = CATEGORY_LABELS_AR
 
@@ -110,6 +112,7 @@ export function GuideArticle({ guide }: { guide: MaintenanceGuide }) {
       <div className="container mx-auto max-w-6xl px-5 pt-8 lg:px-8">
         <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_290px]">
           <article className="min-w-0 space-y-5">
+            {guide.slug === VISIT_GUIDE_SLUG && <VisitChecklist />}
             {quick && <GuideQuick guide={guide} />}
             {!genericOwner && (
             <section
@@ -156,7 +159,10 @@ export function GuideArticle({ guide }: { guide: MaintenanceGuide }) {
                 </p>
               </section>
             )}
-            <GuideConceptDiagram category={guide.category} />
+            {/* A general drawing: on a phone it only pushes the checks away. */}
+            <div className="hidden md:block">
+              <GuideConceptDiagram category={guide.category} />
+            </div>
             <section className="rounded-2xl border border-border bg-card p-4">
               <h2 className="mb-3 flex items-center gap-2 font-bold">
                 <BookOpen className="size-5 text-primary" />
@@ -229,6 +235,11 @@ export function GuideArticle({ guide }: { guide: MaintenanceGuide }) {
               <a href="#for-owner" className="block py-2 text-sm text-primary">
                 التصرف الآمن للعميل
               </a>
+              {techPath(guide.slug).length > 0 && (
+                <a href="#tech-path" className="block py-2 text-sm text-primary">
+                  ترتيب الفحص للفني
+                </a>
+              )}
               {guide.steps.map((s, i) => (
                 <a
                   key={s.key}

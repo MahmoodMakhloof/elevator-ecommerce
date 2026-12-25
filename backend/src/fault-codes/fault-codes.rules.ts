@@ -44,8 +44,8 @@ export function toSlug(raw: unknown, max: number = LIMITS.slug): string {
     .replace(/-+$/g, '');
 }
 
-/** Brand slugs the public API routes use for itself (public/fault-codes/search, /paths). */
-export const RESERVED_BRAND_SLUGS = new Set(['search', 'paths']);
+/** Brand slugs the public API routes use for itself (public/fault-codes/search, /paths, /by-guide). */
+export const RESERVED_BRAND_SLUGS = new Set(['search', 'paths', 'by-guide']);
 
 /** A code as typed on a display: trimmed, inner spaces collapsed, upper-case ("e 35" → "E 35"). */
 export function normalizeCode(raw: unknown): string {
@@ -183,6 +183,13 @@ export function codeSpellings(raw: unknown): string[] {
   if (!/^\d+$/.test(code)) return code ? [code, code.replace(/[ .-]/g, '')].filter((c, i, a) => a.indexOf(c) === i) : [];
   const bare = code.replace(/^0+(?=\d)/, '');
   return [...new Set([code, bare, bare.padStart(2, '0')])];
+}
+
+/** A code that stands for a run of numbers: «0-31» is the floor where the lift did not start (Vega). */
+export function codeCovers(code: string, said: unknown): boolean {
+  const range = /^(\d+)-(\d+)$/.exec(code);
+  const n = normalizeCode(said);
+  return !!range && /^\d+$/.test(n) && Number(n) >= Number(range[1]) && Number(n) <= Number(range[2]);
 }
 
 /** Words that name no board by themselves. */

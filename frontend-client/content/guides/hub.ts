@@ -3,9 +3,10 @@
 // Pure data and string helpers only: no React, DOM, Next or React Native.
 import type { GuideAudience, GuideCategory, GuideTopic, MaintenanceGuide } from './types'
 import { GUIDE_QUICK, GUIDE_SYNONYM_GROUPS } from './quick'
+import { GUIDE_TECH } from './tech'
 
 /** Symptoms people actually type, in the order they are most often searched. */
-export const GUIDE_SYMPTOMS: { key: string; labelAr: string; slug: string }[] = [
+export const GUIDE_SYMPTOMS: { key: string; labelAr: string; slug: string; to?: 'fault-codes' }[] = [
   { key: 'notMoving', labelAr: 'المصعد لا يتحرك', slug: 'المصعد-لا-يتحرك' },
   { key: 'doorWontClose', labelAr: 'الباب لا يُغلق', slug: 'أبواب-المصعد-لا-تغلق' },
   { key: 'stuckBetween', labelAr: 'متوقف بين الدورين', slug: 'المصعد-يقف-بين-الأدوار' },
@@ -14,7 +15,7 @@ export const GUIDE_SYMPTOMS: { key: string; labelAr: string; slug: string }[] = 
   { key: 'wrongLevel', labelAr: 'لا يقف على مستوى الدور', slug: 'حساسات-المصعد' },
   { key: 'buttons', labelAr: 'الأزرار لا تعمل', slug: 'لوحة-الطلبات' },
   { key: 'breakerTrips', labelAr: 'قاطع الكهرباء يفصل', slug: 'قاطع-التيار' },
-  { key: 'faultCode', labelAr: 'ظهر كود عطل', slug: 'الانفرتر' },
+  { key: 'faultCode', labelAr: 'ظهر كود عطل', slug: 'كارتة-التشغيل', to: 'fault-codes' },
 ]
 
 /** The entrapment guide («محتجز داخل المصعد الآن؟» banner on the hub). */
@@ -39,8 +40,8 @@ export const GUIDE_READING_PATHS: {
     key: 'technician',
     audienceAr: 'للفني المؤهل',
     titleAr: 'افحص بالدليل، لا بالتخمين.',
-    textAr: 'من قراءة المخطط إلى كود الخطأ: اربط العَرَض بالقياس قبل تغيير أي قطعة.',
-    slugs: ['دوائر-الجهد', 'كارتة-التشغيل', 'الانفرتر'],
+    textAr: 'من الكود إلى مكان العطل: ابدأ بدائرة الأمان، ثم الكارت، ثم الانفرتر، واختم بفحوص الزيارة.',
+    slugs: ['دائرة-الأمان', 'كارتة-التشغيل', 'الانفرتر', 'فحوص-زيارة-الصيانة'],
   },
 ]
 
@@ -70,7 +71,7 @@ export function splitGuideTitle(title: string): [string, string] {
 /** Everything a reader may type to find a guide: title, part name (EN), keywords, symptoms, the quick layer. */
 export function guideSearchText(g: MaintenanceGuide): string {
   const q = GUIDE_QUICK[g.slug]
-  return [g.titleAr, g.componentNameEn ?? '', ...g.keywords, ...g.symptoms, ...(q ? [...q.synonyms, q.oneLineAr, ...q.causes] : [])].join(' ')
+  return [g.titleAr, g.componentNameEn ?? '', ...g.keywords, ...g.symptoms, ...(q ? [...q.synonyms, q.oneLineAr, ...q.causes] : []), ...(GUIDE_TECH[g.slug] ?? [])].join(' ')
 }
 
 /**

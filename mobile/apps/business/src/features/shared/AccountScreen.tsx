@@ -140,6 +140,7 @@ export default function AccountScreen() {
   const help: Row[] = [
     { key: 'support', icon: 'chatbubbles-outline', title: t('shared.account.support'), subtitle: t('shared.account.supportHint'), onPress: () => router.push('/account/support') },
     { key: 'faults', icon: 'hardware-chip-outline', title: t('common.faults.title'), subtitle: t('shared.account.faultsHint'), onPress: () => router.push('/fault-codes') },
+    { key: 'guides', icon: 'book-outline', title: t('common.guides.title'), subtitle: t('shared.account.guidesHint'), onPress: () => router.push('/guides') },
     // «ما يمكنك فعله»: the account's features as short scenes, one tap away instead of half the screen.
     ...(showcaseMode ? [{ key: 'tour', icon: 'play' as IconName, title: t('common.motion.biz.title'), subtitle: t(`shared.account.tourHint.${showcaseMode}`), onPress: () => setTour(true) }] : []),
     { key: 'trust', icon: 'shield-checkmark-outline', title: t('common.trust.title'), onPress: () => router.push('/account/trust') },

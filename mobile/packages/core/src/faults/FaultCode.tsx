@@ -64,7 +64,10 @@ export function FaultCodeScreen({ brand, model, code, onOpen, onOpenGuide, actio
   const row = [...d.siblings, d as FaultShape].sort((a, b) => a.code.localeCompare(b.code, 'en', { numeric: true }));
   const at = row.findIndex((x) => x.codeSlug === d.codeSlug);
   const [prev, next] = [row[at - 1], row[at + 1]];
-  const seen = !!d.segments || !!note(d);
+  // On a card that writes its codes, a note («CAM TIMOUT ERR») is text, not a shape to draw.
+  const drawn = row.some((x) => x.segments);
+  const seen = drawn && (!!d.segments || !!note(d));
+  const path = steps.length ? null : guides.find((g) => g.checksAr?.length);
   const share = () => {
     const url = `${config.webUrl}/fault-codes/${[d.brand.slug, d.model.slug, d.codeSlug].map(encodeURIComponent).join('/')}`;
     void Share.share({ message: `${t('common.faults.codeOn', { code: d.code, board })}: ${meaning(d)}\n${url}` }).catch(() => undefined);
@@ -141,9 +144,26 @@ export function FaultCodeScreen({ brand, model, code, onOpen, onOpenGuide, actio
           </Section>
         ) : null}
 
+        {/* The card's catalogue gives no steps: the general order of checks of the first guide, named as such. */}
+        {path ? (
+          <Section title={t('common.faults.generalSteps', { guide: path.titleAr.split(':')[0] })}>
+            {warn}
+            {path.checksAr?.map((x, i) => (
+              <View key={x} style={styles.line}>
+                <Text variant="bodyStrong" tabular>
+                  {`${i + 1}.`}
+                </Text>
+                <Text variant="body" style={styles.flex}>
+                  {x}
+                </Text>
+              </View>
+            ))}
+          </Section>
+        ) : null}
+
         {guides.length ? (
           <Section title={t('common.faults.guides')}>
-            {steps.length ? null : warn}
+            {steps.length || path ? null : warn}
             <Card padded={false}>
               {guides.map((g, i) => (
                 <View key={g.slug}>
@@ -211,7 +231,7 @@ export function FaultCodeScreen({ brand, model, code, onOpen, onOpenGuide, actio
                     accessibilityLabel={`${t('common.faults.code')} ${x.code}, ${meaning(x)}`}
                     style={({ pressed }) => [styles.tile, { opacity: pressed ? 0.7 : 1 }]}
                   >
-                    {x.segments || note(x) ? <SegmentTile lit={x.segments ?? ''} flashing={!x.segments} label={x.segments ? t('common.faults.shapeOf', { code: x.code }) : note(x)} /> : null}
+                    {drawn && (x.segments || note(x)) ? <SegmentTile lit={x.segments ?? ''} flashing={!x.segments} label={x.segments ? t('common.faults.shapeOf', { code: x.code }) : note(x)} /> : null}
                     <Text variant="label" tabular>
                       {x.code}
                     </Text>

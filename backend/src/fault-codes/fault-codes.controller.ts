@@ -78,6 +78,13 @@ export class PublicFaultCodesController {
   }
 
   @Public()
+  @Get('by-guide/:slug')
+  @ApiOperation({ summary: 'Codes that point to a maintenance guide, grouped by card' })
+  byGuide(@Param('slug') slug: string) {
+    return this.svc.publicByGuide(slug);
+  }
+
+  @Public()
   @Get(':brand')
   brand(@Param('brand') brand: string) {
     return this.svc.publicBrand(brand);

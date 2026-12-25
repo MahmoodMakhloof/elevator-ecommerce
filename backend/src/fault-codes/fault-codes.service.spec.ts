@@ -164,13 +164,15 @@ describe('FaultCodesService — what the assistant may say (lookUp)', () => {
   };
   const make = (rows: unknown[] = [row]) => {
     const findMany = jest.fn().mockResolvedValue(rows);
-    return { findMany, s: svc({ faultCode: { findMany }, faultCodeBrand: { findMany: jest.fn().mockResolvedValue([kas]) } }) };
+    // The runs of numbers («0-31») are read apart: not what these tests count.
+    const read = (args: any) => (args.distinct ? Promise.resolve([{ code: '0-31' }]) : findMany(args));
+    return { findMany, s: svc({ faultCode: { findMany: read }, faultCodeBrand: { findMany: jest.fn().mockResolvedValue([kas]) }, faultCodeModel: { findMany: jest.fn().mockResolvedValue([]) } }) };
   };
 
   it('reads reviewed codes only, by code or by the lit bars', async () => {
     const { s, findMany } = make();
     const r = await s.lookUp({ code: '16', text: 'كارت كاس كود 16' });
-    expect(findMany.mock.calls[0][0].where).toEqual({ status: 'REVIEWED', OR: [{ code: { in: ['16'] } }] });
+    expect(findMany.mock.calls[0][0].where).toEqual({ status: 'REVIEWED', OR: [{ code: { in: ['16', '0-31'] } }] });
     expect(r).toMatchObject({ board: 'NAMED', codes: [{ code: '16', board: 'كارت كاس KAS', meaningAr: 'معنى تجريبي', display: 'bars A G', path: '/fault-codes/kas/control-card/16' }] });
     await s.lookUp({ segments: 'g a' });
     expect(findMany.mock.calls[1][0].where.OR).toEqual([{ segments: 'AG' }]);
@@ -189,9 +191,15 @@ describe('FaultCodesService — what the assistant may say (lookUp)', () => {
   it('the brand’s name is no part of the code; a floor number that comes and goes is a code with a note', async () => {
     const { s, findMany } = make();
     for (const code of ['KAS 16', 'KAS16', 'kas-16']) await s.lookUp({ code });
-    expect(findMany.mock.calls.map((c) => c[0].where.OR)).toEqual([[{ code: { in: ['16'] } }], [{ code: { in: ['16'] } }], [{ code: { in: ['16'] } }]]);
+    expect(findMany.mock.calls.map((c) => c[0].where.OR)).toEqual([[{ code: { in: ['16', '0-31'] } }], [{ code: { in: ['16', '0-31'] } }], [{ code: { in: ['16', '0-31'] } }]]);
     await s.lookUp({ code: '', moving: true });
-    expect(findMany.mock.calls[3][0].where.OR).toEqual([{ segments: null, displayNoteAr: { not: null } }]);
+    expect(findMany.mock.calls[3][0].where.OR).toEqual([{ segments: null, displayNoteAr: { contains: 'رقم الدور' } }]);
+  });
+
+  it('a code outside every run is only itself', async () => {
+    const { s, findMany } = make();
+    await s.lookUp({ code: '81' });
+    expect(findMany.mock.calls[0][0].where.OR).toEqual([{ code: { in: ['81'] } }]);
   });
 
   it('asks the database for nothing when there is no code and no shape', async () => {

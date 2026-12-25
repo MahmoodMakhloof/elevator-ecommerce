@@ -32,7 +32,7 @@ export interface FaultBrandSummary {
   nameAr: string | null;
   kind: "CONTROL" | "INVERTER" | string;
   codes: number;
-  models: Array<{ slug: string; name: string; nameAr?: string | null; version: string | null; codes: number }>;
+  models: Array<{ slug: string; name: string; nameAr?: string | null; version: string | null; codes: number; /** Codes shown as lit bars. */ shapes?: number }>;
 }
 
 export interface FaultModelPage {
@@ -55,7 +55,7 @@ export interface FaultCodePage extends FaultShape {
   model: { slug: string; name: string; nameAr?: string | null; version: string | null };
   brand: { slug: string; name: string; nameAr: string | null; kind: string };
   /** Reviewed maintenance guides on the part the code names. */
-  guides?: Array<{ slug: string; titleAr: string; summaryAr: string }>;
+  guides?: Array<{ slug: string; titleAr: string; summaryAr: string; checksAr?: string[] }>;
   relatedItems: Array<{ id: string; slug: string | null; name: string; nameAr: string | null; categoryId: string }>;
   relatedCategories: Array<{ id: string; slug: string; name: string; nameAr: string | null }>;
   siblings: FaultShape[];
@@ -76,5 +76,12 @@ export const fetchFaultCode = (brand: string, model: string, code: string) =>
   apiGet<FaultCodePage>(`/public/fault-codes/${seg(brand)}/${seg(model)}/${seg(code)}`);
 export const fetchFaultSearch = async (q: string) =>
   (await apiGet<{ q: string; results: FaultSearchHit[] }>(`/public/fault-codes/search?q=${encodeURIComponent(q)}`))?.results ?? [];
+export interface GuideCodesBoard {
+  brand: { slug: string; name: string; nameAr: string | null };
+  model: { slug: string; name: string; nameAr?: string | null; version: string | null };
+  codes: FaultShape[];
+}
+/** The codes that lead to a maintenance guide, card by card. */
+export const fetchCodesByGuide = async (slug: string) => (await apiGet<{ boards: GuideCodesBoard[] }>(`/public/fault-codes/by-guide/${seg(slug)}`))?.boards ?? [];
 export const fetchFaultPaths = async () =>
   (await apiGet<Array<{ brand: string; model: string; code: string; updatedAt: string }>>("/public/fault-codes/paths")) ?? [];

@@ -111,9 +111,15 @@ export function filterCodes<T extends FaultShape>(codes: readonly T[], by: { q?:
   return kept.length ? matching(inTopic, kept) : inTopic;
 }
 
+/** «5» is inside the code «0-31», which stands for a run of numbers (the floor of a missed start). */
+function inRun(code: string, n: string): boolean {
+  const run = /^(\d+)-(\d+)$/.exec(code);
+  return !!run && Number(n) >= Number(run[1]) && Number(n) <= Number(run[2]);
+}
+
 function matching<T extends FaultShape>(codes: readonly T[], words: string[]): T[] {
   const isNumber = (w: string) => /^\d+$/.test(w);
-  const same = (c: T, w: string) => isNumber(c.code) && Number(c.code) === Number(w);
+  const same = (c: T, w: string) => (isNumber(c.code) && Number(c.code) === Number(w)) || inRun(c.code, w);
   if (words.length === 1 && isNumber(words[0])) {
     // «4» is «04»; while typing «1», the codes that start with it stay in view after it.
     const exact = codes.filter((c) => same(c, words[0]));

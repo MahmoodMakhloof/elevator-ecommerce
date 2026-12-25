@@ -1,9 +1,10 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { ArrowLeft, PhoneCall, ShieldCheck, Users, Wrench } from 'lucide-react'
+import { ArrowLeft, ClipboardCheck, Cpu, PhoneCall, ShieldCheck, Users, Wrench } from 'lucide-react'
 import { ALL_GUIDES, guideBySlug } from '@/content/guides'
 import { GUIDE_ZONES, type GuideZone } from '@/content/guides/types'
 import { GUIDE_ENTRAPMENT_SLUG, GUIDE_READING_PATHS, GUIDE_SYMPTOMS } from '@/content/guides/hub'
+import { SAFETY_GUIDE_SLUG, VISIT_GUIDE_SLUG } from '@/content/guides/tech'
 import { GuideHubGrid } from '@/components/guides/GuideHubGrid'
 import { GuideExplorer } from '@/components/guides/GuideExplorer'
 import { GuideHubProvider } from '@/components/guides/GuideHubState'
@@ -32,7 +33,13 @@ export const metadata: Metadata = {
 }
 
 // Symptom chips and reading paths are shared with the customer app (packages/guides/hub.ts).
-const SYMPTOMS: [string, string][] = GUIDE_SYMPTOMS.map((s) => [s.labelAr, s.slug])
+const SYMPTOMS: [string, string][] = GUIDE_SYMPTOMS.map((s) => [s.labelAr, s.to ? `/${s.to}` : guideHref(s.slug)])
+// A technician's three doors: the code on the card, the safety chain, the visit.
+const TECH_TOOLS = [
+  { icon: Cpu, title: 'أكواد الأعطال', text: 'اقرأ الكود الظاهر على الكارت، واعرف من أين تبدأ.', href: '/fault-codes' },
+  { icon: ShieldCheck, title: 'دائرة الأمان', text: 'استوب، ثم شوكة، ثم كالون: أين الفصل؟', href: guideHref(SAFETY_GUIDE_SLUG) },
+  { icon: ClipboardCheck, title: 'فحوص زيارة الصيانة', text: 'قائمة مرتبة من غرفة الماكينة إلى الحفرة.', href: guideHref(VISIT_GUIDE_SLUG) },
+]
 const PATH_ICONS = { owner: Users, technician: Wrench } as const
 const PATHS = GUIDE_READING_PATHS.map((p) => ({
   icon: PATH_ICONS[p.key],
@@ -94,10 +101,10 @@ export default function GuidesHubPage() {
                   أو ابدأ من الأعطال الشائعة:
                 </p>
                 <ul className="flex flex-wrap gap-2">
-                  {SYMPTOMS.map(([label, slug]) => (
-                    <li key={slug}>
+                  {SYMPTOMS.map(([label, href]) => (
+                    <li key={label}>
                       <Link
-                        href={guideHref(slug)}
+                        href={href}
                         className="inline-flex items-center rounded-md border border-scrim-foreground/20 px-4 py-2 text-sm transition-colors hover:border-electric hover:text-electric focus-visible:outline-2 focus-visible:outline-electric"
                       >
                         {label}
@@ -139,6 +146,27 @@ export default function GuidesHubPage() {
             </Link>
           </aside>
 
+          <section aria-labelledby="tech-tools">
+            <h2 id="tech-tools" className="text-2xl font-bold tracking-tight md:text-3xl">
+              أدوات الفني
+            </h2>
+            <ul className="mt-5 grid gap-3 md:grid-cols-3">
+              {TECH_TOOLS.map((x) => (
+                <li key={x.href}>
+                  <Link href={x.href} className="focus-ring flex h-full items-start gap-4 rounded-xl border border-border bg-card p-4 hover:border-primary/50">
+                    <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-accent text-primary">
+                      <x.icon className="size-5" />
+                    </span>
+                    <span>
+                      <span className="block font-bold">{x.title}</span>
+                      <span className="mt-1 block text-sm leading-6 text-muted-foreground">{x.text}</span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+
           <GuideHubGrid guides={hubGuides} />
 
           <section aria-labelledby="paths-title">
@@ -149,7 +177,7 @@ export default function GuidesHubPage() {
               مسارات قراءة مقترحة
             </h2>
             <p className="mt-2 max-w-2xl leading-7 text-muted-foreground">
-              ثلاثة أدلة بالترتيب، كل واحد يمهّد للي بعده.
+              أدلة بالترتيب، كل دليل يمهّد لما بعده.
             </p>
             <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-2">
               {PATHS.map((path) => {

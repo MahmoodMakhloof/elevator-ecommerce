@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { CardSheet } from "@/components/fault-codes/CardSheet";
 import { FaultReader } from "@/components/fault-codes/FaultReader";
 import { FaultEmpty, FaultLearnMore, FaultMissing, FaultSearchForm, FaultShell, SectionTitle, withLang } from "@/components/fault-codes/FaultUi";
 import { HubGuide } from "@/components/seo/HubGuide";
@@ -34,8 +35,8 @@ export default async function FaultCodesHome({ searchParams }: { searchParams: S
   const q = String(sp.q ?? "").trim().slice(0, 60);
   const brands = await fetchFaultBrands();
   const boards = brands.flatMap((brand) => brand.models.map((model) => ({ brand, model })));
-  // The card with the most codes opens here; the others have the same page of their own.
-  const main = [...boards].sort((a, b) => b.model.codes - a.model.codes)[0];
+  // The card read by its lit bars opens here; the others have the same page of their own.
+  const main = [...boards].sort((a, b) => (b.model.shapes ?? 0) - (a.model.shapes ?? 0) || b.model.codes - a.model.codes)[0];
   const many = boards.length > 1;
   const [board, hits] = await Promise.all([
     main ? fetchFaultModel(main.brand.slug, main.model.slug) : null,
@@ -101,6 +102,7 @@ export default async function FaultCodesHome({ searchParams }: { searchParams: S
             initialQuery={many ? "" : q}
             note={many ? t.boardNote : t.onlyBoard(boardLabel(main, lang))}
           />
+          {lang === "ar" ? <CardSheet brand={main.brand.slug} model={main.model.slug} board={boardLabel(main, lang)} /> : null}
           <FaultMissing lang={lang} />
         </>
       ) : (
