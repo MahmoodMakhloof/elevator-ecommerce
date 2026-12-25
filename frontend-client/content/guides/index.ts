@@ -15,6 +15,7 @@ import { inverter } from './inverter.data'
 import { motor } from './motor.data'
 import { callBox } from './call-box.data'
 import { sensors } from './sensors.data'
+import { safetyChain } from './safety-chain.data'
 // Mechanical
 import { brake } from './brake.data'
 import { gearbox } from './gearbox.data'
@@ -26,6 +27,7 @@ import { doors } from './doors.data'
 import { voltageCircuits } from './voltage-circuits.data'
 import { userGuidelines } from './user-guidelines.data'
 import { maintenanceRequirements } from './maintenance-requirements.data'
+import { visitChecklist } from './visit-checklist.data'
 // Symptom (SEO routing)
 import { symNotMoving } from './sym-not-moving.data'
 import { symLoudNoise } from './sym-loud-noise.data'
@@ -36,11 +38,11 @@ import { symStopsBetween } from './sym-stops-between.data'
 export const ALL_GUIDES: MaintenanceGuide[] = [
   // electrical
   overload, contactor, controlCard, bridge, transformer, breaker,
-  phaseSequence, relay, inverter, motor, callBox, sensors,
+  phaseSequence, relay, inverter, motor, callBox, sensors, safetyChain,
   // mechanical
   brake, gearbox, governor, cam, doorLock, doors,
   // foundational
-  voltageCircuits, userGuidelines, maintenanceRequirements,
+  voltageCircuits, userGuidelines, maintenanceRequirements, visitChecklist,
   // symptom
   symNotMoving, symLoudNoise, symDoors, symVibration, symStopsBetween,
 ]

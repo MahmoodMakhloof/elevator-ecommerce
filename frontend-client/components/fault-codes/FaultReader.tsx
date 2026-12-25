@@ -201,7 +201,7 @@ export function FaultReader({
             {list.map((c) => (
               <li key={c.codeSlug}>
                 <Link href={href(c)} className="focus-ring flex h-full items-center gap-4 rounded-lg border border-border bg-card p-3 hover:border-action/50">
-                  {c.segments || note(c) ? <SegmentTile lit={c.segments ?? ""} flashing={!c.segments} label={c.segments ? t.shapeOf(c.code) : (note(c) ?? "")} /> : null}
+                  {shaped && (c.segments || note(c)) ? <SegmentTile lit={c.segments ?? ""} flashing={!c.segments} label={c.segments ? t.shapeOf(c.code) : (note(c) ?? "")} /> : null}
                   <span className="min-w-0">
                     <span className="block text-lg font-bold tabular-nums">{c.code}</span>
                     <span className="block text-[15px] leading-relaxed">{meaning(c)}</span>

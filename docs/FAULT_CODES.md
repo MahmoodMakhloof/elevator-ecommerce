@@ -23,8 +23,10 @@ Number, words and groups work too.
 - **Never generate or "fill in" code meanings with AI**, and never paste tables found online. A code
   without causes or steps stays without them; the page links to reviewed maintenance guides instead.
   Test fixtures are deliberately fake (`TEST-BRAND`, `X-00`).
-- The repo ships one card's codes, from the maker's own poster (below). Any other card is added from
-  the admin panel, or by a migration of the same kind when the owner supplies its source.
+- The meaning of a code is the catalogue's. Causes and check steps use only what the catalogue says about the
+  code's inputs, settings and monitoring; Montra puts them in order, and the source note says so.
+- The repo ships four cards (below), each from a catalogue the owner supplied. Any other card is added the
+  same way («Adding a card»), or from the admin panel.
 
 ## The first card: KAS (migration `20261224200500_kas_fault_codes`)
 
@@ -35,11 +37,29 @@ the 26; code 02 is a floor number that appears and disappears, so it has a note 
 `backend/src/fault-codes/kas-codes.spec.ts` keeps every shape, meaning and guide as loaded. The poster
 does not say which KAS models it covers: if some differ, add them as models of their own.
 
+## The cards of 2026-12-25 (`backend/fault-cards/*.json`)
+
+| Card | Codes | Source | Notes |
+| --- | --- | --- | --- |
+| KAS 2020 (كارت كاس 2020) | 26, 25 shapes | Egytronix catalogue «كارت كاس 2020» | Same shapes as the poster; **13, 15 and 24 mean something else**, so it is a model of its own. |
+| Vega VEG2000 (فيجا) | 55 | VEG2000 manual, V4.3.115K | `0-31` is one code: the floor where the lift did not start. A search for «5» finds it (`codeCovers`, `inRun`). |
+| ArtroNIC Sahab (كارت حسين) | 8 | Sahab catalogue, p. 23 | Known in the market as «حسين». The screen text is the display note. |
+
+**Card sheets** («بطاقة الكارت», `packages/fault-reader/cards.ts`): inputs, reading and clearing the log, and the
+settings the codes speak of, under the codes on the site and in both apps. No passwords.
+
+## Codes and guides
+
+Each code names up to 4 guides, and each guide lists the codes that lead to it, card by card
+(`GET /public/fault-codes/by-guide/:slug`). A code whose catalogue gives no steps shows the order of checks of its
+first guide, named as such. The order of checks («ترتيب الفحص للفني») and the visit checklist are
+`packages/guides/tech.ts`; the guide screens are shared by both apps (`mobile/packages/core/src/guides`).
+
 ## Data (migrations `20261209950000_fault_codes` and `20261224200000_fault_code_display`, additive)
 
 | Model | Notes |
 | --- | --- |
-| `FaultCodeBrand` | `slug` (unique), `name`, `nameAr`, `kind` CONTROL / INVERTER. Slugs `search` and `paths` are reserved. |
+| `FaultCodeBrand` | `slug` (unique), `name`, `nameAr`, `kind` CONTROL / INVERTER. Slugs `search`, `paths` and `by-guide` are reserved. |
 | `FaultCodeModel` | `brandId`, `slug` (unique per brand; the version is part of it), `name`, `nameAr` (the card as people call it, «كارت كاس»), `version`. |
 | `FaultCode` | `code` (upper-case, as on the display), `codeSlug` (URL), meaning ar/en, `causes*` / `checkSteps*` (JSON string arrays), `relatedItemIds` / `relatedCategoryIds` (catalog ids), `segments`, `displayNoteAr/En`, `topic`, `guideSlugs` (below), `sourceType`, `sourceNote` (required), `sourceUrl`, `status`, reviewer and editor ids. Unique per (model, code) and (model, codeSlug). |
 
@@ -91,7 +111,7 @@ created. Every imported code is a **draft**. Up to 2000 codes per file; the work
   drawing (`packages/fault-reader/SegmentDisplay.tsx`). Every bar has a touch area of at least 44 px.
 - **Admin** `/dashboard/fault-codes` (nav: محتوى الموقع → أكواد الأعطال): review queue, all codes, brands
   and models, Excel import with preview. A code's shape is drawn by pressing the bars.
-- **Website**: `/fault-codes` opens the card with the most codes (`components/fault-codes/FaultReader.tsx`:
+- **Website**: `/fault-codes` opens the card with the most shapes (`components/fault-codes/FaultReader.tsx`:
   the display, the codes that share the pressed bars, the list with search and groups), with the other
   cards above it when there are more; `/fault-codes/<brand>`, `/fault-codes/<brand>/<model>`,
   `/fault-codes/<brand>/<model>/<code>` (shape, meaning, guides, parts, source, previous / next, share).
@@ -108,7 +128,7 @@ created. Every imported code is a **draft**. Up to 2000 codes per file; the work
 - **Both apps** (`mobile/packages/core/src/faults`): the same reader, list and code page. In the customer
   app (home, «دليل الصيانة», the parts search) the code page has «اطلب القطعة», opening `/request/new` with
   `from=fault`, and «اطلب فنيًا». In the business app (حسابي → أكواد الأعطال) a trader reads what the code a
-  customer sent means; it has no request buttons, and the guides open on the site.
+  customer sent means; it has no request buttons, and the guides open in the app.
 - **Assistant** (site, apps, WhatsApp): `backend/src/chat/agent/fault-request.ts` finds the code in a message
   («كارت كاس كود 16», «fault OC», «رقم الدور بيظهر ويختفي», or the card named after «كارتك نوعه إيه؟»). When the
   message is only about the code, `fault-reply.ts` answers with the library's own words and its page, with no
@@ -125,3 +145,8 @@ created. Every imported code is a **draft**. Up to 2000 codes per file; the work
    with a verified technician), preview, then save. Everything lands in the review queue.
 3. A second person checks each draft against the source and presses «تمت المراجعة». Only then the
    page, the sitemap entry and the app result appear.
+
+**From a catalogue the owner sends** (the usual way): write `backend/fault-cards/<card>.json` (copy one that is
+there), run `node scripts/fault-card-migration.mjs` to get its migration, add its sheet to
+`packages/fault-reader/cards.ts`, then `node scripts/sync-shared.mjs`. `fault-cards.spec.ts` checks every rule of
+this page for the new file. A migration that has run is never edited: correct a published code in the admin panel.

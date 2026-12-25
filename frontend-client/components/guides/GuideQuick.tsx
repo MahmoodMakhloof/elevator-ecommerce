@@ -14,6 +14,7 @@ import type { MaintenanceGuide } from '@/content/guides/types'
 import { GUIDE_TOPIC_LABELS_AR } from '@/content/guides/types'
 import { GUIDE_ENTRAPMENT_SLUG, guideAudience, guideTopic, splitGuideTitle } from '@/content/guides/hub'
 import { quickOf } from '@/content/guides/quick'
+import { GuideCodes, TechPath } from './GuideTech'
 import { offerRequestHref } from '@/lib/services/offer-request'
 
 const AUDIENCE_AR = { owner: 'للمالك', technician: 'للفني', both: 'للمالك والفني' } as const
@@ -121,6 +122,9 @@ export function GuideQuick({ guide }: { guide: MaintenanceGuide }) {
           </ol>
         </div>
       )}
+
+      <TechPath slug={guide.slug} />
+      <GuideCodes slug={guide.slug} />
 
       {referenceOnly ? (
         <p className="text-sm text-muted-foreground">

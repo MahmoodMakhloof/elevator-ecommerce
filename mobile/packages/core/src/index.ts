@@ -165,6 +165,7 @@ export * from './marketChat';
 export * from './charges';
 // FAULT CODES: the display reader, the list and the code page (both apps)
 export * from './faults';
+export * from './guides';
 export { pickDocuments, uploadDocument, guessMime, type PickedDocument, type PickDocumentsOptions, type PickDocumentsResult } from './media/documents';
 export { StorageKeys, getItem, setItem, getJson, setJson } from './storage';
 export { captureAppAttribution, appAttributionPayload, parseAppFirstTouch, type AppFirstTouch } from './attribution';

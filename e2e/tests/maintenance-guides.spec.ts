@@ -5,7 +5,7 @@ import {
   quickOf,
 } from '../../frontend-client/content/guides/quick'
 
-test('all 26 guide URLs render reviewed content and article metadata', async ({
+test('every guide URL render reviewed content and article metadata', async ({
   request,
 }) => {
   for (const guide of ALL_GUIDES) {
@@ -45,13 +45,21 @@ test('Arabic search, filters, empty state and article checklist work', async ({
   await library
     .getByRole('button', { name: /^الكهرباء والتحكم/ })
     .click()
-  await expect(library.locator('h4')).toHaveCount(12)
+  await expect(library.locator('h4')).toHaveCount(13)
   await library.getByLabel('ابحث في أدلة الصيانة').fill('الاوفرلود')
   await library.getByRole('link').click()
   await expect(page.locator('h1')).toContainText('الأوفرلود')
   await page.getByRole('checkbox').first().check()
   await expect(page.getByText('1 من 5 بنود تمت مراجعتها')).toBeVisible()
   await expect(page.locator('#guide-sources a')).toHaveCount(2)
+})
+
+test('the visit checklist is ticked place by place', async ({ page }) => {
+  await page.goto('/guides')
+  await page.getByRole('link', { name: /^فحوص زيارة الصيانة/ }).first().click()
+  const visit = page.locator('#visit')
+  await visit.getByRole('checkbox').first().check()
+  await expect(visit.getByText('1 من 3')).toBeVisible()
 })
 
 test('each guide shows a location diagram for its own zone', async ({

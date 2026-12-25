@@ -58,12 +58,12 @@ const MANIFEST = [
   },
   {
     // Maintenance guides («دليل الصيانة»): pure TS data + hub helpers. The web keeps
-    // importing @/content/guides; the customer app renders them natively.
+    // importing @/content/guides; both apps render them natively (core).
     src: "packages/guides",
     targets: [
       { to: "frontend-client/content/guides" },
       {
-        to: "mobile/apps/customer/src/features/guides/content",
+        to: "mobile/packages/core/src/guides/content",
         banner: "// i18n-ignore-file: guide content is Arabic reference data (packages/guides), not UI copy.",
       },
     ],
@@ -77,6 +77,17 @@ const MANIFEST = [
       {
         to: "mobile/packages/core/src/faults/reader.ts",
         banner: "// i18n-ignore-file: names of the bars and groups are reference data (packages/fault-reader), not UI copy.",
+      },
+    ],
+  },
+  {
+    // «بطاقة الكارت»: reading, settings and terminals of each card, beside its codes.
+    src: "packages/fault-reader/cards.ts",
+    targets: [
+      { to: "frontend-client/lib/fault-codes/cards.ts" },
+      {
+        to: "mobile/packages/core/src/faults/cards.ts",
+        banner: "// i18n-ignore-file: facts from the makers' catalogues, Arabic reference data (packages/fault-reader), not UI copy.",
       },
     ],
   },

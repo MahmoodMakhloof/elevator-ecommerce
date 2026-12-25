@@ -1,0 +1,35 @@
+-- 8 fault codes of ArtroNIC Sahab. GENERATED from backend/fault-cards by scripts/fault-card-migration.mjs.
+-- Only adds rows, and only where they do not exist: an admin's own work is never touched.
+
+INSERT INTO `fault_code_brands` (`id`, `slug`, `name`, `nameAr`, `kind`, `createdAt`, `updatedAt`)
+SELECT UUID(), 'artronic', 'ArtroNIC', 'أرترونيك (حسين)', 'CONTROL', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3) FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM (SELECT `slug` FROM `fault_code_brands`) `b` WHERE `b`.`slug` = 'artronic');
+
+INSERT INTO `fault_code_models` (`id`, `brandId`, `slug`, `name`, `nameAr`, `version`, `createdAt`, `updatedAt`)
+SELECT UUID(), `b`.`id`, 'sahab', 'Sahab', 'كارت حسين (سحاب)', NULL, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)
+FROM `fault_code_brands` `b`
+WHERE `b`.`slug` = 'artronic'
+  AND NOT EXISTS (SELECT 1 FROM (SELECT `brandId`, `slug` FROM `fault_code_models`) `m` WHERE `m`.`brandId` = `b`.`id` AND `m`.`slug` = 'sahab');
+
+INSERT INTO `fault_codes`
+    (`id`, `modelId`, `code`, `codeSlug`, `meaningAr`, `meaningEn`, `segments`, `displayNoteAr`, `displayNoteEn`, `topic`, `guideSlugs`, `relatedCategoryIds`,
+     `causesAr`, `checkStepsAr`, `sourceType`, `sourceNote`, `status`, `reviewedAt`, `createdById`, `createdAt`, `updatedAt`)
+SELECT UUID(), `m`.`id`, `c`.`code`, `c`.`slug`, `c`.`ar`, `c`.`en`, `c`.`seg`, `c`.`noteAr`, `c`.`noteEn`, `c`.`topic`, CAST(`c`.`guides` AS JSON),
+    (SELECT JSON_ARRAYAGG(`k`.`id`) FROM `categories` `k` WHERE FIND_IN_SET(`k`.`slug` COLLATE utf8mb4_unicode_ci, `c`.`cats` COLLATE utf8mb4_unicode_ci) > 0),
+    CAST(`c`.`causes` AS JSON), CAST(`c`.`steps` AS JSON), 'MANUFACTURER_MANUAL', `c`.`source`, 'REVIEWED', CURRENT_TIMESTAMP(3), 'seed:artronic-sahab', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)
+FROM (
+    SELECT '31' AS `code`, '31' AS `slug`, 'دوائر الأمان مفتوحة' AS `ar`, 'Safety circuits open' AS `en`, NULL AS `seg`, 'على شاشة الكارت: OPEN SAFETY ERR' AS `noteAr`, 'On the card screen: OPEN SAFETY ERR' AS `noteEn`, 'SAFETY' AS `topic`, '["دائرة-الأمان","أقفال-الأبواب"]' AS `guides`, 'door-locks-and-cams,safety-components' AS `cats`, '["استوب أو شوكة أو كالون مفتوح"]' AS `causes`, '["دائرة هذا الكارت تمر بالاستوبات أولًا، ثم الشوك، ثم الكوالين.","ابدأ من أول نقطة لا يصل إليها جهد الدائرة، فهي مكان الفصل.","بعد الزمن المضبوط في الخطوة 09 تسقط الطلبات. هذا الزمن لا يعالج العطل."]' AS `steps`, 'كتالوج كارت «سحاب» من ArtroNIC، جدول الأعطال صفحة 23 وجدول البرمجة صفحة 13. خطوات الفحص مرتبة من فريق مونترا بناءً على شرح الكتالوج.' AS `source`
+    UNION ALL SELECT '32', '32', 'استوب الكابينة مفتوح', 'Cabin stop open', NULL, 'على شاشة الكارت: OPEN STOP CABIN', 'On the card screen: OPEN STOP CABIN', 'SAFETY', '["دائرة-الأمان","المصعد-لا-يتحرك"]', 'cabin-accessories,call-stations-and-cops', '["زر أو مفتاح الاستوب في الكابينة مضغوط","سلك الاستوب مقطوع في الكابل المتحرك"]', '["راجع زر الاستوب داخل الكابينة ومفتاح الاستوب فوقها.","تأكد أنه لا يوجد فني يعمل قبل إعادته.","إذا كان سليمًا، راجع سلكه في الكابل المتحرك."]', 'كتالوج كارت «سحاب» من ArtroNIC، جدول الأعطال صفحة 23 وجدول البرمجة صفحة 13. خطوات الفحص مرتبة من فريق مونترا بناءً على شرح الكتالوج.'
+    UNION ALL SELECT '33', '33', 'الكالون مفتوح بعد أن شدّت الكامة', 'Door lock still open after the cam pulled', NULL, 'على شاشة الكارت: CAM TIMOUT ERR', 'On the card screen: CAM TIMOUT ERR', 'SAFETY', '["الكامة","أقفال-الأبواب"]', 'door-locks-and-cams', '["الكامة لم تشد الكالون بالكامل","كونتاكت الكالون لا يوصل","زمن الكامة قصير"]', '["سجّل الدور الذي يظهر عنده العطل: دور واحد يعني كالون هذا الدور، وكل الأدوار تعني الكامة.","راقب حركة الكامة وبكرة الكالون.","راجع زمن الكامة في الخطوة 05 (ضبط المصنع 7 ثوانٍ)."]', 'كتالوج كارت «سحاب» من ArtroNIC، جدول الأعطال صفحة 23 وجدول البرمجة صفحة 13. خطوات الفحص مرتبة من فريق مونترا بناءً على شرح الكتالوج.'
+    UNION ALL SELECT '34', '34', 'نهايتا الاتجاهين (فوق وتحت) مفصولتان', 'Up and down limits both open', NULL, 'على شاشة الكارت: OPEN UP/DN ERR', 'On the card screen: OPEN UP/DN ERR', 'TRAVEL', '["حساسات-المصعد","دائرة-الأمان"]', 'limit-switches', '["السلك المشترك للنهايتين مقطوع","النهايتان مفتوحتان معًا"]', '["لا يمكن أن تكون الكابينة عند النهايتين معًا، فابدأ بالسلك المشترك.","افحص كل نهاية وحدها بعد ذلك."]', 'كتالوج كارت «سحاب» من ArtroNIC، جدول الأعطال صفحة 23 وجدول البرمجة صفحة 13. خطوات الفحص مرتبة من فريق مونترا بناءً على شرح الكتالوج.'
+    UNION ALL SELECT '35', '35', 'انقضى زمن البطيء قبل الوقوف', 'Slow-speed time exceeded', NULL, 'على شاشة الكارت: SLW TIMOUT ERR', 'On the card screen: SLW TIMOUT ERR', 'TRAVEL', '["حساسات-المصعد"]', 'magnetic-switches', '["مغناطيس الوقوف لا يعطي إشارة","زمن البطيء أقصر من المسافة"]', '["الكتالوج يوصي باختبار مغناطيس الوقوف أولًا.","راجع شريحة الوقوف ومسافتها في الدور الذي حدث عنده العطل.","راجع زمن البطيء في الخطوة 07 (ضبط المصنع 7 ثوانٍ)."]', 'كتالوج كارت «سحاب» من ArtroNIC، جدول الأعطال صفحة 23 وجدول البرمجة صفحة 13. خطوات الفحص مرتبة من فريق مونترا بناءً على شرح الكتالوج.'
+    UNION ALL SELECT '36', '36', 'انقضى زمن السريع بدون إشارة من السليكتور', 'Fast-speed time exceeded', NULL, 'على شاشة الكارت: FST TIMOUT ERR', 'On the card screen: FST TIMOUT ERR', 'TRAVEL', '["حساسات-المصعد"]', 'magnetic-switches', '["السليكتور لا يعدّ الأدوار","زمن السريع أقصر من المسافة","الكابينة لا تتحرك"]', '["الكتالوج يوصي باختبار السليكتور أولًا.","تأكد أن الكابينة تتحرك فعلًا، وإلا فابدأ بالفرامل والمحرك.","راجع زمن السريع في الخطوة 06 (ضبط المصنع 20 ثانية)."]', 'كتالوج كارت «سحاب» من ArtroNIC، جدول الأعطال صفحة 23 وجدول البرمجة صفحة 13. خطوات الفحص مرتبة من فريق مونترا بناءً على شرح الكتالوج.'
+    UNION ALL SELECT '37', '37', 'الكنترول في وضع الصيانة', 'Control in maintenance mode', NULL, 'على شاشة الكارت: REVRESION', 'On the card screen: REVRESION', 'NOTICE', '["كارتة-التشغيل","فحوص-زيارة-الصيانة"]', '', '["مفتاح الصيانة على وضع التشغيل اليدوي"]', '["تأكد أنه لا يوجد أحد فوق الكابينة أو في البئر.","أعد مفتاح الصيانة إلى الوضع العادي.","إذا بقي الكود، راجع سلك دخل الصيانة."]', 'كتالوج كارت «سحاب» من ArtroNIC، جدول الأعطال صفحة 23 وجدول البرمجة صفحة 13. خطوات الفحص مرتبة من فريق مونترا بناءً على شرح الكتالوج.'
+    UNION ALL SELECT '38', '38', 'توقف الكارت لاكتمال عدد المشاوير المضبوط', 'Trip counter limit reached: card locked', NULL, 'على شاشة الكارت: THE CARD LOCKED', 'On the card screen: THE CARD LOCKED', 'NOTICE', '["فحوص-زيارة-الصيانة"]', '', '["وصل العداد إلى الرقم المضبوط في الخطوة 15"]', '["هذا ليس عطلًا كهربائيًا: عدد المشاوير المسموح انتهى.","قارن العداد الحالي في الخطوة 16 بالرقم المضبوط في الخطوة 15.","تعديله يحتاج كلمة سر البرمجة، وهي مع من ركّب الكارت أو شركة الصيانة."]', 'كتالوج كارت «سحاب» من ArtroNIC، جدول الأعطال صفحة 23 وجدول البرمجة صفحة 13. خطوات الفحص مرتبة من فريق مونترا بناءً على شرح الكتالوج.'
+) `c`
+JOIN `fault_code_brands` `b` ON `b`.`slug` = 'artronic'
+JOIN `fault_code_models` `m` ON `m`.`brandId` = `b`.`id` AND `m`.`slug` = 'sahab'
+WHERE NOT EXISTS (
+    SELECT 1 FROM (SELECT `modelId`, `codeSlug` FROM `fault_codes`) `x`
+    WHERE `x`.`modelId` = `m`.`id` AND `x`.`codeSlug` COLLATE utf8mb4_unicode_ci = `c`.`slug` COLLATE utf8mb4_unicode_ci
+);

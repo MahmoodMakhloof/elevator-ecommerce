@@ -90,6 +90,7 @@ export const shared = {
     support: 'Support',
     supportHint: 'Support tickets and contact with the Montra team',
     faultsHint: 'See what the code a customer sends you means',
+    guidesHint: 'Order of checks, the safety chain and the visit checklist',
     whatsapp: 'WhatsApp notifications',
     whatsappLinked: 'Linked',
     whatsappNotLinked: 'Not linked',

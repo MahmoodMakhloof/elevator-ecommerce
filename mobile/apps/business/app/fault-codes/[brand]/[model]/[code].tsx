@@ -1,8 +1,7 @@
-/** One fault code in the business app (packages/core/src/faults). The maintenance guides open on the site: only the customer app has them. */
+/** One fault code in the business app (packages/core/src/faults). Its guides open here too (app/guides). */
 
-import { Linking } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { config, FaultCodeScreen, useI18n } from '@montra/core';
+import { FaultCodeScreen, useI18n } from '@montra/core';
 
 export default function FaultCodeRoute() {
   const { t } = useI18n();
@@ -16,7 +15,7 @@ export default function FaultCodeRoute() {
         model={String(p.model)}
         code={String(p.code)}
         onOpen={(code) => router.replace({ pathname: '/fault-codes/[brand]/[model]/[code]', params: { brand: String(p.brand), model: String(p.model), code } })}
-        onOpenGuide={(slug) => void Linking.openURL(`${config.webUrl}/guides/${encodeURIComponent(slug)}`).catch(() => undefined)}
+        onOpenGuide={(slug) => router.push({ pathname: '/guides/[slug]', params: { slug } })}
       />
     </>
   );

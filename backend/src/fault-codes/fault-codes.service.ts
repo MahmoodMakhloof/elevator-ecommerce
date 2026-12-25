@@ -23,6 +23,7 @@ import {
   LIMITS,
   RESERVED_BRAND_SLUGS,
   boardIn,
+  codeCovers,
   codeSpellings,
   codeToSlug,
   jsonIds,
@@ -100,12 +101,19 @@ export class FaultCodesService {
         },
       },
     });
+    // How many of them are shapes on a display: a card read by its lit bars opens first.
+    const shapes = new Map<string, number>();
+    for (const m of await this.prisma.faultCodeModel.findMany({
+      where: { codes: { some: { ...PUBLIC_CODE, segments: { not: null } } } },
+      select: { slug: true, brand: { select: { slug: true } }, _count: { select: { codes: { where: { ...PUBLIC_CODE, segments: { not: null } } } } } },
+    }))
+      shapes.set(`${m.brand.slug}/${m.slug}`, m._count.codes);
     return brands.map((b) => ({
       slug: b.slug,
       name: b.name,
       nameAr: b.nameAr,
       kind: b.kind,
-      models: b.models.map((m) => ({ slug: m.slug, name: m.name, nameAr: m.nameAr, version: m.version, codes: m._count.codes })),
+      models: b.models.map((m) => ({ slug: m.slug, name: m.name, nameAr: m.nameAr, version: m.version, codes: m._count.codes, shapes: shapes.get(`${b.slug}/${m.slug}`) ?? 0 })),
       codes: b.models.reduce((n, m) => n + m._count.codes, 0),
     }));
   }
@@ -198,7 +206,7 @@ export class FaultCodesService {
       // Reviewed general guides on the part the code names, not the maker's own procedure.
       guides: knownGuides(row.guideSlugs).map((slug) => {
         const g = GUIDES.get(slug)!;
-        return { slug, titleAr: g.titleAr, summaryAr: g.causeSummary };
+        return { slug, titleAr: g.titleAr, summaryAr: g.oneLineAr || g.causeSummary, checksAr: g.checkPathAr };
       }),
       siblings,
     };
@@ -209,17 +217,20 @@ export class FaultCodesService {
     const q = normalizeQuery(rawQ);
     if (q.length < 1) return { q, results: [] };
     const readings = searchWords(q);
+    const ranges = await this.codeRanges(readings.flat());
     const about = (w: string, alone: boolean) => ({
       OR: [
         // A number beside other words is the code itself; alone it may still be half typed.
         ...(alone ? [{ code: { contains: normalizeCode(w) } }, { codeSlug: { contains: codeToSlug(w) || w } }] : []),
-        { code: { in: codeSpellings(w) } },
+        { code: { in: [...codeSpellings(w), ...ranges.filter((r) => codeCovers(r, w))] } },
         ...(w.length > 1
           ? [
               { model: { name: { contains: w } } },
               { model: { brand: { name: { contains: w } } } },
               { model: { brand: { nameAr: { contains: w } } } },
               { model: { nameAr: { contains: w } } },
+              // «CAM TIMOUT ERR»: what the card's screen writes.
+              { displayNoteEn: { contains: w } },
               { meaningAr: { contains: w } },
               { meaningEn: { contains: w } },
             ]
@@ -272,12 +283,13 @@ export class FaultCodesService {
     // «كود KAS 16»: the brand's name is no part of the code.
     const said = normalizeCode(args.code);
     const brand = brands.map((b) => normalizeCode(b.name)).find((n) => n.length > 1 && said.startsWith(n) && /^[ .-]*\d/.test(said.slice(n.length)));
-    const codes = codeSpellings(brand ? said.slice(brand.length).replace(/^[ .-]+/, '') : said);
+    const asked = brand ? said.slice(brand.length).replace(/^[ .-]+/, '') : said;
+    const codes = [...codeSpellings(asked), ...(await this.codeRanges([asked])).filter((r) => codeCovers(r, asked))];
     const or = [
       ...(codes.length ? [{ code: { in: codes } }] : []),
       ...(segments ? [{ segments }] : []),
-      // The floor number that comes and goes: a code with a note instead of a shape.
-      ...(args.moving ? [{ segments: null, displayNoteAr: { not: null } }] : []),
+      // The floor number that comes and goes: a code with a note about it instead of a shape.
+      ...(args.moving ? [{ segments: null, displayNoteAr: { contains: 'رقم الدور' } }] : []),
     ];
     const rows = or.length
       ? await this.prisma.faultCode.findMany({
@@ -299,7 +311,12 @@ export class FaultCodesService {
       String(args.text ?? ''),
       boards.map((b) => [b.brand.name, b.brand.nameAr ?? '', b.model.nameAr ?? '', b.model.name].filter(Boolean)),
     );
-    const mine = rows.filter((r) => about.said === 'UNKNOWN' || (about.said === 'NAMED' && r.model.brand.slug === boards[about.index].brand.slug));
+    // «كارت كاس 2020»: the maker has several cards and one of them is named.
+    const words = new Set(normalizeQuery(args.text).toLowerCase().split(/[\s،,؟?]+/));
+    const named = about.said === 'NAMED' ? boards.filter((b) => b.brand.slug === boards[about.index].brand.slug) : [];
+    const exact = named.filter((b) => words.has(b.model.slug.toLowerCase()) && codes.every((c) => c !== b.model.slug));
+    const cards = exact.length ? exact : named;
+    const mine = rows.filter((r) => about.said === 'UNKNOWN' || cards.some((b) => b.brand.slug === r.model.brand.slug && b.model.slug === r.model.slug));
     return {
       board: about.said,
       boards: boards.map((b) => b.name),
@@ -312,6 +329,42 @@ export class FaultCodesService {
         path: `/fault-codes/${r.model.brand.slug}/${r.model.slug}/${r.codeSlug}`,
       })),
     };
+  }
+
+  /** The codes that stand for a run of numbers, only when a number is among the words. */
+  private async codeRanges(words: string[]): Promise<string[]> {
+    if (!words.some((w) => /^\d+$/.test(w))) return [];
+    const rows = await this.prisma.faultCode.findMany({ where: { ...PUBLIC_CODE, code: { contains: '-' } }, select: { code: true }, distinct: ['code'], take: 200 });
+    return (rows ?? []).map((r) => r.code).filter((c) => /^\d+-\d+$/.test(c));
+  }
+
+  /**
+   * The codes that lead to each maintenance guide, card by card: the other half of the links on a code's page.
+   * Small enough (a few codes per card and guide) to be one answer for every guide page.
+   */
+  async publicByGuide(guideSlug: string) {
+    if (!GUIDES.has(guideSlug)) return { guide: guideSlug, boards: [] };
+    const rows = await this.prisma.faultCode.findMany({
+      where: { ...PUBLIC_CODE, guideSlugs: { array_contains: guideSlug } },
+      orderBy: [{ model: { brand: { name: 'asc' } } }, { model: { name: 'asc' } }, { code: 'asc' }],
+      take: 400,
+      select: {
+        code: true,
+        codeSlug: true,
+        meaningAr: true,
+        meaningEn: true,
+        ...DISPLAY,
+        model: { select: { slug: true, name: true, nameAr: true, version: true, brand: { select: { slug: true, name: true, nameAr: true } } } },
+      },
+    });
+    const boards = new Map<string, { brand: (typeof rows)[number]['model']['brand']; model: { slug: string; name: string; nameAr: string | null; version: string | null }; codes: Array<Omit<(typeof rows)[number], 'model'>> }>();
+    for (const { model, ...code } of rows) {
+      const { brand, ...m } = model;
+      const key = `${brand.slug}/${m.slug}`;
+      if (!boards.has(key)) boards.set(key, { brand, model: m, codes: [] });
+      boards.get(key)!.codes.push(code);
+    }
+    return { guide: guideSlug, boards: [...boards.values()] };
   }
 
   /** What the admin form offers besides free text. */

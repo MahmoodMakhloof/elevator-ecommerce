@@ -95,6 +95,7 @@ export const shared = {
     support: 'الدعم',
     supportHint: 'تذاكر الدعم والتواصل مع فريق المنصة',
     faultsHint: 'اعرف معنى الكود الذي يرسله لك العميل',
+    guidesHint: 'ترتيب الفحص، ودائرة الأمان، وقائمة الزيارة',
     whatsapp: 'إشعارات واتساب',
     whatsappLinked: 'مربوط',
     whatsappNotLinked: 'غير مربوط',

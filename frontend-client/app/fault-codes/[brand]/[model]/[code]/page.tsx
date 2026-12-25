@@ -54,9 +54,13 @@ export default async function FaultCodeDetail({ params, searchParams }: { params
   const partName = (p: { name: string; nameAr: string | null }) => (!en && p.nameAr ? p.nameAr : p.name);
   const base = { brand: c.brand.name, model: c.model.name, version: c.model.version, board, code: c.code, locale: lang };
   const note = en ? c.displayNoteEn || c.displayNoteAr : c.displayNoteAr;
-  const shown = c.segments || note;
+  // On a card that writes its codes, a note («CAM TIMOUT ERR») is text, not a shape to draw.
+  const drawn = [c, ...c.siblings].some((x) => x.segments);
+  const shown = drawn && (c.segments || note);
   const second = en ? c.meaningAr : c.meaningEn;
   const guides = c.guides ?? [];
+  // The card's catalogue gives no steps: the general order of checks of the first guide, named as such.
+  const general = steps.length || en ? null : guides.find((g) => g.checksAr?.length);
   const hrefOf = (slug: string) => withLang(faultPath(c.brand.slug, c.model.slug, slug), lang);
   const row = [...c.siblings, c].sort((a, b) => a.code.localeCompare(b.code, "en", { numeric: true }));
   const at = row.findIndex((x) => x.codeSlug === c.codeSlug);
@@ -111,6 +115,11 @@ export default async function FaultCodeDetail({ params, searchParams }: { params
               {second}
             </p>
           ) : null}
+          {!drawn && note ? (
+            <p className="mt-3 text-[15px] font-semibold">
+              <bdi>{note}</bdi>
+            </p>
+          ) : null}
           <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
             <Button asChild size="xl">
               <Link href={mainHref}>{t.requestPart}</Link>
@@ -153,6 +162,21 @@ export default async function FaultCodeDetail({ params, searchParams }: { params
         </section>
       ) : null}
 
+      {general ? (
+        <section>
+          <SectionTitle>{t.generalSteps(general.titleAr.split(":")[0])}</SectionTitle>
+          <p className="mb-3 flex gap-2 rounded-md bg-warning-soft p-3 text-sm text-warning-text">
+            <AlertTriangle className="size-4 shrink-0" />
+            {t.stepsWarn}
+          </p>
+          <ol className="list-decimal space-y-2 ps-6 text-[15px] leading-relaxed">
+            {general.checksAr?.map((x) => (
+              <li key={x}>{x}</li>
+            ))}
+          </ol>
+        </section>
+      ) : null}
+
       {guides.length ? (
         <section>
           <SectionTitle>{t.guidesTitle}</SectionTitle>
@@ -169,10 +193,12 @@ export default async function FaultCodeDetail({ params, searchParams }: { params
               </li>
             ))}
           </ul>
-          <p className="mt-3 flex gap-2 text-sm text-muted-foreground">
-            <AlertTriangle className="mt-1 size-4 shrink-0" />
-            {t.stepsWarn}
-          </p>
+          {steps.length || general ? null : (
+            <p className="mt-3 flex gap-2 text-sm text-muted-foreground">
+              <AlertTriangle className="mt-1 size-4 shrink-0" />
+              {t.stepsWarn}
+            </p>
+          )}
         </section>
       ) : null}
 
@@ -262,7 +288,7 @@ export default async function FaultCodeDetail({ params, searchParams }: { params
                     title={en && s.meaningEn ? s.meaningEn : s.meaningAr}
                     className="focus-ring flex min-h-11 flex-col items-center gap-2 rounded-lg border border-border bg-card p-2 hover:border-action/50"
                   >
-                    {s.segments || s.displayNoteAr ? <SegmentTile lit={s.segments ?? ""} flashing={!s.segments} label={t.shapeOf(s.code)} /> : null}
+                    {drawn && (s.segments || s.displayNoteAr) ? <SegmentTile lit={s.segments ?? ""} flashing={!s.segments} label={t.shapeOf(s.code)} /> : null}
                     <span className="text-sm font-bold tabular-nums">{s.code}</span>
                   </Link>
                 </li>

@@ -24,7 +24,7 @@ export interface FaultModelRef {
 }
 
 export interface FaultBrandSummary extends FaultBrandRef {
-  models: Array<FaultModelRef & { codes: number }>;
+  models: Array<FaultModelRef & { codes: number; /** Codes shown as lit bars. */ shapes?: number }>;
 }
 
 export interface FaultSearchHit extends FaultShape {
@@ -43,7 +43,7 @@ export interface FaultCodeDetail extends FaultShape {
   model: FaultModelRef;
   brand: FaultBrandRef;
   /** Reviewed maintenance guides on the part the code names (Arabic). */
-  guides?: Array<{ slug: string; titleAr: string; summaryAr: string }>;
+  guides?: Array<{ slug: string; titleAr: string; summaryAr: string; checksAr?: string[] }>;
   relatedItems: Array<{ id: string; slug: string | null; name: string; nameAr: string | null; categoryId: string }>;
   relatedCategories: Array<{ id: string; slug: string; name: string; nameAr: string | null }>;
   siblings: FaultShape[];
@@ -62,6 +62,10 @@ export const searchFaultCodes = (q: string, signal?: AbortSignal) =>
   http
     .get<{ q: string; results: FaultSearchHit[] }>('/public/fault-codes/search', { q }, { signal })
     .then((r) => r.results ?? []);
+
+/** The codes that lead to a maintenance guide, card by card. */
+export const listCodesByGuide = (slug: string, signal?: AbortSignal) =>
+  http.get<{ boards: Array<{ brand: FaultBrandRef; model: FaultModelRef; codes: FaultShape[] }> }>(`/public/fault-codes/by-guide/${seg(slug)}`, undefined, { signal }).then((r) => r.boards ?? []);
 
 /** The code page's data, or null when it is not (or no longer) published. */
 export const getFaultCode = (brand: string, model: string, code: string, signal?: AbortSignal): Promise<FaultCodeDetail | null> =>
