@@ -11,8 +11,9 @@ import { Inspector } from "./Inspector";
 import { StartScreen } from "./StartScreen";
 import { SheetStatus, StatusBar } from "./StatusBar";
 import { StudioSheet, useCompactLayout, useViewportHeight } from "./StudioSheet";
-import { PEEK, snapHeights, type SheetSnap } from "@/lib/studio/sheet-snap";
+import { HALF, PEEK, snapHeights, type SheetSnap } from "@/lib/studio/sheet-snap";
 import { StudioCanvas } from "./StudioCanvas";
+import { QuickEditor } from "./quick/QuickEditor";
 import { StudioTopBar } from "./StudioTopBar";
 import { ToolRail } from "./ToolRail";
 import { MontraMark } from "@/components/brand/MontraLogo";
@@ -36,6 +37,9 @@ export interface StudioShellProps {
   gateBackTo?: string;
 }
 
+/** The phone's quick editor: title, one row of finishes, one row of actions. */
+const QUICK_STRIP_PX = 224;
+
 /** True when a key press belongs to a text field, not to the studio. */
 function isTyping(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -47,7 +51,7 @@ function isTyping(target: EventTarget | null): boolean {
  * status bar. Desktop is a full-viewport app shell (a three-column grid).
  * Below `lg` (phones, and the customer app's WebView): one slim top row, the
  * canvas on top with a single toolbar (MobileCanvasToolbar), and the editor in
- * a bottom sheet (StudioSheet: peek / half / full) holding the status line,
+ * a bottom sheet (StudioSheet: chips / half / full) holding the status line,
  * the tool chips and the inspector. The canvas is sized to the space above the
  * sheet's settled peek/half height, so the cabin stays centred in what shows.
  *
@@ -95,7 +99,7 @@ export function StudioSkeleton({ readOnly = false }: { readOnly?: boolean }) {
         <div className={cn("order-1 bg-surface lg:order-none lg:h-auto", readOnly ? "flex-1" : "min-h-[140px] flex-1 lg:flex-none")} />
         {!readOnly && (
           // Phones: the sheet at its peek height, its tabs as chips.
-          <div className="order-3 bg-card max-lg:h-[50vh] max-lg:shrink-0 max-lg:rounded-t-sheet max-lg:shadow-3 lg:order-none lg:flex-1 lg:border-s lg:border-border">
+          <div className="order-3 bg-card max-lg:h-[132px] max-lg:shrink-0 max-lg:rounded-t-sheet max-lg:shadow-3 lg:order-none lg:flex-1 lg:border-s lg:border-border">
             <div className="flex gap-2 px-4 pt-6 pb-2 lg:hidden">
               {Array.from({ length: 4 }, (_, i) => (
                 <Bone key={i} className="h-11 w-24 shrink-0 rounded-full" />
@@ -154,8 +158,23 @@ function StudioWorkspace({ readOnly = false, onOpenCopy, gateBackTo }: StudioShe
   const compact = useCompactLayout();
   const viewportH = useViewportHeight();
   const heights = useMemo(() => snapHeights(viewportH), [viewportH]);
+  // At rest the sheet is only its chips, so the cabin has the screen; asking for a panel brings it to half
+  // (adjusted during render, React's pattern for state that follows other state).
+  const panelAsks = useStudioUiStore((s) => s.panelAsks);
+  const [seenAsks, setSeenAsks] = useState(0);
   const [snap, setSnap] = useState<SheetSnap>(PEEK);
+  if (seenAsks !== panelAsks) {
+    setSeenAsks(panelAsks);
+    if (snap === PEEK) setSnap(HALF);
+  }
   const sheetLayout = compact && !readOnly;
+  // A tapped part: its short editor takes the sheet's place, and the sheet rests again after it.
+  const quickOpen = useStudioUiStore((s) => !!s.quick) && sheetLayout;
+  const [wasQuick, setWasQuick] = useState(false);
+  if (wasQuick !== quickOpen) {
+    setWasQuick(quickOpen);
+    if (quickOpen) setSnap(PEEK);
+  }
   const actions = useStudioActions();
   const { save, requireAuth, orderInApp } = actions;
   const inApp = useInMontraApp();
@@ -233,7 +252,7 @@ function StudioWorkspace({ readOnly = false, onOpenCopy, gateBackTo }: StudioShe
             // The start screen covers the workspace; nothing behind it is reachable until it closes.
             inert={showStart || undefined}
             // The canvas fills what the sheet leaves at its settled peek/half height (full covers it on purpose).
-            style={sheetLayout ? ({ "--studio-sheet": `${heights[Math.min(snap, 1)]}px` } as React.CSSProperties) : undefined}
+            style={sheetLayout ? ({ "--studio-sheet": `${quickOpen ? QUICK_STRIP_PX : heights[Math.min(snap, 1)]}px` } as React.CSSProperties) : undefined}
             className={cn(
               // Phones: the 3D view stays on screen above the editor sheet, so every change is seen as it is made.
               "relative flex min-h-0 flex-1 flex-col overflow-hidden max-lg:bg-surface",
@@ -255,7 +274,8 @@ function StudioWorkspace({ readOnly = false, onOpenCopy, gateBackTo }: StudioShe
                   : "h-[calc(100%-var(--studio-sheet,50dvh))] min-h-[140px] shrink-0 lg:col-start-2 lg:row-start-1",
               )}
             />
-            {!readOnly && (
+            {quickOpen && <QuickEditor compact style={{ height: QUICK_STRIP_PX }} />}
+            {!readOnly && !quickOpen && (
               <StudioSheet
                 compact={sheetLayout}
                 snap={snap}
@@ -265,7 +285,7 @@ function StudioWorkspace({ readOnly = false, onOpenCopy, gateBackTo }: StudioShe
               >
                 {/* Desktop: the grid's first and last columns (the sheet is display: contents there). */}
                 <ToolRail className="shrink-0 lg:col-start-1 lg:row-start-1" />
-                <Inspector className="min-h-0 flex-1 overflow-y-auto overscroll-contain lg:col-start-3 lg:row-start-1 lg:border-s lg:border-border" />
+                <Inspector className="max-lg:[[data-studio-sheet=peek]:not([data-drag])_&]:invisible min-h-0 flex-1 overflow-y-auto overscroll-contain lg:col-start-3 lg:row-start-1 lg:border-s lg:border-border" />
               </StudioSheet>
             )}
           </div>

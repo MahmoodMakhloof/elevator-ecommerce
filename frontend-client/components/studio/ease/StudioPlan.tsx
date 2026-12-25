@@ -109,8 +109,7 @@ export function StudioPlan({ readOnly = false, onPlaceDoor }: { readOnly?: boole
 
   const openWall = (wall: WallId) => {
     if (readOnly) return;
-    useStudioUiStore.getState().setSelectedWall(wall);
-    useStudioUiStore.getState().focusOn("walls");
+    useStudioUiStore.getState().openQuick(`WALL:${wall}`);
   };
   const openItem = (item: PlanItem) => {
     if (readOnly) return;
@@ -120,15 +119,15 @@ export function StudioPlan({ readOnly = false, onPlaceDoor }: { readOnly?: boole
         return openWall(item.wall);
       case "door":
         selectDoor(item.id);
-        return ui.setTool("doors");
+        return ui.openQuick(`DOOR:${item.id}`);
       case "cop":
-        return ui.focusOn("cop");
+        return ui.openQuick("COP");
       case "mirror":
-        return ui.focusOn("layout", "MIRROR");
+        return ui.openQuick("MIRROR");
       case "featurePanel":
-        return ui.focusOn("layout", "FEATURE_PANEL");
+        return ui.openQuick("FEATURE_PANEL");
       case "handrail":
-        return ui.focusOn("layout", "HANDRAIL");
+        return ui.openQuick("HANDRAIL");
     }
   };
 
@@ -483,7 +482,7 @@ export function StudioPlan({ readOnly = false, onPlaceDoor }: { readOnly?: boole
         }}
         onSelectDoor={(id) => {
           selectDoor(id);
-          if (id && !readOnly) useStudioUiStore.getState().setTool("doors");
+          if (id && !readOnly) useStudioUiStore.getState().openQuick(`DOOR:${id}`);
         }}
         under={under}
         over={over}

@@ -169,6 +169,7 @@ export function StudioSheet({ compact, snap, onSnap, heights, status, children }
       role={compact ? "region" : undefined}
       aria-label={compact ? t("m.sheet") : undefined}
       data-studio-sheet={compact ? (["peek", "half", "full"] as const)[snap] : undefined}
+      data-drag={dragH !== null || undefined}
       style={compact ? { height: dragH ?? heights[snap], maxHeight: "100%" } : undefined}
       className={cn(
         "lg:contents",

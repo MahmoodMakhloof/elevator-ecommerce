@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeftRight, Keyboard, Search } from "lucide-react";
+import { ArrowLeftRight, Keyboard, MousePointerClick, Search } from "lucide-react";
 import { toast } from "sonner";
 import { useStudioText } from "@/lib/cabin/studio-i18n";
 import type { CabinLayout } from "@/lib/cabin/layout";
@@ -193,6 +193,8 @@ function CanvasToolbar() {
   const t = useStudioText();
   const saved = useCabinDesignStore((s) => !!s.savedDesignId);
   const ease = useStudioEaseStore.getState();
+  const dots = useStudioUiStore((s) => s.dots);
+  const setDots = useStudioUiStore((s) => s.setDots);
   const btn =
     "inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-card/90 px-2 text-xs font-medium text-foreground shadow-xs outline-none backdrop-blur transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50";
   return (
@@ -215,6 +217,16 @@ function CanvasToolbar() {
         title={saved ? t("compare.title") : t("compare.none")}
       >
         <ArrowLeftRight className="size-3.5" aria-hidden />
+      </button>
+      <button
+        type="button"
+        className={cn(btn, "px-2", dots && "border-primary text-primary")}
+        aria-pressed={dots}
+        aria-label={t("quick.dots")}
+        title={t("quick.dots")}
+        onClick={() => setDots(!dots)}
+      >
+        <MousePointerClick className="size-3.5" aria-hidden />
       </button>
       <button type="button" className={cn(btn, "px-2")} onClick={() => ease.setShortcutsOpen(true)} aria-label={t("keys.title")} title={`${t("keys.title")} (?)`}>
         <Keyboard className="size-3.5" aria-hidden />

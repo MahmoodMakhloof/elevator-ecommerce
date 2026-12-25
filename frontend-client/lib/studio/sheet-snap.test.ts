@@ -3,8 +3,8 @@ import { dragHeight, settleSnap, snapHeights, stepSnap, toggleSnap } from "./she
 
 describe("studio sheet snaps", () => {
   it("sizes peek, half and full from the viewport, never taller than the room", () => {
-    expect(snapHeights(844)).toEqual([422, 523, 743]);
-    expect(snapHeights(844, 700)).toEqual([422, 523, 700]);
+    expect(snapHeights(844)).toEqual([132, 456, 743]);
+    expect(snapHeights(844, 700)).toEqual([132, 456, 700]);
     expect(snapHeights(800, -5)).toEqual([0, 0, 0]);
   });
 
