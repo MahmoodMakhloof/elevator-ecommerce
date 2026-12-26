@@ -1,19 +1,10 @@
 /**
- * Helpers shared by the guides hub, the article and the entry points.
+ * Helpers of the guide's screens and its entry points.
  * Content comes from ./content (GENERATED from packages/guides by
  * scripts/sync-shared.mjs — never edit it here).
  */
 
-import type { IconName } from '../ui/iconMap';
-import type { GuideCategory, MaintenanceGuide } from './content/types';
-
-/** Icon per guide category (Feather glyphs through the core icon map). */
-export const CATEGORY_ICON: Record<GuideCategory, IconName> = {
-  symptom: 'alert-circle-outline',
-  electrical: 'flash-outline',
-  mechanical: 'cog-outline',
-  foundational: 'book-outline',
-};
+import type { MaintenanceGuide } from './content/types';
 
 /** A slug from the route: tolerate a still-encoded segment (web links, push). */
 export function slugFromParam(raw: string | string[] | undefined): string {
@@ -24,12 +15,6 @@ export function slugFromParam(raw: string | string[] | undefined): string {
   } catch {
     return v;
   }
-}
-
-/** Same estimate as the web article: ~150 words a minute, at least 3 minutes. */
-export function readMinutes(g: MaintenanceGuide): number {
-  const words = JSON.stringify([g.summaryAr, g.steps, g.faq, g.safetyWarnings]).split(/\s+/).length;
-  return Math.max(3, Math.ceil(words / 150));
 }
 
 /** Store search terms for «قطع ذات صلة» (the web tries the same list in order). */

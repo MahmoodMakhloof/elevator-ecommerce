@@ -1,7 +1,7 @@
-// Hub data shared by the website (/guides) and the customer app (guides hub).
+// Hub data shared by the website (/guides) and both apps.
 // Pure data and string helpers only: no React, DOM, Next or React Native.
-import type { GuideAudience, GuideCategory, GuideTopic, MaintenanceGuide } from './types'
-import { GUIDE_QUICK, GUIDE_SYNONYM_GROUPS } from './quick'
+import type { MaintenanceGuide } from './types'
+import { GUIDE_QUICK, GUIDE_SYNONYM_GROUPS, hasGenericOwnerAction } from './quick'
 import { GUIDE_TECH } from './tech'
 
 /** Symptoms people actually type, in the order they are most often searched. */
@@ -20,44 +20,27 @@ export const GUIDE_SYMPTOMS: { key: string; labelAr: string; slug: string; to?: 
 /** The entrapment guide («محتجز داخل المصعد الآن؟» banner on the hub). */
 export const GUIDE_ENTRAPMENT_SLUG = 'المصعد-يقف-بين-الأدوار'
 
-/** Each path is a real reading order: read the first guide before the second. */
-export const GUIDE_READING_PATHS: {
-  key: 'owner' | 'technician'
-  audienceAr: string
-  titleAr: string
-  textAr: string
-  slugs: string[]
-}[] = [
-  {
-    key: 'owner',
-    audienceAr: 'للمالك والراكب',
-    titleAr: 'لاحظ، سجّل، بلّغ.',
-    textAr: 'استخدام آمن، علامات تستدعي إيقاف المصعد، وخطة صيانة تحاسب عليها الشركة.',
-    slugs: ['إرشادات-استخدام-المصعد', 'المصعد-يقف-بين-الأدوار', 'اشتراطات-الصيانة'],
-  },
-  {
-    key: 'technician',
-    audienceAr: 'للفني المؤهل',
-    titleAr: 'افحص بالدليل، لا بالتخمين.',
-    textAr: 'من الكود إلى مكان العطل: ابدأ بدائرة الأمان، ثم الكارت، ثم الانفرتر، واختم بفحوص الزيارة.',
-    slugs: ['دائرة-الأمان', 'كارتة-التشغيل', 'الانفرتر', 'فحوص-زيارة-الصيانة'],
-  },
-]
+/** What a trapped rider reads first: on the hub in a line, on the entrapment guide in full, before any question about the lift. */
+export const TRAPPED_NOW = {
+  titleAr: 'محتجز داخل المصعد الآن؟',
+  lineAr: 'اضغط زر الإنذار، وابتعد عن الأبواب، وانتظر الإنقاذ.',
+  stepsAr: [
+    'اضغط زر الإنذار أو الاتصال، أو اتصل من هاتفك بشركة الصيانة أو الطوارئ.',
+    'أخبرهم بالعنوان وعدد الركاب وأي حالة صحية.',
+    'ابتعد عن الباب، ولا تحاول فتحه أو الخروج بنفسك: قد تتحرك الكابينة.',
+  ],
+}
 
-/** The technician's reminder list shown on fault/symptom guides (ticked per session only). */
-export const TECH_CHECKLIST_AR: string[] = [
-  'تسجيل الطراز والعطل وحالة الركاب',
-  'مراجعة دليل المصنع والمخطط المناسبين',
-  'تأمين الموقع والطاقة قبل التدخل',
-  'توثيق السبب والقياسات والإجراء',
-  'إتمام اختبارات إعادة الخدمة المطلوبة وتسجيلها',
-]
+/** For whoever owns or rides the lift, not for work on it. */
+export const OWNER_SLUGS = [GUIDE_ENTRAPMENT_SLUG, 'إرشادات-استخدام-المصعد', 'اشتراطات-الصيانة']
 
-export const CATEGORY_LABELS_AR: Record<GuideCategory, string> = {
-  symptom: 'من العَرَض إلى الفحص',
-  electrical: 'الكهرباء والتحكم',
-  mechanical: 'الميكانيكا والسلامة',
-  foundational: 'الاستخدام والمعرفة الأساسية',
+/** What whoever owns the lift reads on a guide: the quick checks, then the guide's own advice where it adds to them. */
+export function ownerAdvice(g: MaintenanceGuide): string[] {
+  const q = GUIDE_QUICK[g.slug]
+  if (!q) return g.ownerActions
+  // The entrapment guide opens with its first piece of advice, to the rider inside (TRAPPED_NOW).
+  const own = hasGenericOwnerAction(g.ownerActions) ? [] : g.slug === GUIDE_ENTRAPMENT_SLUG ? g.ownerActions.slice(1) : g.ownerActions
+  return [...q.ownerChecks, ...own]
 }
 
 /** "فرامل المصعد: الوظيفة…" → ["فرامل المصعد", "الوظيفة…"]. */
@@ -128,55 +111,10 @@ export function searchGuides(guides: MaintenanceGuide[], query: string): Mainten
   return scored.sort((a, b) => b.score - a.score).map((x) => x.g)
 }
 
-/** Same matching as searchGuides on an already-built search text (the website hub lists slim guide objects). */
+/** Same matching as searchGuides on an already-built search text (the website's search holds slim guide objects). */
 export function textMatchesQuery(searchText: string, query: string): boolean {
   const terms = queryTerms(query)
   if (!terms.length) return true
   const hay = normalizeGuideSearch(searchText)
   return terms.every((alts) => alts.some((a) => hay.includes(a)))
-}
-
-/** Why a guide matched: the first symptom/synonym/keyword containing a query word (for a one-line hint under the title). */
-export function matchReason(g: MaintenanceGuide, query: string): string | null {
-  const terms = queryTerms(query)
-  if (!terms.length) return null
-  const q = GUIDE_QUICK[g.slug]
-  const pool = [...g.symptoms, ...(q?.synonyms ?? []), ...g.keywords]
-  const hit = pool.find((p) => {
-    const n = normalizeGuideSearch(p)
-    return terms.some((alts) => alts.some((a) => n.includes(a)))
-  })
-  return hit ?? null
-}
-
-/** Text split into words; `hit` marks words that match a query word (or synonym). For result highlighting. */
-export function highlightParts(text: string, query: string): { text: string; hit: boolean }[] {
-  const terms = queryTerms(query).flat()
-  if (!terms.length) return [{ text, hit: false }]
-  return text.split(/(\s+)/).filter((w) => w.length > 0).map((w) => {
-    const n = normalizeGuideSearch(w)
-    return { text: w, hit: n.length > 1 && terms.some((t) => n.includes(t)) }
-  })
-}
-
-/** Chip order for «اختار المجال». */
-export const GUIDE_TOPIC_ORDER: GuideTopic[] = ['safety', 'doors', 'control', 'power', 'machine', 'general']
-
-export function guideTopic(g: MaintenanceGuide): GuideTopic {
-  return GUIDE_QUICK[g.slug]?.topic ?? 'general'
-}
-
-export function guideAudience(g: MaintenanceGuide): GuideAudience {
-  return GUIDE_QUICK[g.slug]?.audience ?? 'both'
-}
-
-export type GuideFilter = { topic?: GuideTopic | null; audience?: 'owner' | 'technician' | null }
-
-/** Topic and audience filters; «owner» also keeps guides for both, «technician» keeps all (a technician reads everything). */
-export function filterGuides(guides: MaintenanceGuide[], f: GuideFilter): MaintenanceGuide[] {
-  return guides.filter((g) => {
-    if (f.topic && guideTopic(g) !== f.topic) return false
-    if (f.audience === 'owner' && guideAudience(g) === 'technician') return false
-    return true
-  })
 }

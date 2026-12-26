@@ -1,13 +1,17 @@
 /** Where «دليل الصيانة» goes in this app (its screens are shared: packages/core/src/guides). */
 
+import type { ComponentType } from 'react';
 import { router } from 'expo-router';
-import { getT, type GuideNav } from '@montra/core';
+import { WebView } from 'react-native-webview';
+import { getT, type GuideNav, type GuideWebProps } from '@montra/core';
 import { technicianRequestHref } from './technicianRequest';
 
 export const guideNav: GuideNav = {
-  openGuide: (slug) => router.push({ pathname: '/guides/[slug]', params: { slug } }),
+  webView: WebView as unknown as ComponentType<GuideWebProps>,
+  openGuide: (slug, tab) => router.push({ pathname: '/guides/[slug]', params: { slug, ...(tab ? { tab } : {}) } }),
+  swapGuide: (slug) => router.replace({ pathname: '/guides/[slug]', params: { slug } }),
   openHub: () => router.replace('/guides'),
-  openFaults: () => router.push('/fault-codes'),
+  openFaults: (q) => router.push(q ? { pathname: '/fault-codes', params: { q } } : '/fault-codes'),
   openCode: (x) => router.push({ pathname: '/fault-codes/[brand]/[model]/[code]', params: { brand: x.brand, model: x.model, code: x.code } }),
   requestPart: (term, guide) =>
     router.push({

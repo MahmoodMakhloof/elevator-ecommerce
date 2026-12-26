@@ -52,7 +52,6 @@ export async function RelatedParts({ keywords }: { keywords: string[] }) {
             className="group rounded-lg border border-border bg-card p-3 transition hover:border-primary"
           >
             {it.images?.[0] && (
-              // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={it.images[0]}
                 alt={it.nameAr ?? it.name}

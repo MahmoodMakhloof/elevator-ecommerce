@@ -1,7 +1,8 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { allGuideSlugs, guideBySlug } from '@/content/guides'
-import { GuideArticle } from '@/components/guides/GuideArticle'
+import { GuidePage } from '@/components/guides/GuidePage'
+import { ogPicture } from '@/components/guides/GuideJsonLd'
 import { SITE_URL } from '@/lib/seo/site'
 
 export const dynamicParams = false
@@ -33,7 +34,7 @@ export async function generateMetadata({
       siteName: 'Montra',
       images: [
         {
-          url: '/images/guides/guides-og.png',
+          url: ogPicture(guide.slug),
           width: 1200,
           height: 630,
           alt: guide.titleAr,
@@ -44,11 +45,12 @@ export async function generateMetadata({
       card: 'summary_large_image',
       title: guide.metaTitleAr,
       description: guide.metaDescriptionAr,
+      images: [ogPicture(guide.slug)],
     },
   }
 }
 
-export default async function GuidePage({
+export default async function GuideRoute({
   params,
 }: {
   params: Promise<{ slug: string }>
@@ -56,5 +58,5 @@ export default async function GuidePage({
   const { slug } = await params
   const guide = guideBySlug(decodeURIComponent(slug))
   if (!guide) notFound()
-  return <GuideArticle guide={guide} />
+  return <GuidePage guide={guide} />
 }

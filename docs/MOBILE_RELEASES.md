@@ -23,7 +23,7 @@ The two free ways to ship the Montra apps without using EAS cloud build minutes.
 
 ### كيف يعمل الفحص / How the guard works
 
-`runtimeVersion` = `version` من `app.config.ts` (حاليًا 1.0.0). كل نسخة مثبتة بالإصدار 1.0.0 على القناة نفسها تستقبل كل تحديث، حتى لو كانت طبقتها الأصلية أقدم، فتتعطل.
+`runtimeVersion` = `version` من `app.config.ts` (حاليًا 1.0.1). كل نسخة مثبتة بالإصدار نفسه على القناة نفسها تستقبل كل تحديث، حتى لو كانت طبقتها الأصلية أقدم، فتتعطل.
 Every binary on the same channel + runtime takes every update, even with an older native layer.
 
 قبل النشر يبحث السير عن أحدث نسخة مثبتة (بناءات EAS السحابية على القناة + إصدارات GitHub `apk-<app>-<sha>`)، ثم يشغّل `mobile/scripts/ota-native-guard.mjs` الذي يقارن بين ذلك الـcommit والـHEAD: خرائط الاعتماديات في كل `package.json` (لا السكربتات)، و`app.config.ts` (مع تجاهل التعليقات والمسافات)، و`plugins/`. أي فرق = فشل: «يلزم APK جديد». النسخ الأقدم على الإصدار نفسه تظهر كتحذيرات.
@@ -34,6 +34,9 @@ Why not fingerprint: no lockfile, so fingerprints drift with every install. Limi
 
 **عند تغيير الطبقة الأصلية / On a native change:** ارفع `version` في `app.config.ts` للتطبيق (مثلًا 1.0.1) ثم ابنِ APK جديدًا. بذلك تتوقف النسخ القديمة عن استقبال تحديثات لا تستطيع تشغيلها.
 Bump `version`, then build a new APK; old binaries stop receiving updates they can't run.
+
+**استثناء: حزمة أصلية جديدة يحرسها الكود / Exception: a native module the code guards.** إن كان الكود يعمل من دونها، لا ترفع `version`: ابنِ APK جديدًا ثم أعد تشغيل سير OTA. من ثبّت الجديد يأخذ الميزة، ومن لم يثبّته يستمر في استقبال التحديثات. مثال: `react-native-webview` في «مونترا للأعمال» (ديسمبر 2026): `builtInWebView()` في `apps/business/src/features/shared/guideNav.ts` يسأل عن الوحدة قبل تحميلها، ومن لا يملكها يرى صور الدليل بدل المجسم.
+If the code works without the module, do not bump `version`: build the APK, then re-run the OTA workflow. Never `import` such a module at the top of a file: ask `TurboModuleRegistry.get` first, then `require` it.
 
 قبل النشر أيضًا تُصدَّر الحزمة ويُتحقق من أنها تحمل `EXPO_PUBLIC_API_URL` الخاص بملف البناء في `eas.json` (لـ preview-prod: `https://api.montralift.com/api/v1`). / The bundle is exported first and checked for the profile's API URL.
 

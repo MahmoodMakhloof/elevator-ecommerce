@@ -16,6 +16,8 @@ export function isAppShellRoute(pathname: string | null): boolean {
     pathname.startsWith("/r/") ||
     // The customer's signed tracking link (/t/<token>): same one-screen page, no chrome.
     pathname.startsWith("/t/") ||
+    // One 3D model of the maintenance guide on its own: the apps show it inside a lesson.
+    pathname.startsWith("/guides/3d/") ||
     // Sign-in and sign-up draw their own full-screen frame (AuthShell): one logo, no footer.
     AUTH_ROUTES.includes(pathname)
   );

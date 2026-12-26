@@ -1,5 +1,6 @@
 import type { MetadataRoute } from 'next'
 import { ALL_GUIDES } from '@/content/guides'
+import { ELEVATOR_MODEL, lessonOf } from '@/content/guides/lessons'
 import { PRICE_SCENARIOS, scenarioPath } from '@/content/calculator'
 import { fetchBlogPosts } from '@/lib/blog/api'
 import { fullImageUrl } from '@/lib/blog/localize'
@@ -40,12 +41,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     changeFrequency: 'weekly' as const,
     priority: p === '/elevator-price-calculator' ? 0.9 : 0.8,
   }))
-  const guideEntries = ALL_GUIDES.map((g) => ({
-    url: `${SITE}/guides/${encodeURIComponent(g.slug)}`,
-    lastModified: g.updatedAt,
-    changeFrequency: 'monthly' as const,
-    priority: 0.8,
-  }))
+  // Each part's own pictures (rendered from its 3D model): whole, then taken apart. Search engines index both.
+  const guidePicture = (name: string) => `${SITE}/images/guides/3d/${name}.webp`
+  const guideEntries = ALL_GUIDES.map((g) => {
+    const key = lessonOf(g.slug)?.model.key
+    return {
+      url: `${SITE}/guides/${encodeURIComponent(g.slug)}`,
+      lastModified: g.updatedAt,
+      changeFrequency: 'monthly' as const,
+      priority: 0.8,
+      images: key ? [guidePicture(key), guidePicture(`${key}-parts`)] : [guidePicture(ELEVATOR_MODEL.key)],
+    }
+  })
 
   // Category landing pages, top-level AND sub — the subcategories are where the
   // products and the high-intent queries are ("ماكينات جير", "كونتاكتورات").
