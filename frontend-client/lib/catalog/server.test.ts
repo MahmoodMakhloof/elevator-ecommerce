@@ -9,7 +9,10 @@ const respond = (status: number, body: unknown = {}) =>
     new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } }),
   );
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 describe("by-slug reads decide whether a page exists", () => {
   it("return null when the API says 404", async () => {
@@ -21,10 +24,12 @@ describe("by-slug reads decide whether a page exists", () => {
   it.each([429, 500, 503])(
     "throw on %i instead of rendering a cacheable 404",
     async (status) => {
+      // A busy answer is asked again first (lib/api/server.ts): the waits pass at once here.
+      vi.useFakeTimers();
       respond(status);
-      await expect(fetchBrandBySlug("montanari")).rejects.toThrow();
-      await expect(fetchItemBySlug("x")).rejects.toThrow();
-      await expect(fetchCategoryBySlug("automatic-doors")).rejects.toThrow();
+      const reads = Promise.allSettled([fetchBrandBySlug("montanari"), fetchItemBySlug("x"), fetchCategoryBySlug("automatic-doors")]);
+      await vi.runAllTimersAsync();
+      expect((await reads).map((r) => r.status)).toEqual(["rejected", "rejected", "rejected"]);
     },
   );
 

@@ -8,6 +8,7 @@ import { validateEnvOrThrow } from "./common/config/env.validation";
 import { PrismaModule } from "./prisma/prisma.module";
 import { SuperadminModule } from "./superadmin/superadmin.module";
 import { MailModule } from "./common/mail/mail.module";
+import { readsFromInside } from "./common/throttle/inside";
 import { RedisThrottlerStorage } from "./common/redis-throttler.storage";
 import { CronLockModule } from "./common/cron-lock.module";
 import { JwtAuthGuard } from "./common/guards/jwt-auth.guard";
@@ -98,6 +99,8 @@ import { IntegrationModule } from "./integration/integration.module";
           limit: parseInt(process.env.RATE_LIMIT_LIMIT || "100", 10),
         },
       ],
+      // The site's own servers read for every visitor from one address.
+      skipIf: readsFromInside,
     }),
     PrismaModule,
     SuperadminModule,

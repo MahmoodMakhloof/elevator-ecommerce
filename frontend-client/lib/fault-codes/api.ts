@@ -1,28 +1,18 @@
 import "server-only";
+import { fetchFromApi, nullIfNotFound } from "@/lib/api/server";
 import type { FaultShape } from "./reader";
 
 /**
  * Server-side reads of the public fault-code library (backend
- * public/fault-codes/*, REVIEWED codes only). Same base-URL resolution and
- * revalidation as lib/blog/api.ts.
+ * public/fault-codes/*, REVIEWED codes only). The reads that decide whether a
+ * page exists say «no» only when the API does (nullIfNotFound); lists degrade
+ * to empty.
  */
-
-const API_URL =
-  (typeof window === "undefined" ? process.env.API_URL : null) ||
-  process.env.NEXT_PUBLIC_API_URL ||
-  "http://localhost:4422/api/v1";
 
 const REVALIDATE = 300; // reviewed codes change rarely; a review surfaces within 5 minutes
 
-async function apiGet<T>(path: string, revalidate: number = REVALIDATE): Promise<T | null> {
-  try {
-    const res = await fetch(`${API_URL}${path}`, { next: { revalidate }, headers: { Accept: "application/json" } });
-    if (!res.ok) return null;
-    return (await res.json()) as T;
-  } catch {
-    return null;
-  }
-}
+const read = <T,>(path: string, revalidate: number = REVALIDATE) => fetchFromApi<T>(path, { headers: { Accept: "application/json" } }, { revalidate });
+const list = <T,>(path: string, revalidate?: number): Promise<T | null> => read<T>(path, revalidate).catch(() => null);
 
 export type FaultSource = "MANUFACTURER_MANUAL" | "VERIFIED_TECHNICIAN";
 
@@ -69,13 +59,13 @@ export interface FaultSearchHit extends FaultShape {
 
 const seg = (s: string) => encodeURIComponent(s);
 
-export const fetchFaultBrands = async () => (await apiGet<FaultBrandSummary[]>("/public/fault-codes")) ?? [];
-export const fetchFaultBrand = (brand: string) => apiGet<FaultBrandSummary>(`/public/fault-codes/${seg(brand)}`);
-export const fetchFaultModel = (brand: string, model: string) => apiGet<FaultModelPage>(`/public/fault-codes/${seg(brand)}/${seg(model)}`);
+export const fetchFaultBrands = async () => (await list<FaultBrandSummary[]>("/public/fault-codes")) ?? [];
+export const fetchFaultBrand = (brand: string) => nullIfNotFound(read<FaultBrandSummary>(`/public/fault-codes/${seg(brand)}`));
+export const fetchFaultModel = (brand: string, model: string) => nullIfNotFound(read<FaultModelPage>(`/public/fault-codes/${seg(brand)}/${seg(model)}`));
 export const fetchFaultCode = (brand: string, model: string, code: string) =>
-  apiGet<FaultCodePage>(`/public/fault-codes/${seg(brand)}/${seg(model)}/${seg(code)}`);
+  nullIfNotFound(read<FaultCodePage>(`/public/fault-codes/${seg(brand)}/${seg(model)}/${seg(code)}`));
 export const fetchFaultSearch = async (q: string) =>
-  (await apiGet<{ q: string; results: FaultSearchHit[] }>(`/public/fault-codes/search?q=${encodeURIComponent(q)}`))?.results ?? [];
+  (await list<{ q: string; results: FaultSearchHit[] }>(`/public/fault-codes/search?q=${encodeURIComponent(q)}`))?.results ?? [];
 export interface GuideCodesBoard {
   brand: { slug: string; name: string; nameAr: string | null };
   model: { slug: string; name: string; nameAr?: string | null; version: string | null };
@@ -85,6 +75,6 @@ export interface GuideCodesBoard {
  * The codes that lead to a maintenance guide, card by card. The guide pages are built while the API may be
  * down (a deploy), so they ask again after a minute instead of five.
  */
-export const fetchCodesByGuide = async (slug: string) => (await apiGet<{ boards: GuideCodesBoard[] }>(`/public/fault-codes/by-guide/${seg(slug)}`, 60))?.boards ?? [];
+export const fetchCodesByGuide = async (slug: string) => (await list<{ boards: GuideCodesBoard[] }>(`/public/fault-codes/by-guide/${seg(slug)}`, 60))?.boards ?? [];
 export const fetchFaultPaths = async () =>
-  (await apiGet<Array<{ brand: string; model: string; code: string; updatedAt: string }>>("/public/fault-codes/paths")) ?? [];
+  (await list<Array<{ brand: string; model: string; code: string; updatedAt: string }>>("/public/fault-codes/paths")) ?? [];

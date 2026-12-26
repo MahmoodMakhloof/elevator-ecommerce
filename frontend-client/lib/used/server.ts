@@ -1,5 +1,5 @@
 import "server-only";
-import { fetchFromApi } from "@/lib/api/server";
+import { fetchFromApi, nullIfNotFound } from "@/lib/api/server";
 import type { Listing, Page, SellerPage } from "./types";
 
 /** USED-MARKET — server reads for SEO pages (anonymous: masked text, never contact data). */
@@ -7,11 +7,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 export async function fetchPublicListing(id: string): Promise<Listing | null> {
   if (!UUID_RE.test(id)) return null;
-  try {
-    return await fetchFromApi<Listing>(`/used/listings/${id}`, undefined, { revalidate: 120 });
-  } catch {
-    return null;
-  }
+  return nullIfNotFound(fetchFromApi<Listing>(`/used/listings/${id}`, undefined, { revalidate: 120 }));
 }
 
 /** The newest public listings, for the first HTML of /used (crawlers and the moment before the app loads). */
@@ -26,11 +22,7 @@ export async function fetchLatestListings(limit = 20): Promise<Listing[]> {
 
 export async function fetchSellerPage(userId: string): Promise<SellerPage | null> {
   if (!UUID_RE.test(userId)) return null;
-  try {
-    return await fetchFromApi<SellerPage>(`/used/sellers/${userId}`, undefined, { revalidate: 300 });
-  } catch {
-    return null;
-  }
+  return nullIfNotFound(fetchFromApi<SellerPage>(`/used/sellers/${userId}`, undefined, { revalidate: 300 }));
 }
 
 export async function fetchUsedSitemap(): Promise<Array<{ id: string; updatedAt: string }>> {

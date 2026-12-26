@@ -4,7 +4,7 @@ import { JsonLd } from "@/components/seo/JsonLd";
 import { BreadcrumbJsonLd } from "@/components/seo/BreadcrumbJsonLd";
 import { ProjectCard } from "@/components/projects-gallery/ProjectCard";
 import { SITE_URL, ORG_NAME_AR } from "@/lib/seo/site";
-import { fetchCompletedProjects } from "@/lib/trust/server";
+import { fetchGallery } from "@/lib/trust/server";
 import { projectTitle } from "@/lib/trust/types";
 
 export const revalidate = 300;
@@ -15,7 +15,7 @@ const DESCRIPTION =
 const URL = `${SITE_URL}/projects-gallery`;
 
 export async function generateMetadata(): Promise<Metadata> {
-  const projects = await fetchCompletedProjects();
+  const projects = await fetchGallery();
   if (projects.length === 0) return { title: "مشاريع منفّذة", robots: { index: false, follow: true } };
   return {
     title: TITLE,
@@ -33,7 +33,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** Public gallery of published completed projects. 404 while empty. */
 export default async function ProjectsGalleryPage() {
-  const projects = await fetchCompletedProjects();
+  const projects = await fetchGallery();
   if (projects.length === 0) notFound();
 
   return (
