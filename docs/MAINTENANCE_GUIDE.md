@@ -66,8 +66,12 @@ a fault code opens the right one. Structured data: `TechArticle` with the 3D mod
 sitemap lists each part's two pictures.
 
 **From the store:** a product whose part is taught carries a card to its lesson (`PartGuideCard`, site and customer app).
-`packages/guides/store.ts` says which: by the product's first words («كونتاكتور…», «كالون…»), then by its category. A
-category page lists its lessons with their pictures (`content/categories/*.data.ts`, `relatedGuides`).
+`packages/guides/store.ts` says which: by the product's first words («كونتاكتور…», «كالون…»), then by its shelf. A shelf's own
+page carries the same card.
+
+**To the store:** every fault, every end of a complaint and every fault code shows the parts that mend it, with the store's own
+products, or a request to the traders for what it does not list (`buy.ts`). A place of the lift leads to its spare parts. The
+catalogue itself is divided by the same places: `docs/CATALOGUE.md`.
 
 ## On the home screens
 
@@ -87,5 +91,5 @@ stands in the same list as its parts: a finger moving up or down scrolls, one mo
 false in the protocol), and full screen gives the lift every drag. A lesson keeps its model in place while its tabs move.
 
 The WebView is handed in by each app (`GuideNav.webView`). An install from before it was built in gets `null`, keeps the
-pictures with their numbers, and a button opens the live model in the browser. The customer app also asks for a part or a
-technician from a guide; the business app has neither.
+pictures with their numbers, and a button opens the live model in the browser. The customer app also shows the parts for a
+fault (`BuyParts`), and asks for a part or a technician from a guide; the business app has none of these.
