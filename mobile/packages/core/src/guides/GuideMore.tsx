@@ -21,7 +21,9 @@ import { neighbours, placeOf } from './content/places';
 import { ownerAdvice } from './content/hub';
 import type { SymptomTree } from './content/trees';
 import type { GuideStep, MaintenanceGuide } from './content/types';
-import { partSearchTerms } from './guideLinks';
+import { BuyParts } from './BuyParts';
+import { WANTS, guideBuy } from './content/buy';
+import { lessonOf } from './content/lessons';
 import { partCard, shortName } from './guideNames';
 import { useGuideNav } from './nav';
 
@@ -216,19 +218,25 @@ export function GuideMore({ guide, tree, plain }: { guide: MaintenanceGuide; tre
 }
 
 /** At the end of what was read: ask for the part or a technician (where the app offers it), then the parts next to it. */
-export function GuideEnd({ guide }: { guide: MaintenanceGuide }) {
+export function GuideEnd({ guide, parts = true }: { guide: MaintenanceGuide; /** The store's products of the part, too. */ parts?: boolean }) {
   const theme = useTheme();
   const c = theme.colors;
   const { t } = useI18n();
   const nav = useGuideNav();
   const { slug } = guide;
   const name = shortName(slug);
-  const part = guide.relatedPartCategories.length ? partSearchTerms(guide, 1)[0] : undefined;
+  const buy = guideBuy(slug);
+  const part = buy[0] ? WANTS[buy[0]].nameAr : undefined;
   const place = placeOf(slug);
   const siblings = place?.parts.filter((x) => x.slug !== slug) ?? [];
   const { prev, next } = neighbours(slug);
   return (
     <View style={styles.gap20}>
+      {parts && buy.length && nav.openItem ? (
+        <Block>
+          <BuyParts wants={buy} title={lessonOf(slug) ? t('common.guides.buy.inStore', { name }) : t('common.guides.buy.related')} note={t('common.guides.buy.from')} />
+        </Block>
+      ) : null}
       {(part && nav.requestPart) || nav.hireTechnician ? (
         <View style={styles.gap8}>
           {part && nav.requestPart ? <Button label={t('common.guides.article.quick.requestPart', { term: part })} icon="pricetag-outline" variant="outline" fullWidth onPress={() => nav.requestPart?.(part, name)} /> : null}

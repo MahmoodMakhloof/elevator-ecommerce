@@ -43,8 +43,9 @@ export interface GuideNav {
   openCode: (ref: FaultRef) => void;
   /** A quote request for a part named in a guide. */
   requestPart?: (term: string, guide: string) => void;
-  /** The store search. */
-  searchPart?: (term: string) => void;
+  /** A product, and a shelf (by id or slug), in an app that has the store. */
+  openItem?: (id: string) => void;
+  openShelf?: (idOrSlug: string) => void;
   hireTechnician?: (title?: string) => void;
 }
 

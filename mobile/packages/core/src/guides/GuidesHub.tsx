@@ -23,6 +23,7 @@ import { GUIDE_ENTRAPMENT_SLUG, GUIDE_SYMPTOMS, OWNER_SLUGS, TRAPPED_NOW, search
 import { ELEVATOR_MODEL } from './content/lessons';
 import { partAt, type PlaceKey } from './content/places';
 import { quickOf } from './content/quick';
+import { PLACE_SHELF } from './content/shelves';
 import { SAFETY_GUIDE_SLUG, VISIT_GUIDE_SLUG } from './content/tech';
 import { HYDRAULIC_SLUG, PLACE_CARDS, partCard, shortName, type PartCard } from './guideNames';
 import { LIFT_ASPECT } from './GuideScreens';
@@ -228,10 +229,19 @@ function LiftMap({ onFull }: { onFull: (full: boolean) => void }) {
         <LanguageNote />
         {shown.map((p) => (
           <View key={p.key} style={styles.gap8}>
-            <Text variant="subheading" accessibilityRole="header">
-              {p.nameAr}
-              <Text variant="caption" tone="muted">{`  ${p.textAr}`}</Text>
-            </Text>
+            <View style={styles.placeHead}>
+              <Text variant="subheading" accessibilityRole="header" style={styles.flex}>
+                {p.nameAr}
+                <Text variant="caption" tone="muted">{`  ${p.textAr}`}</Text>
+              </Text>
+              {nav.openShelf ? (
+                <Pressable onPress={() => nav.openShelf?.(PLACE_SHELF[p.key])} hitSlop={12} accessibilityRole="button" accessibilityLabel={`${t('common.guides.buy.place')}: ${p.nameAr}`} style={({ pressed }) => (pressed ? styles.dim : null)}>
+                  <Text variant="label" tone="link">
+                    {t('common.guides.buy.place')}
+                  </Text>
+                </Pressable>
+              ) : null}
+            </View>
             <View style={styles.grid}>
               {p.parts.map((x, i) => (
                 <Part key={x.slug} card={x} width={cell} n={here ? i + 1 : undefined} on={chosen?.slug === x.slug} onPress={() => nav.openGuide(x.slug)} />
@@ -392,6 +402,8 @@ const styles = StyleSheet.create({
   placesBar: { borderBottomWidth: StyleSheet.hairlineWidth },
   places: { paddingHorizontal: 16, paddingVertical: 8, gap: 8 },
   place: { minHeight: 36, justifyContent: 'center', paddingHorizontal: 16, borderWidth: 1.5 },
+  placeHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  dim: { opacity: 0.6 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   part: { borderWidth: 1, overflow: 'hidden' },
   partThumb: { width: '100%' },

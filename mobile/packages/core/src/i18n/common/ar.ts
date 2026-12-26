@@ -425,6 +425,18 @@ export const common = {
     openFailed: 'تعذّر فتح الرابط',
     title: 'دليل الصيانة',
     partCard: 'افهم القطعة على مجسم 3D',
+    /** The parts to buy, under a proven fault. */
+    buy: {
+      title: 'القطع المناسبة',
+      note: 'بعد أن تتأكد من العطل. طابق الموديل والبيانات المكتوبة على القديمة.',
+      inStore: '{name} في المتجر',
+      related: 'قطع مرتبطة بالعطل',
+      from: 'من تجار مونترا. طابق الموديل والبيانات المكتوبة على القديمة.',
+      ask: 'اطلبها من التجار',
+      quote: 'اطلب عرض سعر',
+      all: 'كل {name}',
+      place: 'قطع الغيار',
+    },
     /** The block on the home screens. */
     home: {
       open: 'افتح الدليل',

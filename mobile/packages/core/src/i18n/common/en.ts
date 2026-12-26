@@ -370,6 +370,18 @@ export const common = {
     openFailed: 'Could not open the link',
     title: 'Maintenance guide',
     partCard: 'See how the part works in 3D',
+    /** The parts to buy, under a proven fault. */
+    buy: {
+      title: 'Parts for it',
+      note: 'Once you are sure of the fault. Match the model and the data on the old part.',
+      inStore: '{name} in the store',
+      related: 'Parts for this fault',
+      from: 'From the traders on Montra. Match the model and the data on the old part.',
+      ask: 'Ask the traders',
+      quote: 'Ask for a quote',
+      all: 'All {name}',
+      place: 'Spare parts',
+    },
     /** The block on the home screens. */
     home: {
       open: 'Open the guide',

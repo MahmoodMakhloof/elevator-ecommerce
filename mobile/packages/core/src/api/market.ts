@@ -1050,6 +1050,7 @@ export interface MarketCategory {
   id: string;
   name: string;
   nameAr: string | null;
+  image?: string | null;
   parentId: string | null;
   children?: MarketCategory[];
 }

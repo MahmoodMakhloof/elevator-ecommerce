@@ -132,7 +132,7 @@ Customer (`apps/customer/app`): guests can browse everything.
 request/new  request/[id]?rate=<offerId>  request/offer/[offerId]?requestId=     request/new attaches files (AttachFiles → marketApi.uploadMarketFile)
 request/batch/[batchId]   v11 batch quote request (several parts sent together from the cart's «اطلب عروض أسعار» section via shop/quote)
 notifications   settings/{verification,language,country,profile,delete-account}
-shop/{search,brands,cart,checkout,quote,wallet,loyalty}  shop/category/[id]  shop/item/[id] (id or slug)  shop/brand/[id]
+shop/{search,brands,categories,cart,checkout,quote,wallet,loyalty}  shop/category/[id] (id or slug)  shop/item/[id] (id or slug)  shop/brand/[id]   categories follow the lift: docs/CATALOGUE.md
 shop/orders/{index,[id]}  shop/returns/{index,new,[id]}
 project/new  project/list  project/tool  project/[id]  project/studio
                      project/[id] = free BOM tool (edit, Excel export, «حوّلها لمناقصة» → /tender/new?fromProject=<id>,
@@ -149,7 +149,7 @@ used  used/[id]  used/new?id=  used/mine  used/favorites  used/contacts  used/se
 guides  guides/[slug]   GUIDES «دليل الصيانة» (static content from packages/guides via scripts/sync-shared.mjs; HomeGuide block on every Home + Account «تعلّم» row)
 fault-codes?q=  fault-codes/[brand]/[model]/[code]   FAULT CODES «أكواد الأعطال»: shared screens in packages/core/src/faults (docs/FAULT_CODES.md; also in the business app)
 +native-intent       rewrites storefront app links: /items/<slug> → /shop/item/<slug>, /market/requests[/<id>] → /requests | /request/<id>,
-                     /market/rate/<offerId> → /request/offer/<offerId>, /cart/share/<token> → /shop/cart-share/<token>
+                     /market/rate/<offerId> → /request/offer/<offerId>, /cart/share/<token> → /shop/cart-share/<token>, /categories[/<slug>] → /shop/categories | /shop/category/<slug>
 ```
 
 Business (`apps/business/app`): `index.tsx` routes by role — TRADER → `/(trader)/inbox`,

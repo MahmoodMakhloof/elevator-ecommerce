@@ -11,6 +11,7 @@ import type { IconName } from '../ui/iconMap';
 import { Text } from '../ui/Text';
 import { useTheme } from '../ui/theme';
 import { Block, PROSE, openExternal } from './ArticleParts';
+import { BuyParts } from './BuyParts';
 import { useSessionChecklist } from './checklistSession';
 import { VALUE_SOURCES, type GuideLesson, type LessonFault, type LessonQuestion, type LessonValue, type ModelItem } from './content/lesson-types';
 import type { Stage } from './stage/useStage';
@@ -227,6 +228,7 @@ export function Faults({ faults, stage }: { faults: LessonFault[]; stage: Stage 
                   </View>
                 ))}
                 {f.show ? <LinkButton icon="eye-outline" label={f.show.clip ? t('common.guides.lesson.replay') : t('common.guides.lesson.point')} onPress={() => stage.show(f.show)} /> : null}
+                <BuyParts wants={f.buy} />
               </View>
             ) : null}
           </Block>

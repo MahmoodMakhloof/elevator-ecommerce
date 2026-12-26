@@ -37,7 +37,6 @@ const ALLOWLIST = {
   'customer/project/tool.tsx': 'form/calculator; the estimate is advisory and a failure is shown inline by the estimate card',
   'customer/settings/country.tsx': 'static country picker; error with retry is handled, the list is never empty',
   'customer/shop/brand/[id].tsx': 'item list renders through ItemGrid, which owns the empty and error + retry states',
-  'customer/shop/category/[id].tsx': 'item list renders through ItemGrid, which owns the empty and error + retry states',
   'customer/shop/cart.tsx': 'cart is local state, there is no request to fail; the empty cart has its own next step',
   'customer/shop/checkout.tsx': 'form with advisory lookups (saved addresses, wallet, loyalty); each degrades to hidden, payment options blocks submit',
   'business/(auth)/join.tsx': 'application form; the category list is optional and a submit failure keeps a persistent inline error',

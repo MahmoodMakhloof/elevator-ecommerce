@@ -3,7 +3,7 @@
  * Import only from '@montra/core' (not deep paths) so files can move freely.
  */
 
-export { config, assetUrl } from './config';
+export { config, assetUrl, shelfPicture } from './config';
 
 // HTTP client
 export {
@@ -34,6 +34,7 @@ export * as notificationsApi from './api/notifications';
 export * as devicesApi from './api/devices';
 // Owned and filled by feature agents (see mobile/AGENTS.md)
 export * as storeApi from './api/store';
+export * as partsApi from './api/parts';
 export * as projectsApi from './api/projects';
 export * as traderApi from './api/trader';
 export * as cabinApi from './api/cabin';

@@ -43,3 +43,8 @@ export function assetUrl(path: string | null | undefined): string | null {
   const origin = config.apiUrl.replace(/\/api\/v\d+$/, '');
   return `${origin}${path.startsWith('/') ? '' : '/'}${path}`;
 }
+
+/** A shelf's picture at the size of a tile: the site keeps a small twin (-s) beside each of its own; any other picture as it is. */
+export function shelfPicture(path: string | null | undefined): string | null {
+  return assetUrl(path)?.replace(/(\/images\/categories\/[a-z0-9-]+?)(?:-s)?\.webp(?=$|\?)/, '$1-s.webp') ?? null;
+}

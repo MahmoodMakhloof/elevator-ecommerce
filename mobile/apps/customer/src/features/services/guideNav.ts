@@ -19,7 +19,8 @@ export const guideNav: GuideNav = {
       // `from: 'fault'` is the existing «title + brand + note» prefill of /request/new.
       params: { from: 'fault', title: term.slice(0, 200), note: getT()('common.guides.article.quick.partNote', { guide }).slice(0, 500) },
     }),
-  searchPart: (term) => router.push({ pathname: '/shop/search', params: { q: term } }),
+  openItem: (id) => router.push({ pathname: '/shop/item/[id]', params: { id } }),
+  openShelf: (idOrSlug) => router.push({ pathname: '/shop/category/[id]', params: { id: idOrSlug } }),
   hireTechnician: (title) => router.push(technicianRequestHref({ service: 'repair', ...(title ? { title } : {}) })),
 };
 

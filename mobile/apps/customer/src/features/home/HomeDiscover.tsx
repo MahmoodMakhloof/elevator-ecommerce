@@ -19,7 +19,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { router, type Href } from 'expo-router';
-import { assetUrl, Card, localizedName, SkeletonBox, storeApi, Text, useApi, useI18n } from '@montra/core';
+import { assetUrl, Card, localizedName, shelfPicture, SkeletonBox, storeApi, Text, useApi, useI18n } from '@montra/core';
 import { ItemCard, ITEM_CARD_HEIGHT } from '../store/components/ItemCard';
 import { ProductImage } from '../store/components/ProductImage';
 import { usePriceScope } from '../store/hooks/usePriceScope';
@@ -124,7 +124,7 @@ function CategoriesBlock() {
   }
   if (error || top.length === 0) return null;
   return (
-    <Block title={t('roleHome.discover.categories')} seeAll="/shop">
+    <Block title={t('roleHome.discover.categories')} seeAll="/shop/categories">
       {/* «كتالوج مونترا» (web parity): three per row, the top six. */}
       <View style={styles.catGrid}>
         {top.map((c) => {
@@ -137,7 +137,7 @@ function CategoriesBlock() {
               style={styles.category}
             >
               <View style={styles.catPhoto}>
-                <ProductImage uri={assetUrl(c.image)} iconSize={28} />
+                <ProductImage uri={shelfPicture(c.image)} iconSize={28} />
               </View>
               <Text variant="small" center numberOfLines={2} style={styles.catName}>
                 {name}
@@ -236,8 +236,8 @@ const styles = StyleSheet.create({
   // Rails run edge to edge (negative inset margin); content still starts on the Home's grid.
   rail: { gap: 12, paddingBottom: 8 },
   catGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  category: { flexBasis: '30%', flexGrow: 1, padding: 8, paddingVertical: 12, gap: 8, alignItems: 'center' },
-  catPhoto: { width: 64, height: 64 },
+  category: { flexBasis: '30%', flexGrow: 1, padding: 6, paddingBottom: 10, gap: 6, alignItems: 'center' },
+  catPhoto: { width: 88, height: 80 },
   catName: { fontWeight: '600' },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, paddingStart: 8, paddingEnd: 16, minHeight: 48 },
   featuredCell: { width: FEATURED_WIDTH, height: ITEM_CARD_HEIGHT },
