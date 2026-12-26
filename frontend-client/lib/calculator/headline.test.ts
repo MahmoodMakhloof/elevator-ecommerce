@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PRICE_SCENARIOS, calculatorPage } from "@/content/calculator";
-import { arThousands, headlineFloors, priceHeadline } from "./headline";
+import { REVIEWED_WITHIN_DAYS, arThousands, headlineFloors, isReviewed, priceHeadline } from "./headline";
 import { TABLE_FLOORS } from "./price-table";
 import { CAPACITIES, TIERS, type PriceTableRow } from "./types";
 
@@ -55,6 +55,15 @@ describe("priceHeadline", () => {
     expect(priceHeadline(scenario("5-floors-building"), [], 2026)).toEqual(written);
     expect(headlineFloors(scenario("maintenance-monthly-cost"))).toBeNull();
     expect(priceHeadline(scenario("maintenance-monthly-cost"), [], 2026).title).toBe("تكلفة صيانة الاسانسير الشهرية 2026 — احسبها | مونترا");
+  });
+
+  it("a rate card left alone for two months gives no figure to a title", () => {
+    const now = Date.parse("2026-12-26T12:00:00Z");
+    const daysAgo = (d: number) => new Date(now - d * 86_400_000).toISOString();
+    expect(isReviewed(daysAgo(1), now)).toBe(true);
+    expect(isReviewed(daysAgo(REVIEWED_WITHIN_DAYS - 1), now)).toBe(true);
+    expect(isReviewed(daysAgo(REVIEWED_WITHIN_DAYS + 1), now)).toBe(false);
+    expect(isReviewed(null, now)).toBe(false);
   });
 
   it("asks for the heights its table shows", () => {

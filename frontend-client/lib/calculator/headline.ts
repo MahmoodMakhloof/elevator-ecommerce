@@ -14,6 +14,14 @@ export interface Headline {
   description: string;
 }
 
+/**
+ * A title stays in search results for weeks after it is read, so only figures the owner has looked at lately go into one.
+ * The page itself shows its table, with the date it was updated.
+ */
+export const REVIEWED_WITHIN_DAYS = 60;
+export const isReviewed = (updatedAt: string | null | undefined, now = Date.now()): boolean =>
+  !!updatedAt && now - Date.parse(updatedAt) < REVIEWED_WITHIN_DAYS * 24 * 60 * 60 * 1000;
+
 const MAX_TITLE = 60;
 const MAX_DESCRIPTION = 155;
 
