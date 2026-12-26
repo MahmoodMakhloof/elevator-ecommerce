@@ -1,13 +1,14 @@
 import { withYear } from "@/content/categories/types";
-import { TABLE_FLOORS, arFloors } from "./price-table";
-import type { CalculatorEstimate, PriceTableRow } from "./types";
+import { LIFT_PERSONS, type LiftCapacity, type LiftRange } from "./price";
+import { TABLE_FLOORS, type PriceRow } from "./price-table";
+import { arFloors } from "./words";
 import { calculatorPage } from "@/content/calculator/calculator-page.data";
 import type { CalculatorPageContent } from "@/content/calculator/types";
 
 /**
  * What a price page is called in search: «تكلفة تركيب أسانسير 5 أدوار 2026: من 374 ألف جنيه». Whoever asks «بكام» chooses
- * the result that answers. The figures are the page's own table, from the admin's rate card, so the two always agree;
- * without a priced card the written title stands.
+ * the result that answers. The figures are the page's own table, from the owner's price list, so the two always agree;
+ * without one the written title stands.
  */
 export interface Headline {
   title: string;
@@ -29,7 +30,7 @@ const MAX_DESCRIPTION = 155;
 export function arThousands(n: number): string {
   return n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1).replace(/\.0$/, "")} مليون` : `${Math.round(n / 1000)} ألف`;
 }
-const span = (r: Pick<CalculatorEstimate, "low" | "high">) =>
+const span = (r: LiftRange) =>
   r.high < 1_000_000 ? `من ${Math.round(r.low / 1000)} إلى ${Math.round(r.high / 1000)} ألف جنيه` : `من ${arThousands(r.low)} إلى ${arThousands(r.high)} جنيه`;
 
 /** What the page's table compares (CalculatorLanding's PriceTable asks the same). */
@@ -42,16 +43,16 @@ const fits = (words: string, description: string, content: CalculatorPageContent
   description: description.length <= MAX_DESCRIPTION ? description : content.metaDescriptionAr,
 });
 
-export function priceHeadline(content: CalculatorPageContent, rows: PriceTableRow[], year = new Date().getFullYear()): Headline {
+export function priceHeadline(content: CalculatorPageContent, rows: PriceRow[], year = new Date().getFullYear()): Headline {
   const written = { title: withYear(content.metaTitleAr, year), description: content.metaDescriptionAr };
   const { preset } = content;
-  const at = (floors: number, capacity: number, tier = "STANDARD") => rows.find((r) => r.floors === floors && r.capacity === `${capacity}` && r.tier === tier);
-  const least = (among: PriceTableRow[]) => (among.length ? among.reduce((a, b) => (b.low < a.low ? b : a)) : null);
+  const at = (floors: number, capacity: LiftCapacity) => rows.find((r) => r.floors === floors && r.capacity === capacity && r.tier === "STANDARD");
+  const least = (among: PriceRow[]) => (among.length ? among.reduce((a, b) => (b.low < a.low ? b : a)) : null);
   const by = comparedBy(content);
 
   if (by === "floors") {
     const from = least(rows);
-    const usual = at(5, 450);
+    const usual = at(5, "450");
     if (!from || !usual) return written;
     return fits(
       `تكلفة تركيب أسانسير ${year}: من ${arThousands(from.low)} جنيه + حاسبة`,
@@ -61,11 +62,11 @@ export function priceHeadline(content: CalculatorPageContent, rows: PriceTableRo
   }
 
   if (by === "capacity") {
-    const own = rows.filter((r) => r.capacity === `${preset.capacity}`);
+    const own = rows.filter((r) => r.capacity === preset.capacity);
     const from = least(own);
     const usual = at(5, preset.capacity);
     if (!from || !usual) return written;
-    const persons = preset.capacity === 320 ? 4 : preset.capacity === 450 ? 6 : 8;
+    const persons = LIFT_PERSONS[preset.capacity];
     return fits(
       `سعر أسانسير ${persons} أفراد ${year}: من ${arThousands(from.low)} جنيه بالتركيب`,
       `سعر أسانسير ${persons} أفراد لعمارة 5 أدوار ${span(usual)} بالتوريد والتركيب. جدول من ${arFloors(own[0].floors)} إلى ${arFloors(own[own.length - 1].floors)} بثلاث فئات، ومقاس البئر المناسب.`,
@@ -73,7 +74,7 @@ export function priceHeadline(content: CalculatorPageContent, rows: PriceTableRo
     );
   }
 
-  if (preset.buildingType === "VILLA") {
+  if (preset.building === "VILLA") {
     const from = least(rows);
     const usual = at(preset.floors, preset.capacity);
     if (!from || !usual) return written;
@@ -86,7 +87,7 @@ export function priceHeadline(content: CalculatorPageContent, rows: PriceTableRo
 
   const here = rows.filter((r) => r.floors === preset.floors);
   const from = least(here);
-  const usual = at(preset.floors, 450);
+  const usual = at(preset.floors, "450");
   if (!from || !usual) return written;
   return fits(
     // «12 دور», as it is typed.

@@ -1,62 +1,29 @@
 import "server-only";
 import { fetchFromApi } from "@/lib/api/server";
 import type { CalculatorPageContent } from "@/content/calculator/types";
-import { estimateSearch } from "./estimate";
 import { headlineFloors, isReviewed, priceHeadline, type Headline } from "./headline";
-import type {
-  CalculatorBuildingType,
-  CalculatorConfig,
-  CalculatorEstimate,
-  EstimateQuery,
-  EstimateResponse,
-  PriceTableResponse,
-} from "./types";
+import { emptyPriceList, priceListOf, type LiftPriceList } from "./price";
+import { priceRows } from "./price-table";
+
+type PublishedList = { enabled: false } | ({ enabled: true; updatedAt: string | null } & LiftPriceList);
 
 /**
- * Which calculator choices are priced. Degrades to disabled (the pages then
- * ask for a quote) — a failing API never blanks the page.
+ * The owner's lift price list (backend/src/calculator): the calculator, the price tables and the titles all read it.
+ * Without one, or when the server does not answer, a list with no price in it: the pages then ask for a quotation.
  */
-export async function fetchCalculatorConfig(): Promise<CalculatorConfig> {
+export async function fetchPriceList(): Promise<{ list: LiftPriceList; updatedAt: string | null }> {
   try {
-    const cfg = await fetchFromApi<CalculatorConfig>("/client/calculator/config", undefined, { revalidate: 300 });
-    return cfg && cfg.enabled === true && cfg.options ? cfg : { enabled: false };
+    const res = await fetchFromApi<PublishedList>("/client/calculator/price-list", undefined, { revalidate: 300 });
+    if (res?.enabled) return { list: priceListOf(res), updatedAt: res.updatedAt };
   } catch {
-    return { enabled: false };
+    // Said by the pages themselves.
   }
+  return { list: emptyPriceList(), updatedAt: null };
 }
 
-/** The total range for the page's preset, so the first estimate is in the HTML. */
-export async function fetchCalculatorEstimate(query: EstimateQuery): Promise<CalculatorEstimate | null> {
-  try {
-    const res = await fetchFromApi<EstimateResponse>(`/client/calculator/estimate?${estimateSearch(query)}`, undefined, {
-      revalidate: 300,
-    });
-    return res?.priced ? res : null;
-  } catch {
-    return null;
-  }
-}
-
-/** Total ranges for several floor counts at once, for the price tables printed in the HTML. */
-export async function fetchPriceTable(
-  buildingType: CalculatorBuildingType,
-  floors: number[],
-): Promise<Extract<PriceTableResponse, { enabled: true }> | null> {
-  try {
-    const res = await fetchFromApi<PriceTableResponse>(
-      `/client/calculator/table?buildingType=${buildingType}&floors=${floors.join(",")}`,
-      undefined,
-      { revalidate: 300 },
-    );
-    return res?.enabled && res.rows.length ? res : null;
-  } catch {
-    return null;
-  }
-}
-
-/** The page's title and description, with the figures of its own table while the rate card is freshly reviewed (headline.ts). */
+/** The page's title and description, with the figures of its own table while the list is freshly reviewed (headline.ts). */
 export async function fetchHeadline(content: CalculatorPageContent): Promise<Headline> {
   const floors = headlineFloors(content);
-  const table = floors ? await fetchPriceTable(content.preset.buildingType, floors) : null;
-  return priceHeadline(content, table && isReviewed(table.updatedAt) ? table.rows : []);
+  const { list, updatedAt } = floors ? await fetchPriceList() : { list: null, updatedAt: null };
+  return priceHeadline(content, floors && list && isReviewed(updatedAt) ? priceRows(list, floors) : []);
 }

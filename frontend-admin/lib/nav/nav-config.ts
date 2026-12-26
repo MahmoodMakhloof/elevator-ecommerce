@@ -7,7 +7,7 @@ import {
   Award, MapPinned, MessageCircle, Bell, Settings, Skull, Plus, Building2, MessageSquare, TrendingUp,
   MapPin, Cog, LineChart, Scale, Handshake, Search, Sparkles,
   Zap, ToggleRight, Globe2, Flag, QrCode, Gift, Gavel, Recycle, Layers, Truck, PackageX, Banknote, ThumbsDown,
-  ClipboardCheck, FlaskConical, PhoneCall, Plug,
+  ClipboardCheck, FlaskConical, PhoneCall, Plug, Calculator,
 } from "lucide-react";
 
 export type NavGroupKey =
@@ -115,6 +115,7 @@ export const NAV_ITEMS: NavItem[] = [
   tab("providers", "البلاغات", "providers-reports", "بلاغات خدمات الفنيين", "/providers/reports", Flag, "services", { keywords: ["بلاغ", "فني"] }),
   tab("providers", "التقييمات", "providers-reviews", "تقييمات مقدّمي الخدمة", "/providers/reviews", Star, "services", { keywords: ["تقييم", "فني"] }),
   tab("providers", "الاشتراكات", "providers-subscriptions", "اشتراكات مقدّمي الخدمة", "/providers/subscriptions", Wallet, "services", { keywords: ["اشتراك", "إيصال", "فني"] }),
+  page("lift-prices", "أسعار المصاعد", "/lift-prices", Calculator, "services", { keywords: ["حاسبة", "سعر أسانسير", "تركيب", "سعر الدور", "صيانة شهرية", "أسعار الحاسبة", "calculator"] }),
   page("providers-settings", "إعدادات الخدمات", "/providers/settings", Settings, "services", { tab: "المرحلة والمؤشرات", keywords: ["مرحلة", "اشتراك", "عمولة", "فني", "مؤشرات"] }),
   tab("providers-settings", "أقسام الخدمات", "providers-categories", "أقسام الخدمات", "/providers/categories", Layers, "services", { keywords: ["قسم", "خدمة", "سقالات", "لف مواتير", "أوناش"] }),
 

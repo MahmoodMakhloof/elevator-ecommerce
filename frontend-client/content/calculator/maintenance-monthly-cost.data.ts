@@ -9,7 +9,7 @@ export const maintenanceMonthlyCost: CalculatorPageContent = {
     "كم تكلفة عقد صيانة الأسانسير شهريًا؟ احسبها حسب عدد المحطات والفئة، واعرف ماذا يشمل العقد، وما الفرق بين الصيانة الوقائية وإصلاح الأعطال.",
   leadAr:
     "عقد الصيانة الشهري هو ما يحافظ على المصعد آمنًا وصالحًا للعمل ويطيل عمره. اختر عدد الطوابق والفئة لترى مدى التكلفة الشهرية من جدول أسعار مونترا الحالي.",
-  preset: { mode: "maintenance", buildingType: "RESIDENTIAL", floors: 5, capacity: 630, tier: "STANDARD" },
+  preset: { mode: "maintenance", building: "RESIDENTIAL", floors: 5, capacity: "630", tier: "STANDARD" },
   sections: [
     {
       headingAr: "لماذا الصيانة الدورية ليست رفاهية؟",

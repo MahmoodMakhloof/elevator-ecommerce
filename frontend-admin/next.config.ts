@@ -5,11 +5,14 @@ const nextConfig: NextConfig = {
   // Don't advertise the framework in an `X-Powered-By` response header.
   poweredByHeader: false,
   // Removed pages: the page itself and anything under it.
-  redirects: async () =>
-    LEGACY_REDIRECTS.flatMap(({ from, to }) => [
+  redirects: async () => [
+    // The lift price card was a tab of the settings; it has a page of its own.
+    { source: "/dashboard/settings", has: [{ type: "query", key: "tab", value: "calculator" }], destination: "/dashboard/lift-prices", permanent: false },
+    ...LEGACY_REDIRECTS.flatMap(({ from, to }) => [
       { source: from, destination: to, permanent: false },
       { source: `${from}/:rest*`, destination: to, permanent: false },
     ]),
+  ],
   // Disable standalone mode in development for faster hot reload
   ...(process.env.NODE_ENV === "production" && { output: "standalone" }),
   images: {

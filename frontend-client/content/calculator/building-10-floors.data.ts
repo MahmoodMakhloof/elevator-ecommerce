@@ -9,7 +9,7 @@ export const building10Floors: CalculatorPageContent = {
     "احسب تكلفة تركيب أسانسير لبرج أو عمارة من عشرة طوابق: إحدى عشرة محطة، وحمولة مناسبة لعدد السكان، وسرعة أعلى ولوحة بإنفرتر، مع مقارنة الفئات.",
   leadAr:
     "عشرة طوابق تعني إحدى عشرة محطة واستخدامًا كثيفًا طوال اليوم، لذلك يُعدّ المصعد هنا من أهم مرافق المبنى. الحاسبة مضبوطة على هذه الحالة بحمولة ثمانية أفراد والفئة الفاخرة، ويمكنك تغيير أي اختيار.",
-  preset: { mode: "elevator", buildingType: "RESIDENTIAL", floors: 10, capacity: 630, tier: "PREMIUM" },
+  preset: { mode: "elevator", building: "RESIDENTIAL", floors: 10, capacity: "630", tier: "PREMIUM" },
   sections: [
     {
       headingAr: "أبراج العشرة طوابق: ما الذي يختلف؟",

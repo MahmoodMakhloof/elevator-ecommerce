@@ -4,10 +4,24 @@ import { applyImages } from "./seed-images";
 import { seedFinancials } from "./seed-financials";
 import { seedSuperAdmin } from "./seed-superadmin";
 import { assertNotProductionSeed, assertNoDefaultPasswordsInProduction } from './seed-guard';
+import { ELEVATOR_RATES_KEY, emptyElevatorRateCard } from '../src/calculator/elevator-rates';
 
 const prisma = new PrismaClient();
 
 const IS_PRODUCTION = process.env.NODE_ENV === "production";
+
+/** Three packages at 300, 400 and 800 thousand for the usual cabin, 20 thousand a floor. */
+function demoLiftPrices() {
+  const list = emptyElevatorRateCard();
+  for (const [tier, base] of [["ECONOMY", 300_000], ["STANDARD", 400_000], ["PREMIUM", 800_000]] as const) {
+    list.packages[tier].prices = { "320": base - 30_000, "450": base, "630": base + 40_000, "1000": base + 150_000 };
+    list.packages[tier].perFloor = 20_000;
+    list.packages[tier].maintenance = { upTo5: 1_000, from6To10: 1_500, from11: 2_000 };
+  }
+  list.automaticDoors = { cabin: 50_000, perStop: 10_000 };
+  list.gearless = 60_000;
+  return list;
+}
 
 async function main() {
   assertNoDefaultPasswordsInProduction('prisma/seed.ts');
@@ -1214,6 +1228,16 @@ async function main() {
         "JSON {bankName, accountName, accountNumber, iban, instapay, notes}. MUST be filled before go-live: " +
         "customers paying a deposit or topping up a wallet, and suppliers settling a commission invoice, " +
         "all transfer to this account. bankName, accountName and accountNumber are required.",
+    },
+
+    // ========== LIFT PRICES ==========
+    {
+      // Round demo numbers, nobody's prices: so the calculator and its price pages have something to show in development.
+      key: ELEVATOR_RATES_KEY,
+      value: JSON.stringify(demoLiftPrices()),
+      category: "calculator",
+      label: "Lift prices (demo)",
+      description: "The price list behind the lift price calculator; edited on the admin's lift prices page.",
     },
 
     // ========== GENERAL SETTINGS ==========

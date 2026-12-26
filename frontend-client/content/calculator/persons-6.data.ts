@@ -9,7 +9,7 @@ export const persons6: CalculatorPageContent = {
     "سعر أسانسير 6 أفراد حمولة 450 كجم في مصر بجدول حسب عدد الأدوار والفئة، ومعه مقاس البئر والكابينة، وقدرة الماكينة، والفرق بينه وبين 4 و8 أفراد.",
   leadAr:
     "450 كيلوجرامًا هي الحمولة الأكثر طلبًا في عمارات مصر، لأنها تجمع بين كابينة مريحة وبئر يمكن توفيره. هذا سعرها كاملة بالتركيب لكل ارتفاع.",
-  preset: { mode: "elevator", buildingType: "RESIDENTIAL", floors: 6, capacity: 450, tier: "STANDARD" },
+  preset: { mode: "elevator", building: "RESIDENTIAL", floors: 6, capacity: "450", tier: "STANDARD" },
   priceTable: "capacity",
   sections: [
     {

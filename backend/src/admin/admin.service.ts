@@ -1167,11 +1167,14 @@ export class AdminService {
     // The platform's own bank account is the one setting a typo makes
     // unusable rather than merely wrong: every "transfer to us" screen renders
     // it verbatim. Validate and normalise it before it reaches the database.
+    const lifts = settings.some((s) => s.key === ELEVATOR_RATES_KEY)
+      ? await this.prisma.systemSetting.findUnique({ where: { key: ELEVATOR_RATES_KEY }, select: { value: true } })
+      : null;
     const normalized = settings.map((setting) =>
       setting.key === POLICY_KEYS.PLATFORM_BANK_DETAILS
         ? { ...setting, value: this.normalizeBankDetailsSetting(setting.value) }
         : setting.key === ELEVATOR_RATES_KEY
-          ? { ...setting, value: this.normalizeElevatorRatesSetting(setting.value) }
+          ? { ...setting, value: this.normalizeElevatorRatesSetting(setting.value, lifts?.value) }
           : setting
     );
 
@@ -1198,10 +1201,10 @@ export class AdminService {
     return this.getSystemSettings();
   }
 
-  /** The price calculator's rate card: a malformed card would publish wrong prices. */
-  private normalizeElevatorRatesSetting(value: string): string {
+  /** The lift price list: a malformed one would publish wrong prices. */
+  private normalizeElevatorRatesSetting(value: string, stored?: string): string {
     try {
-      return validateElevatorRatesValue(value);
+      return validateElevatorRatesValue(value, stored);
     } catch (error: any) {
       throw new BadRequestException(error?.message ?? "جدول أسعار الحاسبة غير صالح");
     }

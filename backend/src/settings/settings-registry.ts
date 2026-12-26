@@ -3001,11 +3001,11 @@ export const SETTINGS_REGISTRY: SettingDefinition[] = [
     type: "json",
     domain: "projects",
     label: "جدول أسعار حاسبة المصاعد",
-    description: "أسعار البنود التي تستخدمها حاسبة أسعار المصاعد العامة. يُعدَّل من تبويب حاسبة الأسعار.",
-    labelEn: "Elevator calculator rate card",
-    descriptionEn: "Item rates used by the public elevator price calculator. Edited on the calculator tab.",
+    description: "أسعار المصاعد التي تعرضها الحاسبة وصفحات الأسعار على الموقع والتطبيق. تُعدَّل من صفحة أسعار المصاعد.",
+    labelEn: "Elevator calculator price list",
+    descriptionEn: "Lift prices shown by the public calculator and the price pages, on the site and in the app. Edited on the lift prices page.",
     defaultValue: "",
-    adminHref: "/dashboard/settings?tab=calculator",
+    adminHref: "/dashboard/lift-prices",
   },
   // ------------------------------------------------- tenders (tenders/tender-policy.ts)
   {

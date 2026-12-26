@@ -9,7 +9,7 @@ export const building12Floors: CalculatorPageContent = {
     "تكلفة تركيب أسانسير برج 12 دور في مصر: جدول أسعار بالحمولة والفئة، وكم مصعدًا يحتاج البرج، والسرعة المطلوبة، وما الذي تكتبه في كراسة المناقصة.",
   leadAr:
     "ثلاث عشرة وقفة وأكثر من أربعين مترًا من الدلائل والحبال: هنا يصبح المصعد مشروعًا هندسيًا وليس مجرد شراء. الأسعار لمصعد واحد بحمولة ثمانية أفراد بالفئة العليا.",
-  preset: { mode: "elevator", buildingType: "RESIDENTIAL", floors: 12, capacity: 630, tier: "PREMIUM" },
+  preset: { mode: "elevator", building: "RESIDENTIAL", floors: 12, capacity: "630", tier: "PREMIUM" },
   sections: [
     {
       headingAr: "كم مصعدًا يحتاج برج 12 دور؟",

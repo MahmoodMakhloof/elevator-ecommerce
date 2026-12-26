@@ -9,7 +9,7 @@ export const building8Floors: CalculatorPageContent = {
     "احسب تكلفة تركيب أسانسير لعمارة أرضي وثمانية طوابق: تسع محطات، وحمولة ثمانية أفراد أو أكثر، وسرعة مناسبة للارتفاع، مع مقارنة الجير والجيرلس.",
   leadAr:
     "ثمانية طوابق تعني تسع محطات ورحلات يومية كثيرة، لذلك تؤثر السرعة ونوع الماكينة واللوحة هنا أكثر من العمارات الصغيرة. الحاسبة مضبوطة على هذه الحالة بحمولة ثمانية أفراد والفئة المتوسطة.",
-  preset: { mode: "elevator", buildingType: "RESIDENTIAL", floors: 8, capacity: 630, tier: "STANDARD" },
+  preset: { mode: "elevator", building: "RESIDENTIAL", floors: 8, capacity: "630", tier: "STANDARD" },
   sections: [
     {
       headingAr: "لماذا يغيّر الارتفاع حسابات المصعد؟",

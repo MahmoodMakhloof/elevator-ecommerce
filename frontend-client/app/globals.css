@@ -681,3 +681,10 @@ textarea.field-bare:focus-visible {
 .calc-reveal { animation: calc-reveal 380ms ease-out both; }
 @keyframes calc-tick { 0% { opacity: .3; transform: translateY(-5px) scale(1.15); } 100% { opacity: 1; transform: none; } }
 .calc-tick { animation: calc-tick 260ms ease-out both; }
+/* The calculator's building: a storey appears, the hand on its roof shows it can be pulled, a change of price is said and gone. */
+@keyframes lift-storey { from { opacity: 0; } to { opacity: 1; } }
+.lift-storey { animation: lift-storey 300ms ease-out both; }
+@keyframes lift-pull { 0%, 100% { transform: none; } 50% { transform: translateY(-6px); } }
+.lift-pull { animation: lift-pull 900ms ease-in-out 1s 3; }
+@keyframes price-moved { 0% { opacity: 0; transform: translateY(6px); } 12%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+.price-moved { animation: price-moved 2600ms ease-out both; }

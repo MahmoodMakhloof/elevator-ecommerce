@@ -87,6 +87,8 @@ describe("prefill text", () => {
     expect(prefillDetails({ buildingType: "RESIDENTIAL", capacityKg: 630, doorType: "AUTOMATIC" }, ar)).toBe(
       "مبنى سكني · الحمولة 630 كجم · باب أوتوماتيك",
     );
+    expect(prefillDetails({ buildingType: "VILLA", machineType: "GEARLESS", tier: "PREMIUM" }, ar)).toBe("فيلا · ماكينة جيرلس · الفئة الفاخرة (مكونات إيطالية وأوروبية)");
+    expect(parseOfferPrefill(new URLSearchParams({ machineType: "GEARED", tier: "GOLD" }))).toEqual({ machineType: "GEARED" });
     expect(prefillDetails({}, en)).toBe("");
   });
 });

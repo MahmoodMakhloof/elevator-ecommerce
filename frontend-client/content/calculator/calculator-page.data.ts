@@ -14,8 +14,8 @@ export const calculatorPage: CalculatorPageContent = {
   metaDescriptionAr:
     "احسب سعر الأسانسير الكامل وتكلفة التركيب في مصر خلال دقيقة: اختر نوع المبنى وعدد الطوابق والحمولة والفئة، وشاهد مدى السعر وتفاصيله دون رقم هاتف.",
   leadAr:
-    "أجب عن أربعة أسئلة بسيطة لترى مدى سعر تقريبيًا لمصعد كامل بالتركيب. الأسعار من جدول مونترا المحدَّث، ويُحدَّد السعر النهائي بعد المعاينة الهندسية.",
-  preset: { mode: "elevator", buildingType: "RESIDENTIAL", floors: 5, capacity: 630, tier: "STANDARD" },
+    "اسحب سطح المبنى لتغيّر عدد الأدوار، واختر الكابينة والأبواب والفئة، فيظهر أمامك سعر المصعد كاملًا بالتركيب. الأسعار من جدول مونترا المحدَّث، والسعر النهائي بعد المعاينة.",
+  preset: { mode: "elevator", building: "RESIDENTIAL", floors: 5, capacity: "450", tier: "STANDARD" },
   sections: [
     {
       headingAr: "ما الذي يحدد سعر المصعد فعلًا؟",

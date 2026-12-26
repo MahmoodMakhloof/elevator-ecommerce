@@ -1,5 +1,6 @@
 import type { CategoryContent } from "../categories/types";
-import type { CalculatorBuildingType, Capacity, Tier } from "@/lib/calculator/types";
+import type { LiftCapacity, LiftTier } from "@/lib/calculator/price";
+import type { LiftBuilding } from "@/lib/calculator/wish";
 
 /**
  * Authored content for the elevator price calculator and its scenario pages
@@ -7,16 +8,16 @@ import type { CalculatorBuildingType, Capacity, Tier } from "@/lib/calculator/ty
  *
  * Same shape and quality gate as the category buying guides — and the same
  * rule: no price is ever typed here. Every number on these pages comes from
- * the admin's rate card at render time.
+ * the owner's price list at render time.
  */
 export interface CalculatorPreset {
   /** "elevator" prices a new lift; "maintenance" prices the monthly contract. */
   mode: "elevator" | "maintenance";
-  buildingType: CalculatorBuildingType;
+  building: LiftBuilding;
   /** Floors above ground. */
   floors: number;
-  capacity: Capacity;
-  tier: Tier;
+  capacity: LiftCapacity;
+  tier: LiftTier;
 }
 
 export interface CalculatorPageContent extends CategoryContent {
