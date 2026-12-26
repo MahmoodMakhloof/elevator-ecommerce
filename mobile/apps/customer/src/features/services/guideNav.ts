@@ -3,7 +3,7 @@
 import type { ComponentType } from 'react';
 import { router } from 'expo-router';
 import { WebView } from 'react-native-webview';
-import { getT, type GuideNav, type GuideWebProps } from '@montra/core';
+import { getT, type GuideNav, type GuideWebProps, type HomeGuideLinks } from '@montra/core';
 import { technicianRequestHref } from './technicianRequest';
 
 export const guideNav: GuideNav = {
@@ -21,4 +21,10 @@ export const guideNav: GuideNav = {
     }),
   searchPart: (term) => router.push({ pathname: '/shop/search', params: { q: term } }),
   hireTechnician: (title) => router.push(technicianRequestHref({ service: 'repair', ...(title ? { title } : {}) })),
+};
+
+/** The block on the home screens (HomeGuide). */
+export const homeGuide: HomeGuideLinks = {
+  hub: (way) => router.push(way ? { pathname: '/guides', params: { way } } : '/guides'),
+  guide: (slug) => guideNav.openGuide(slug),
 };

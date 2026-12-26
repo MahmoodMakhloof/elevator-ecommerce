@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { CreditStatusBanner, type CreditProfile } from "@/components/dashboard/CreditStatusBanner";
 import { FactoryHome } from "@/components/dashboard/FactoryHome";
+import { GuideCard } from "@/components/dashboard/GuideCard";
 import { SetupChecklist } from "@/components/dashboard/SetupChecklist";
 import { SupplierHome } from "@/components/dashboard/SupplierHome";
 import { VerificationStatusBanner } from "@/components/dashboard/VerificationStatusBanner";
@@ -122,6 +123,7 @@ export default function DashboardHomePage() {
           {isFactory ? <FactoryHome period={period} periodControl={periodControl} /> : <SupplierHome period={period} periodControl={periodControl} />}
         </>
       )}
+      <GuideCard />
     </div>
   );
 }

@@ -63,6 +63,18 @@ const ar = {
     kinds: ["فنيو صيانة وأعطال", "شركات تركيب وتوريد", "فنيو كبائن وديكور"],
     verified: "موثّق",
   },
+  guide: {
+    open: "افتح الدليل",
+    enter: "ادخل المصعد",
+    alt: "مصعد كامل من الداخل: غرفة الماكينة ولوحة التحكم والبئر والكابينة والحفرة",
+    faults: "ابدأ من العطل",
+    chain: "دائرة الأمان",
+    visit: "زيارة الصيانة",
+    other: "عطل آخر",
+    owner: { title: "دليل صيانة المصاعد", lead: "كل جزء في المصعد: كيف يعمل، ولماذا يتعطل، وكيف تتأكد قبل أن تغيّره.", head: "مصعدك فيه مشكلة؟", body: "اختر ما تراه، وأجب بنعم أو لا حتى تصل إلى السبب." },
+    technician: { title: "دليل الصيانة", lead: "", head: "المصعد كله ثلاثي الأبعاد", body: "شغّل كل جزء وفكّه، واعرف لماذا يتعطل وبأي ترتيب تفحصه." },
+    company: { title: "دليل الصيانة لفنيي شركتك", lead: "", head: "المصعد كله ثلاثي الأبعاد", body: "عمل كل جزء وأعطاله وترتيب فحصه، جاهز لأي فني في فريقك." },
+  },
   tools: {
     title: "أدوات مجانية تساعدك قبل أن تطلب",
     trade: { TECHNICIAN: "أدوات تساعدك في عملك", COMPANY: "أدوات تساعد شركتك" },
@@ -70,7 +82,6 @@ const ar = {
     calc: { title: "حاسبة سعر المصعد", body: "أدخل عدد الأدوار والحمولة، واعرف التكلفة التقريبية.", cta: "احسب السعر" },
     bom: { title: "حوّل المواصفات إلى قائمة مكوّنات", body: "اكتب مواصفات المصعد، فتخرج لك قائمة مكوّنات تنزّلها Excel أو تحوّلها إلى مناقصة.", cta: "جرّب الأداة" },
     faults: { title: "أكواد الأعطال", body: "اكتب الكود الظاهر على الكنترول، واعرف معناه.", cta: "ابحث عن كود" },
-    guides: { title: "أدلة الصيانة", body: "ابدأ من العَرَض، واعرف الأسباب المحتملة ومتى تطلب فنيًّا.", cta: "كل الأدلة" },
   },
   used: {
     eyebrow: "سوق المستعمل",
@@ -228,6 +239,18 @@ const en: Copy = {
     kinds: ["Maintenance and fault technicians", "Installation and supply companies", "Cabin and decor technicians"],
     verified: "Verified",
   },
+  guide: {
+    open: "Open the guide",
+    enter: "Step into the lift",
+    alt: "A whole lift from the inside: machine room, control panel, shaft, car and pit",
+    faults: "Start from the fault",
+    chain: "Safety chain",
+    visit: "Maintenance visit",
+    other: "Something else",
+    owner: { title: "Lift maintenance guide", lead: "Every part of the lift: how it works, why it fails, and how to be sure before you replace it.", head: "Something wrong with your lift?", body: "Choose what you see, then answer yes or no until you reach the cause." },
+    technician: { title: "Maintenance guide", lead: "", head: "The whole lift in 3D", body: "Run each part and take it apart: why it fails and in what order to check it." },
+    company: { title: "Maintenance guide for your team", lead: "", head: "The whole lift in 3D", body: "How each part works, its faults and the order to check them, ready for any technician you have." },
+  },
   tools: {
     title: "Free tools to help before you ask",
     trade: { TECHNICIAN: "Tools for your work", COMPANY: "Tools for your company" },
@@ -235,7 +258,6 @@ const en: Copy = {
     calc: { title: "Elevator price calculator", body: "Enter the floors and the load, and get an approximate cost.", cta: "Estimate the price" },
     bom: { title: "Turn a spec into a bill of materials", body: "Type the elevator's spec and get a component list to download as Excel or turn into a tender.", cta: "Try the tool" },
     faults: { title: "Fault codes", body: "Type the code shown on the controller and see what it means.", cta: "Look up a code" },
-    guides: { title: "Maintenance guides", body: "Start from the symptom and learn the likely causes and when to call a technician.", cta: "All guides" },
   },
   used: {
     eyebrow: "Used market",

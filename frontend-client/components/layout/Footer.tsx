@@ -98,7 +98,8 @@ function SiteFooter({ showProjectsGallery }: { showProjectsGallery: boolean }) {
 
   const { contact } = config;
   const phones = [contact.phonePrimary, contact.phoneSecondary].filter(Boolean) as string[];
-  const emails = [contact.email, contact.supportEmail].filter(Boolean) as string[];
+  // One address when support answers on the main one.
+  const emails = [...new Set([contact.email, contact.supportEmail])].filter(Boolean) as string[];
   const address =
     (locale === "ar" ? contact.address : contact.addressEn || contact.address) ?? "";
   const mapsHref = externalHref(contact.mapsUrl);

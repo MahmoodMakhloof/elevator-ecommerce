@@ -21,12 +21,14 @@ export function StageOnly({ model, view, aspect, lift }: { model: GuideModel; vi
   /** The lift's place names: always for a visitor, only when asked for in the app. */
   const [asked, setAsked] = useState(false)
   const places = lift && (asked || !bare)
+  /** In a list of the app an up-and-down drag scrolls that list. */
+  const [free, setFree] = useState(true)
   // On the lift the app decides what a tap means: a place from afar, a part from close by.
   const stage = useStage(model, view.v, { focus: lift, tap: lift && bare ? (node) => tellApp({ tapped: node }) : undefined })
-  useAppStage(stage, { pins: setPins, places: setAsked })
+  useAppStage(stage, { pins: setPins, places: setAsked, free: setFree })
   const line = stage.picked || stage.run ? <StageCaption stage={stage} quiet /> : null
   return (
-    <StageFrame stage={stage} view={view} pins={pins} aspect={aspect} className="fixed inset-0 h-dvh" embedded={bare} caption={line} inline={!bare}>
+    <StageFrame stage={stage} view={view} pins={pins} aspect={aspect} className="fixed inset-0 h-dvh" embedded={bare} pan={!free} caption={line} inline={!bare}>
       {places && !stage.view && !stage.run && !stage.picked ? <PlaceLabels stage={stage} view={view} aspect={aspect} onChoose={(place) => (bare ? tellApp({ place }) : stage.visit(place))} /> : undefined}
     </StageFrame>
   )

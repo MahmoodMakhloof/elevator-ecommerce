@@ -26,6 +26,8 @@ const ar = {
     COMPANY: { none: "شركة · غير موثّقة", pending: "شركة · التوثيق قيد المراجعة", rejected: "شركة · التوثيق يحتاج إلى تعديل" },
   },
   verifyCard: {
+    /** The button of the one-line card on the home. */
+    short: { none: "وثّق", pending: "أضف أعمالك", rejected: "عدّل" },
     TECHNICIAN: {
       title: "وثّق حسابك لتصلك طلبات العملاء",
       points: ["طلبات صيانة وتركيب قريبة منك", "شارة «موثّق» في ملفك وعروضك", "أسعار المحترفين على مشترياتك"],
@@ -131,6 +133,7 @@ const en: Dict = {
     COMPANY: { none: "Company · not verified", pending: "Company · verification under review", rejected: "Company · verification needs a change" },
   },
   verifyCard: {
+    short: { none: "Verify", pending: "Add your work", rejected: "Edit" },
     TECHNICIAN: {
       title: "Get verified and receive customer requests",
       points: ["Maintenance and installation requests near you", "A “verified” badge on your profile and offers", "Professional prices on what you buy"],

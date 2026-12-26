@@ -1,7 +1,7 @@
 /**
  * «أدوات مجانية» on the customer Home (web v12 ToolsSection parity): the price
- * calculator, the spec → bill of materials tool, the fault codes and the
- * maintenance guides, one tap each, before any request. Design canvas (2026-12-20):
+ * calculator, the spec → bill of materials tool and the fault codes, one tap each,
+ * before any request. The maintenance guide has its own block above (HomeGuide). Design canvas (2026-12-20):
  * picture cards in a row that swipes.
  */
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -10,12 +10,11 @@ import { router, type Href } from 'expo-router';
 import { Icon, Text, elevation, useI18n, useTheme, type IconName } from '@montra/core';
 import { SectionTitle } from './HomeParts';
 
-type ToolKey = 'calculator' | 'bom' | 'faults' | 'guides';
+type ToolKey = 'calculator' | 'bom' | 'faults';
 const TOOLS: Array<{ key: ToolKey; href: Href; icon: IconName }> = [
   { key: 'calculator', href: '/project/calculator', icon: 'calculator-outline' },
   { key: 'bom', href: '/project/tool', icon: 'list-outline' },
   { key: 'faults', href: '/fault-codes', icon: 'hardware-chip-outline' },
-  { key: 'guides', href: '/guides', icon: 'book-outline' },
 ];
 
 // The web's tool pictures (design canvas), rasterised from frontend-client ToolArt.
@@ -23,7 +22,6 @@ const ART: Record<ToolKey, number> = {
   calculator: require('../../../assets/home/tool-calculator.png'),
   bom: require('../../../assets/home/tool-bom.png'),
   faults: require('../../../assets/home/tool-faults.png'),
-  guides: require('../../../assets/home/tool-guides.png'),
 };
 
 export function HomeTools() {

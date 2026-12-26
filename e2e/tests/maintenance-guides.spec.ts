@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { ALL_GUIDES } from '../../frontend-client/content/guides'
 import { SAFETY_CHAIN } from '../../frontend-client/content/guides/chain'
-import { GUIDE_ENTRAPMENT_SLUG, TRAPPED_NOW } from '../../frontend-client/content/guides/hub'
+import { GUIDE_ENTRAPMENT_SLUG, HOME_PARTS, TRAPPED_NOW } from '../../frontend-client/content/guides/hub'
 import { lessonOf } from '../../frontend-client/content/guides/lessons'
 import { GUIDE_PLACES } from '../../frontend-client/content/guides/places'
 import { VISIT_CHECKLIST } from '../../frontend-client/content/guides/tech'
@@ -75,6 +75,16 @@ test('the lift leads to a place, its parts, and a part', async ({ page }) => {
   await expect(page.locator('h1')).toContainText('الكونتاكتور')
   await page.getByRole('navigation', { name: 'مسار التنقل' }).getByRole('link', { name: panel.nameAr }).click()
   await expect(page.locator('#lift').getByRole('heading', { level: 3 })).toHaveCount(1)
+})
+
+test('the home page leads to a complaint and to a part', async ({ page }) => {
+  await noWebGL(page)
+  await page.goto('/')
+  const block = page.locator('#guide')
+  // The panel's guide answers a complaint too, so a part's link is the one that carries its picture.
+  for (const slug of HOME_PARTS) await expect(block.locator(`a[href="${guide(slug)}"]`).filter({ has: page.locator('img') })).toHaveCount(1)
+  await block.getByRole('link', { name: 'المصعد لا يتحرك' }).click()
+  await expect(page).toHaveURL(new RegExp(`${guide('المصعد-لا-يتحرك')}$`))
 })
 
 test('a lesson: the pieces, a fault with its reasons, the checks and the questions', async ({ page }) => {

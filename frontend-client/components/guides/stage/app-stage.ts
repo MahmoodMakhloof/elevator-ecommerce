@@ -23,6 +23,8 @@ export type StageOrder =
   | { do: 'pins'; pins: { key: string; label: string; n: number }[] }
   /** The lift's place names on or off. */
   | { do: 'places'; on: boolean }
+  /** Every drag is the model's (full screen), or only the sideways ones, inside a list that scrolls. */
+  | { do: 'free'; on: boolean }
 
 export type StageReport = {
   ready: boolean
@@ -51,7 +53,7 @@ export function tellApp(report: Partial<StageReport>) {
 }
 
 /** Follows the app's orders and tells it what is on show. */
-export function useAppStage(stage: Stage, extra: { pins: (p: { key: string; label: string; n: number }[]) => void; places: (on: boolean) => void }) {
+export function useAppStage(stage: Stage, extra: { pins: (p: { key: string; label: string; n: number }[]) => void; places: (on: boolean) => void; free: (on: boolean) => void }) {
   const now = useRef({ stage, extra })
   useEffect(() => {
     now.current = { stage, extra }
@@ -68,6 +70,7 @@ export function useAppStage(stage: Stage, extra: { pins: (p: { key: string; labe
       else if (o.do === 'reset') s.reset()
       else if (o.do === 'pins') x.pins(o.pins)
       else if (o.do === 'places') x.places(o.on)
+      else if (o.do === 'free') x.free(o.on)
     }
     return () => {
       delete window.__montraStage

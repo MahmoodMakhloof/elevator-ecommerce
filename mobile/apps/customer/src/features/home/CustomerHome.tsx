@@ -11,9 +11,10 @@
  *   4 needs     «ماذا تحتاج اليوم؟»: four tiles and three quick links (HomeNeeds)
  *   5 running   «طلباتك الجارية» when 3 showed replies; «شغل قريب منك» for an owner who also has a
  *               provider profile (declaredRole decides the Home); then «بانتظار إجابتك» (AnswersBanner)
- *   6 browse    categories, featured products, brands (HomeDiscover), then the free tools
- *   7 trust     real numbers, client logos, rating — only what exists (HomeTrust)
- *   8 join      trader / factory → business app; technician / company → onboarding or verification
+ *   6 trouble   «مصعدك فيه مشكلة؟»: the complaint in everyday words, each a few questions from its cause (HomeGuide)
+ *   7 browse    categories, featured products, brands (HomeDiscover), then the free tools
+ *   8 trust     real numbers, client logos, rating — only what exists (HomeTrust)
+ *   9 join      trader / factory → business app; technician / company → onboarding or verification
  *               (HomeJoin; not for a declared building owner)
  *
  * Year-1 truth: Montra does not install or maintain; verified technicians and companies
@@ -24,8 +25,9 @@
 
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, MontraLogo, Rise, useI18n, useSession, useTheme } from '@montra/core';
+import { Button, HomeGuide, MontraLogo, Rise, useI18n, useSession, useTheme } from '@montra/core';
 import { useRequireAuth } from '../../lib/auth';
+import { homeGuide } from '../services/guideNav';
 import { CartButton } from '../store/components/CartButton';
 import { BellButton } from './HomeParts';
 import { AnswersBanner, DraftBanner } from './HomeBanners';
@@ -78,6 +80,8 @@ export function CustomerHome({ home, hasDraft, inCart }: { home: RoleHome; hasDr
       {home.providerExtras ? <NearbyJobs tech={home.tech} /> : null}
       {/* Under the activity, not above it (web parity, 2026-12-19). */}
       <AnswersBanner />
+
+      <HomeGuide reader="owner" go={homeGuide} inset={INSET} />
 
       <Rise index={4}>
         <HomeDiscover inset={INSET} />

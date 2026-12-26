@@ -68,20 +68,22 @@ export default function GuidesHubPage() {
     ],
   }
   return (
-    <div dir="rtl" className="container mx-auto max-w-6xl px-5 pb-16 pt-5 lg:px-8 lg:pt-8">
+    <div dir="rtl" className="container mx-auto max-w-6xl px-5 pb-16 pt-3 lg:px-8 lg:pt-8">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(ld) }} />
-      <header className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:items-end lg:gap-8">
+      {/* On a phone the lift comes up at once: what stands above it is one line each. */}
+      <header className="grid gap-2 sm:gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:items-end lg:gap-8">
         <div>
-          <h1 className="text-3xl font-extrabold leading-tight sm:text-4xl">دليل صيانة المصاعد</h1>
-          <p className="mt-2 leading-7 text-muted-foreground">كل جزء تشغّله وتفكّه أمامك: كيف يعمل، ولماذا يتعطل، وكيف تتأكد قبل أن تغيّره.</p>
+          <h1 className="text-xl font-extrabold leading-tight sm:text-4xl">دليل صيانة المصاعد</h1>
+          <p className="mt-2 hidden leading-7 text-muted-foreground sm:block">كل جزء تشغّله وتفكّه أمامك: كيف يعمل، ولماذا يتعطل، وكيف تتأكد قبل أن تغيّره.</p>
         </div>
         <GuideFinder entries={finderEntries()} />
       </header>
 
-      <nav aria-label="من أين تبدأ" className="mt-4 grid grid-cols-3 gap-2 sm:gap-3">
+      <nav aria-label="من أين تبدأ" className="mt-2 grid grid-cols-2 gap-2 sm:mt-4 sm:grid-cols-3 sm:gap-3">
         {STARTS.map((s) => (
-          <Link key={s.title} href={s.href} className="focus-ring flex flex-col items-center gap-2 rounded-xl border border-border bg-card px-2 py-3 text-center hover:border-primary sm:flex-row sm:gap-3 sm:px-4 sm:text-start">
-            <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-accent text-primary">
+          // On a phone the lift, where a part is looked for, is already under this row.
+          <Link key={s.title} href={s.href} className="focus-ring flex min-h-11 max-sm:last:hidden items-center justify-center gap-2 rounded-xl border border-border bg-card px-2 hover:border-primary sm:justify-start sm:gap-3 sm:px-4 sm:py-3">
+            <span className="grid shrink-0 place-items-center text-primary sm:size-10 sm:rounded-lg sm:bg-accent">
               <s.icon className="size-5" aria-hidden />
             </span>
             <span className="min-w-0">
@@ -92,11 +94,11 @@ export default function GuidesHubPage() {
         ))}
       </nav>
 
-      <section id="lift" aria-labelledby="lift-title" className="scroll-mt-20 pt-8">
-        <h2 id="lift-title" className="text-xl font-bold sm:text-2xl">
+      <section id="lift" aria-labelledby="lift-title" className="scroll-mt-20 pt-3 sm:pt-8">
+        <h2 id="lift-title" className="sr-only font-bold sm:not-sr-only sm:text-2xl">
           أجزاء المصعد
         </h2>
-        <p className="mb-3 mt-1 text-sm leading-6 text-muted-foreground lg:mb-4">اختر مكانًا على المصعد لتقترب منه، أو شغّله لترى الأجزاء تعمل معًا.</p>
+        <p className="mb-3 mt-1 hidden text-sm leading-6 text-muted-foreground sm:block lg:mb-4">اختر مكانًا على المصعد لتقترب منه، أو شغّله لترى الأجزاء تعمل معًا.</p>
         <LiftMap places={places} view={GUIDE_VIEWS[ELEVATOR_MODEL.key]} />
         <div className="mt-4 overflow-hidden rounded-xl border border-border bg-card">
           <Row href={guideHref(HYDRAULIC_SLUG)} title={hydraulic.nameAr} text="نظام آخر: زيت ومضخة بدل الحبال وثقل الموازنة." thumb={hydraulic.thumb} />

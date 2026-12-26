@@ -69,12 +69,22 @@ sitemap lists each part's two pictures.
 `packages/guides/store.ts` says which: by the product's first words («كونتاكتور…», «كالون…»), then by its category. A
 category page lists its lessons with their pictures (`content/categories/*.data.ts`, `relatedGuides`).
 
+## On the home screens
+
+Every role meets the guide on its home, in one block worded for it (`HomeGuide` in the apps, `GuideSection` on the site,
+`GuideCard` on the traders' site): an owner starts from what he sees, a technician or a company from the lift itself, a
+trader or a factory from what a part does. `HOME_PARTS` (`packages/guides/hub.ts`) are the parts it shows.
+
 ## The apps
 
 Both apps show the same screens (`mobile/packages/core/src/guides`): everything that is read is native; only the model is
 the website's page `/guides/3d/<key>` in a WebView. They talk in small messages, described once on each side:
 `frontend-client/components/guides/stage/app-stage.ts` and `mobile/packages/core/src/guides/stage/protocol.ts`. **Change
 both together**, and keep the old messages working: installed apps update later than the site.
+
+The hub has one bar (`HubBar`: back, the three ways in, a search that takes their place) and opens on the parts. The lift
+stands in the same list as its parts: a finger moving up or down scrolls, one moving sideways turns the lift (`free`
+false in the protocol), and full screen gives the lift every drag. A lesson keeps its model in place while its tabs move.
 
 The WebView is handed in by each app (`GuideNav.webView`). An install from before it was built in gets `null`, keeps the
 pictures with their numbers, and a button opens the live model in the browser. The customer app also asks for a part or a

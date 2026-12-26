@@ -92,6 +92,7 @@ export function useStage(model: GuideModel, on: { tap?: (node: string | null) =>
       },
       pins: (pins: Pin[]) => tell({ do: 'pins', pins }),
       places: (shown: boolean) => tell({ do: 'places', on: shown }),
+      free: (whole: boolean) => tell({ do: 'free', on: whole }),
     };
   }, [model, motion, state, onMessage, gone, put, tell]);
 }

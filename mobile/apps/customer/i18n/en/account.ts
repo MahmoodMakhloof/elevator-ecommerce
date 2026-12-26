@@ -57,6 +57,8 @@ export const account = {
     COMPANY: { none: 'Company · not verified', pending: 'Company · verification under review', rejected: 'Company · verification needs a change' },
   },
   verifyCard: {
+    /** The button of the one-line card on the Home. */
+    short: { none: 'Verify', pending: 'Add your work', rejected: 'Edit' },
     TECHNICIAN: {
       title: 'Get verified and receive customer requests',
       jobs: 'Maintenance and installation requests near you',

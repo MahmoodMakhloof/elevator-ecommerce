@@ -146,7 +146,7 @@ provider  provider/{profile,edit,works,reviews,subscription,contracts,tenders,te
 technicians  technicians/[id]?rate=1  technicians/request  technicians/jobs  technicians/jobs/[id]?rate=<offerId>   PROVIDERS: directory, profile, «اطلب فني», my jobs
 support  support/new  support/[id]   support tickets (GET/POST /support/tickets; Account tab + Inbox rows; WhatsApp kept)
 used  used/[id]  used/new?id=  used/mine  used/favorites  used/contacts  used/seller/[id]  used/wanted  used/wanted/new  used/wanted/[id]   USED-MARKET (also in the business app)
-guides  guides/[slug]   GUIDES «دليل الصيانة» (static content from packages/guides via scripts/sync-shared.mjs; TechHome tile + Account «تعلّم» row)
+guides  guides/[slug]   GUIDES «دليل الصيانة» (static content from packages/guides via scripts/sync-shared.mjs; HomeGuide block on every Home + Account «تعلّم» row)
 fault-codes?q=  fault-codes/[brand]/[model]/[code]   FAULT CODES «أكواد الأعطال»: shared screens in packages/core/src/faults (docs/FAULT_CODES.md; also in the business app)
 +native-intent       rewrites storefront app links: /items/<slug> → /shop/item/<slug>, /market/requests[/<id>] → /requests | /request/<id>,
                      /market/rate/<offerId> → /request/offer/<offerId>, /cart/share/<token> → /shop/cart-share/<token>

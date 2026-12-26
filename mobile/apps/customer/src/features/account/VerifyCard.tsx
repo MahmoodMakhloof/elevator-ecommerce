@@ -12,8 +12,8 @@ import type { ProStatus } from './useProStatus';
 
 const POINTS = ['jobs', 'badge', 'prices'] as const;
 
-/** `quiet`: another button on the screen is the filled one. */
-export function VerifyCard({ pro, quiet = false }: { pro: ProStatus; quiet?: boolean }) {
+/** `quiet`: another button on the screen is the filled one. `compact`: one line, on a Home that belongs to the work. */
+export function VerifyCard({ pro, quiet = false, compact = false }: { pro: ProStatus; quiet?: boolean; compact?: boolean }) {
   const theme = useTheme();
   const { t } = useI18n();
   const c = theme.colors;
@@ -28,12 +28,38 @@ export function VerifyCard({ pro, quiet = false }: { pro: ProStatus; quiet?: boo
         ? { icon: 'alert-circle-outline', bg: c.dangerSoft, fg: c.danger, title: t('account.verifyCard.rejected.title'), body: pro.reason ?? t('account.verifyCard.rejected.body') }
         : { icon: 'shield-checkmark-outline', bg: c.actionSoft, fg: c.actionText, title: t(`account.verifyCard.${role}.title`) };
 
+  const tile = (
+    <View style={[styles.tile, { backgroundColor: look.bg, borderRadius: theme.radius.md }]}>
+      <Icon name={look.icon} size={22} color={look.fg} />
+    </View>
+  );
+  if (compact)
+    return (
+      <View style={[styles.slim, { backgroundColor: c.card, borderRadius: theme.radius.lg }, elevation(1)]}>
+        {tile}
+        <View style={styles.flex}>
+          <Text variant="bodyStrong" style={styles.slimTitle} numberOfLines={2}>
+            {look.title}
+          </Text>
+          {state === 'rejected' && look.body ? (
+            <Text variant="small" tone="muted" numberOfLines={2}>
+              {look.body}
+            </Text>
+          ) : null}
+        </View>
+        <Button
+          size="sm"
+          label={t(`account.verifyCard.short.${state}`)}
+          variant={quiet || state === 'pending' ? 'actionOutline' : 'primary'}
+          onPress={state === 'pending' ? () => router.push('/provider/works') : apply}
+        />
+      </View>
+    );
+
   return (
     <View style={[styles.card, { backgroundColor: c.card, borderRadius: theme.radius.lg }, elevation(1)]}>
       <View style={styles.head}>
-        <View style={[styles.tile, { backgroundColor: look.bg, borderRadius: theme.radius.md }]}>
-          <Icon name={look.icon} size={22} color={look.fg} />
-        </View>
+        {tile}
         <View style={styles.flex}>
           <Text variant="bodyStrong" style={styles.title} accessibilityRole="header">
             {look.title}
@@ -80,6 +106,8 @@ export function VerifyCard({ pro, quiet = false }: { pro: ProStatus; quiet?: boo
 
 const styles = StyleSheet.create({
   card: { padding: 16, gap: 12 },
+  slim: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 },
+  slimTitle: { fontWeight: '700', lineHeight: 22 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   tile: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   flex: { flex: 1, minWidth: 0 },

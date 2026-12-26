@@ -9,6 +9,9 @@ export const dashboard: typeof Ar = {
   foundingNote: "A founding partner of Montra: new requests reach you before others.",
   welcomeBack: "Welcome back, {name}",
   subtitleSupplier: "Here's where your orders and listings stand.",
+  guideTitle: "Every part: where it sits and how it works",
+  guideBody: "Know what the customer asks for before you price it, on a whole lift in 3D.",
+  guideOpen: "Open the maintenance guide",
   subtitleFactory: "Here's where your cabin offers and orders stand.",
 
   periodLabel: "Period",

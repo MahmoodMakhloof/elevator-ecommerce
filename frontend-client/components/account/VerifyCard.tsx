@@ -16,8 +16,8 @@ import { cn } from "@/lib/utils";
 const FILLED = "focus-ring press flex h-12 items-center justify-center rounded-md bg-action px-6 text-[15px] font-semibold text-action-foreground hover:bg-action-hover";
 const OUTLINE = "focus-ring press flex h-12 items-center justify-center gap-2 rounded-md border-[1.5px] border-action! px-6 text-[15px] font-semibold text-action-text hover:bg-action-soft";
 
-/** `quiet`: another button on the page is the filled one. */
-export function VerifyCard({ pro, quiet = false, className }: { pro: ProStatus; quiet?: boolean; className?: string }) {
+/** `quiet`: another button on the page is the filled one. `compact`: one line, on a home that belongs to the work. */
+export function VerifyCard({ pro, quiet = false, compact = false, className }: { pro: ProStatus; quiet?: boolean; compact?: boolean; className?: string }) {
   const c = useAccountCopy().verifyCard;
   const { role, state } = pro;
   if (!role || !pro.ready || state === "verified") return null;
@@ -28,6 +28,22 @@ export function VerifyCard({ pro, quiet = false, className }: { pro: ProStatus; 
       : state === "rejected"
         ? { Icon: CircleAlert, tile: "bg-destructive-soft text-destructive", title: c.rejected.title, body: pro.reason ?? c.rejected.body }
         : { Icon: BadgeCheck, tile: "bg-action-soft text-action-text", title: own.title, body: null };
+
+  if (compact)
+    return (
+      <section data-v2 data-testid="verify-card" className={cn("flex items-center gap-3 rounded-lg bg-card p-3 shadow-1 lg:px-5", className)}>
+        <span aria-hidden className={cn("grid size-11 shrink-0 place-items-center rounded-md", look.tile)}>
+          <look.Icon className="size-[22px]" strokeWidth={1.75} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="m-0 text-[15px] font-bold leading-snug">{look.title}</h2>
+          {state === "rejected" ? <p className="m-0 line-clamp-2 text-[13px] leading-relaxed text-muted-foreground">{look.body}</p> : null}
+        </div>
+        <Link href={state === "pending" ? "/provider/works" : "/profile/verification"} className={cn(quiet || state === "pending" ? OUTLINE : FILLED, "h-11 shrink-0 px-4 text-sm lg:px-6")}>
+          {c.short[state]}
+        </Link>
+      </section>
+    );
 
   return (
     <section data-v2 data-testid="verify-card" className={cn("flex flex-col gap-4 rounded-lg bg-card p-4 shadow-1 lg:flex-row lg:items-center lg:justify-between lg:gap-8 lg:p-5", className)}>

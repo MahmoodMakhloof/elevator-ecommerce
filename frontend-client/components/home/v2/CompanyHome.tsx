@@ -117,7 +117,7 @@ export function CompanyHome({
       />
 
       <div className="mx-auto grid max-w-6xl items-start gap-6 px-4 pb-4 pt-5 lg:grid-cols-2 lg:gap-8 lg:px-8 lg:py-8">
-        <VerifyCard pro={pro} quiet={offers.length > 0} className="lg:col-span-2" />
+        <VerifyCard pro={pro} quiet={offers.length > 0} compact className="lg:col-span-2" />
         {verified && !hasProfile ? <ProviderSetup company quiet={offers.length > 0} className="lg:col-span-2" /> : null}
 
         <div className={cn("flex min-w-0 flex-col gap-6 lg:gap-8", !side && "lg:col-span-2")}>

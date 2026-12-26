@@ -2,14 +2,15 @@
 
 /**
  * S-Tech: the technician's home, what earns first. RoleHero (greeting + PRO,
- * the assistant, the same four shortcuts before and after the verification,
- * with the number of waiting jobs on the first), then the offers on my requests
+ * the assistant, and what he opens every day: jobs with their number, the guide,
+ * the fault codes, asking for a part), then the offers on my requests
  * (OfferRows) and «شغل قريب منك» (NearbyJobs) side by side on desktop, one
  * after the other on phones. Not verified yet, or without a service profile: one
- * card with that step (VerifyCard, ProviderSetup) and no jobs section.
+ * line with that step (VerifyCard, ProviderSetup) and no jobs section. The guide
+ * (GuideSection) follows in HomeContent.
  * Data: GET /home/technician (docs/API_V2.md §5), plus what else I asked for (others).
  */
-import { Camera, Cpu, Store, Wrench } from "lucide-react";
+import { BookOpen, Camera, Cpu, Wrench } from "lucide-react";
 import { VerifyCard } from "@/components/account/VerifyCard";
 import { StatusBadge } from "@/components/v2/StatusBadge";
 import { useV2 } from "@/lib/i18n/v2";
@@ -68,15 +69,15 @@ export function TechHome({
         }
         actions={[
           { href: "/provider", label: h.jobs, icon: Wrench, count: jobs?.items.filter((j) => !j.offered).length },
-          { href: "/market", label: h.part, icon: Camera },
+          { href: "/guides", label: h.guide, icon: BookOpen },
           { href: "/fault-codes", label: h.faults, icon: Cpu },
-          { href: "/items", label: c.home.store, icon: Store },
+          { href: "/market", label: h.part, icon: Camera },
         ]}
         askPlaceholder={h.askTech}
       />
 
       <div className="mx-auto grid max-w-6xl gap-6 px-4 pb-4 pt-5 lg:grid-cols-2 lg:gap-8 lg:px-8 lg:py-8">
-        <VerifyCard pro={pro} quiet={waiting.length > 0} className="lg:col-span-2" />
+        <VerifyCard pro={pro} quiet={waiting.length > 0} compact className="lg:col-span-2" />
         {needsProfile ? <ProviderSetup quiet={waiting.length > 0} className="lg:col-span-2" /> : null}
 
         <HomeSection

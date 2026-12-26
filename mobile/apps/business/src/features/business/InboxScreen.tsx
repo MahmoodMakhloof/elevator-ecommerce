@@ -18,7 +18,7 @@
  * list (search, history, every status), linked under the list.
  * The team role narrows it: ACCOUNTS sees only the money, SALES everything but the money.
  * Above the list: the unverified / credit banners (StatusBanners, portal parity) and the next
- * start step (StartStep).
+ * start step (StartStep). Under it: every list in full, then the maintenance guide (HomeGuide).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
@@ -29,6 +29,7 @@ import {
   EmptyState,
   Arrive,
   ErrorState,
+  HomeGuide,
   Icon,
   useArrivals,
   Loading,
@@ -55,6 +56,7 @@ import { useBusinessMode } from '../../lib/mode';
 import { useInboxCount } from '../../lib/tabs';
 import { canSeeMoney, canSeeWork, useTeamRole } from '../../lib/teamRole';
 import { AssistantButton } from '../assistant/AssistantButton';
+import { homeGuide } from '../shared/guideNav';
 import { DeclineSheet } from '../trader/market/DeclineSheet';
 import { InboxCardRow, InboxSkeleton } from './InboxCardRow';
 import { InboxRequestCard } from './InboxRequestCard';
@@ -533,6 +535,12 @@ export default function InboxScreen() {
           <View style={[styles.fullLists, { backgroundColor: c.card, borderRadius: theme.radius.lg }, elevation(1)]}>{fullLists}</View>
         </View>
       ) : null}
+      {/* Under the work: what the part a customer asks for does, and where it sits. */}
+      {!waitingList.hasMore && !activeList.hasMore ? (
+        <View style={styles.guide}>
+          <HomeGuide reader="trader" go={homeGuide} inset={space.s16} />
+        </View>
+      ) : null}
     </View>
   );
 
@@ -615,6 +623,7 @@ const styles = StyleSheet.create({
   note: { paddingHorizontal: space.s16, paddingTop: space.s16 },
   footer: { paddingTop: space.s24, gap: space.s16 },
   footerTitle: { paddingHorizontal: space.s16 },
+  guide: { paddingHorizontal: space.s16, paddingTop: space.s8 },
   inlineError: { flexDirection: 'row', alignItems: 'center', gap: space.s12, marginHorizontal: space.s16, paddingHorizontal: space.s16, paddingVertical: space.s12 },
   fullLists: { marginHorizontal: space.s16 },
   fullRow: { flexDirection: 'row', alignItems: 'center', minHeight: 48, paddingHorizontal: space.s16, gap: space.s8 },

@@ -82,7 +82,7 @@ export function LiftMap({ places, view }: { places: PlaceCards[]; view: GuideVie
           view={view}
           pins={pins}
           aspect={LIFT_ASPECT}
-          className="h-[min(125vw,64svh)] border-y border-border lg:h-[min(76vh,720px)] lg:rounded-xl lg:border"
+          className="h-[min(115vw,56svh)] border-y border-border lg:h-[min(76vh,720px)] lg:rounded-xl lg:border"
           caption={caption}
           inline
         >

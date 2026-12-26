@@ -20,7 +20,9 @@ export type StageOrder =
   | { do: 'spread'; open: boolean }
   | { do: 'reset' }
   | { do: 'pins'; pins: Pin[] }
-  | { do: 'places'; on: boolean };
+  | { do: 'places'; on: boolean }
+  /** Every drag is the model's (full screen), or only the sideways ones, inside a list that scrolls. */
+  | { do: 'free'; on: boolean };
 
 /** The movement on show: which clip, which caption is in force, running or held. */
 export interface Run {

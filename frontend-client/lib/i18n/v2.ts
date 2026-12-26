@@ -262,6 +262,7 @@ const ar = {
     roleHero: {
       jobs: "طلبات الشغل",
       part: "اطلب قطعة",
+      guide: "دليل الصيانة",
       faults: "أكواد الأعطال",
       multi: "طلب بعدة بنود",
       bom: "قائمة المواد",
@@ -775,6 +776,7 @@ const en: Dict = {
     roleHero: {
       jobs: "Job requests",
       part: "Ask for a part",
+      guide: "Maintenance guide",
       faults: "Fault codes",
       multi: "Multi-item request",
       bom: "Parts list",

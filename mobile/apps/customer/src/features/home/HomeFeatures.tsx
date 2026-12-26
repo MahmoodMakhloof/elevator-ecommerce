@@ -1,75 +1,69 @@
 /**
- * The platform's tools a technician or a company uses in its own work, once each at the end of
- * their Home: one card per tool in the core FeatureCarousel, with its native motion scene (only
- * the slide in view plays; «reduce motion» shows the final frame). A tap opens the real screen.
- * The guides card has no scene: a still guide page in the same frame, always the last slide
- * (owner feedback v11 «نزّل دليل الصيانة تحت، خليه في الآخر»).
+ * The platform's tools a technician or a company uses in its own work: a tile each, at the end of their Home. The guide
+ * has its own block above (HomeGuide); tenders and jobs are not here because the Home already has them (shortcut, tile,
+ * «شغل قريب منك»), nor is a tool the hero's shortcuts already open.
  *
- * Worded for the trade, not for a building owner; tenders and jobs are not here because the
- * Home already has them (shortcut, tile, «شغل قريب منك»).
- *
- * Year-1 truth: Montra does not install or maintain; a verified factory makes the cabin and
- * the customer's technician installs it.
+ * Worded for the trade, not for a building owner. Year-1 truth: Montra does not install or maintain; a verified factory
+ * makes the cabin and the customer's technician installs it.
  */
 
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { router, type Href } from 'expo-router';
-import { CabinScene, FeatureCarousel, Icon, UsedScene, pilotApi, useI18n, useTheme, type FeatureSlide, type PilotSection, type ProType } from '@montra/core';
+import { Icon, Text, elevation, pilotApi, useI18n, useTheme, type IconName, type PilotSection, type ProType } from '@montra/core';
+import { SectionTitle } from './HomeParts';
 import { usePilot } from './usePilot';
 
-type ToolKey = 'cabin' | 'used' | 'guides';
+type ToolKey = 'cabin' | 'used' | 'calculator' | 'bom' | 'faults';
 
-/** One height for every slide so the cards line up (the cabin scene needs the most). */
-const H = 272;
-
-const TOOLS: Array<{ key: ToolKey; href: Href; section?: PilotSection; render: FeatureSlide['render'] }> = [
-  { key: 'cabin', href: '/project/studio', section: 'studio', render: (a) => <CabinScene active={a} height={H} replayable={false} /> },
-  { key: 'used', href: '/used', section: 'used', render: (a) => <UsedScene active={a} height={H} replayable={false} /> },
-  { key: 'guides', href: '/guides', render: () => <GuidePage /> },
+const TOOLS: Array<{ key: ToolKey; href: Href; icon: IconName; section?: PilotSection; for?: ProType }> = [
+  { key: 'cabin', href: '/project/studio', icon: 'color-palette-outline', section: 'studio' },
+  { key: 'used', href: '/used', icon: 'pricetag-outline', section: 'used' },
+  { key: 'calculator', href: '/project/calculator', icon: 'calculator-outline' },
+  { key: 'bom', href: '/project/tool', icon: 'list-outline', for: 'TECHNICIAN' },
+  { key: 'faults', href: '/fault-codes', icon: 'hardware-chip-outline', for: 'COMPANY' },
 ];
 
-export function HomeFeatures({ role, inset = 20 }: { role: ProType; inset?: number }) {
+export function HomeFeatures({ role }: { role: ProType }) {
   const { t } = useI18n();
-  const pilot = usePilot();
-  const slides: FeatureSlide[] = TOOLS.filter((f) => !f.section || pilotApi.isSectionOpen(pilot, f.section)).map((f) => ({
-    key: f.key,
-    tag: t(`roleHome.tools.${f.key}.tag`),
-    title: t(`roleHome.tools.${f.key}.title`),
-    render: f.render,
-    onPress: () => router.push(f.href),
-  }));
-  return <FeatureCarousel title={t(`roleHome.tools.title${role}`)} slides={slides} inset={inset} />;
-}
-
-/** A guide page (title bar, three lines) with a check: identity colours, no motion to play. */
-function GuidePage() {
   const theme = useTheme();
-  const { t } = useI18n();
   const c = theme.colors;
+  const pilot = usePilot();
+  const tools = TOOLS.filter((x) => (!x.section || pilotApi.isSectionOpen(pilot, x.section)) && (!x.for || x.for === role));
   return (
-    <View
-      accessible
-      accessibilityRole="image"
-      accessibilityLabel={t('roleHome.tools.guides.a11y')}
-      style={[styles.stage, { backgroundColor: c.background, borderRadius: theme.radius.lg }]}
-    >
-      <View style={[styles.page, { backgroundColor: c.card, borderColor: c.ink, borderRadius: theme.radius.sm }]}>
-        <View style={[styles.head, { backgroundColor: c.ink }]} />
-        {[0, 1, 2].map((i) => (
-          <View key={i} style={[styles.line, { backgroundColor: c.borderStrong }]} />
+    <View style={styles.block}>
+      <SectionTitle title={t(`roleHome.tools.title${role}`)} />
+      <View style={styles.grid}>
+        {tools.map((x) => (
+          <Pressable
+            key={x.key}
+            onPress={() => router.push(x.href)}
+            accessibilityRole="button"
+            accessibilityLabel={`${t(`roleHome.tools.${x.key}.tag`)}. ${t(`roleHome.tools.${x.key}.title`)}`}
+            style={({ pressed }) => [styles.tile, { backgroundColor: pressed ? c.background : c.card, borderRadius: theme.radius.lg }, elevation(1)]}
+          >
+            <View style={[styles.icon, { backgroundColor: c.actionSoft, borderRadius: theme.radius.md }]}>
+              <Icon name={x.icon} size={20} color={c.actionText} />
+            </View>
+            <View style={styles.words}>
+              <Text variant="bodyStrong" numberOfLines={1} style={styles.title}>
+                {t(`roleHome.tools.${x.key}.tag`)}
+              </Text>
+              <Text variant="small" tone="muted" numberOfLines={2}>
+                {t(`roleHome.tools.${x.key}.title`)}
+              </Text>
+            </View>
+          </Pressable>
         ))}
-        <View style={[styles.check, { backgroundColor: c.action }]}>
-          <Icon name="checkmark" size={24} color={c.onAction} />
-        </View>
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  stage: { height: H, alignItems: 'center', justifyContent: 'center' },
-  page: { width: 144, height: 176, borderWidth: 1.5, padding: 24, gap: 16 },
-  head: { width: 72, height: 12, borderRadius: 6 },
-  line: { height: 8, borderRadius: 4 },
-  check: { position: 'absolute', end: -20, bottom: -20, width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
+  block: { gap: 12 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  tile: { flexBasis: '45%', flexGrow: 1, padding: 14, gap: 10 },
+  icon: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  words: { gap: 2 },
+  title: { fontWeight: '700' },
 });
