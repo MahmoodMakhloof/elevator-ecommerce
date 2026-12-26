@@ -131,7 +131,7 @@ export default async function FaultCodeDetail({ params, searchParams }: { params
           ) : null}
           <div className="mt-5 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
             <Button asChild size="lg" title={t.requestLead}>
-              <Link href={mainHref}>{t.requestPart}</Link>
+              <Link href={mainHref} rel="nofollow">{t.requestPart}</Link>
             </Button>
             <Button asChild size="lg" variant="outline">
               <Link href="/technicians/request">{t.hireTech}</Link>

@@ -13,7 +13,8 @@ const nextConfig: NextConfig = {
     // phone keeps them for good and a rebuilt model is a new address.
     const forever = [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }];
     // «اطلب عرض سعر» opens the same form filled in: one address for each product, and search engines listed them beside
-    // the products themselves. The form alone (/market) stays.
+    // the products themselves. The form alone (/market) stays. Links to a filled form carry rel="nofollow" too, and the
+    // form is not in robots.txt on purpose: a page that may not be read cannot say it is not for search.
     const notForSearch = [{ key: "X-Robots-Tag", value: "noindex, follow" }];
     return [
       ...["/models/guides/:file*", "/images/guides/3d/:file*"].map((source) => ({ source, has: [{ type: "query" as const, key: "v" }], headers: forever })),

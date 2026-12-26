@@ -375,7 +375,7 @@ export function ItemDetailClient({
                   className="h-12 shrink-0"
                 />
                 <Button variant="electric" size="xl" className="min-w-0 flex-1 gap-2 whitespace-nowrap px-3" asChild>
-                  <Link href={requestHref}>
+                  <Link href={requestHref} rel="nofollow">
                     {/* A narrow phone has room for the words only. */}
                     <FileText className="h-5 w-5 shrink-0 max-[379px]:hidden" strokeWidth={1.75} />
                     <span>{askLabel}</span>
@@ -545,7 +545,7 @@ export function ItemDetailClient({
         <div data-page-bar className="fixed inset-x-0 bottom-[var(--bottom-nav-h)] z-40 bg-card p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-2 lg:hidden">
           <div className="container mx-auto flex items-center gap-3 px-1">
             <Button variant="electric" size="lg" className="min-w-0 flex-1 gap-2 whitespace-nowrap px-3" asChild>
-              <Link href={requestHref}>
+              <Link href={requestHref} rel="nofollow">
                 <FileText className="h-5 w-5 shrink-0" strokeWidth={1.75} />
                 <span>{askLabel}</span>
               </Link>

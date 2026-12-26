@@ -157,7 +157,7 @@ export default async function ChoicePage({ params }: { params: Params }) {
         <div className="mt-4 flex flex-col items-start gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm leading-6 text-muted-foreground">لم تجد الموديل، أو تريد أكثر من سعر؟ طلب واحد يصل إلى التجار وتقارن عروضهم.</p>
           <Button asChild variant="electric" size="lg" className="w-full shrink-0 sm:w-auto">
-            <Link href={`/market?title=${encodeURIComponent(phrase)}`}>اطلب عرض سعر</Link>
+            <Link href={`/market?title=${encodeURIComponent(phrase)}`} rel="nofollow">اطلب عرض سعر</Link>
           </Button>
         </div>
       </section>

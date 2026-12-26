@@ -4,8 +4,9 @@ import { ALL_CATEGORY_CONTENT } from "../categories";
 import { validateCategoryContent } from "../categories/types";
 import { pricesHub } from "../pages/prices-hub.data";
 import { clampFloors } from "@/lib/calculator/estimate";
-import { CAPACITIES, TIERS } from "@/lib/calculator/types";
-import { PRICE_SCENARIOS, calculatorPage } from ".";
+import { CAPACITIES, CAPACITY_PERSONS, TIERS } from "@/lib/calculator/types";
+import { TABLE_FLOORS } from "@/lib/calculator/price-table";
+import { PRICE_SCENARIOS, calculatorPage, floorsPath, personsPath } from ".";
 import { HAND_TYPED_MONEY, uniqueArabicWords } from "./types";
 
 const ALL = [calculatorPage, ...PRICE_SCENARIOS];
@@ -32,6 +33,12 @@ describe("calculator content", () => {
       expect(CAPACITIES).toContain(c.preset.capacity);
       expect(clampFloors(c.preset.floors, c.preset.buildingType)).toBe(c.preset.floors);
     }
+  });
+
+  it("the price table's rows and columns lead to their own page, or nowhere", () => {
+    expect(TABLE_FLOORS.map((f) => [f, floorsPath(f)]).filter(([, path]) => !path)).toEqual([[2, null]]);
+    expect(floorsPath(6)).toBe("/elevator-price/6-floors-building");
+    expect(CAPACITIES.map((c) => personsPath(CAPACITY_PERSONS[c]))).toEqual(["/elevator-price/4-persons", "/elevator-price/6-persons", null, null]);
   });
 
   it("the money guard catches typed figures", () => {
