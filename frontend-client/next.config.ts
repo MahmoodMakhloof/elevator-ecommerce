@@ -8,11 +8,26 @@ const nextConfig: NextConfig = {
   experimental: {
     externalDir: true,
   },
-  // The guide's 3D models and their pictures are always asked for by version (?v=…, content/guides/views.ts), so a
-  // phone keeps them for good and a rebuilt model is a new address.
   async headers() {
+    // The guide's 3D models and their pictures are always asked for by version (?v=…, content/guides/views.ts), so a
+    // phone keeps them for good and a rebuilt model is a new address.
     const forever = [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }];
-    return ["/models/guides/:file*", "/images/guides/3d/:file*"].map((source) => ({ source, has: [{ type: "query" as const, key: "v" }], headers: forever }));
+    // «اطلب عرض سعر» opens the same form filled in: one address for each product, and search engines listed them beside
+    // the products themselves. The form alone (/market) stays.
+    const notForSearch = [{ key: "X-Robots-Tag", value: "noindex, follow" }];
+    return [
+      ...["/models/guides/:file*", "/images/guides/3d/:file*"].map((source) => ({ source, has: [{ type: "query" as const, key: "v" }], headers: forever })),
+      ...["from", "title"].map((key) => ({ source: "/market", has: [{ type: "query" as const, key }], headers: notForSearch })),
+    ];
+  },
+  // Addresses of an earlier site on this domain that search engines still show.
+  async redirects() {
+    return [
+      { source: "/:lang(ar|en)", destination: "/", permanent: true },
+      { source: "/:lang(ar|en)/download", destination: "/", permanent: true },
+      { source: "/:lang(ar|en)/terms", destination: "/terms", permanent: true },
+      { source: "/:lang(ar|en)/product", destination: "/items", permanent: true },
+    ];
   },
   images: {
     remotePatterns: [

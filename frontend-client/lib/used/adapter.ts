@@ -10,6 +10,7 @@ import axios from "axios";
 import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n";
 import { useAuthStore } from "@/lib/store/auth.store";
+import { trackLead } from "@/lib/analytics/track";
 
 const API_URL =
   (typeof window === "undefined" ? process.env.API_URL : null) || process.env.NEXT_PUBLIC_API_URL || "http://localhost:4422/api/v1";
@@ -20,6 +21,12 @@ export const usedHttp = axios.create({
   timeout: 60_000,
   withCredentials: true,
   headers: { "Content-Type": "application/json", "X-Montra-App": "client" },
+});
+
+// Asking for a seller's number is this market's request; counted here because the calls themselves are shared with the trader portal.
+usedHttp.interceptors.response.use((res) => {
+  if (res.config.method === "post" && /\/listings\/[^/]+\/contact$/.test(res.config.url ?? "")) trackLead("contact");
+  return res;
 });
 
 export const API_BASE = API_URL;

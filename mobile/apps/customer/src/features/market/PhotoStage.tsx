@@ -21,13 +21,11 @@ interface Props {
   onOpen: (index: number) => void;
   onCamera: () => void;
   onGallery: () => void;
-  /** Smaller stage (180) when the photos are extras next to a catalog card. */
-  compact?: boolean;
 }
 
 const THUMB = 56;
 
-export function PhotoStage({ photos, statusOf, onRetry, onRemove, onOpen, onCamera, onGallery, compact }: Props) {
+export function PhotoStage({ photos, statusOf, onRetry, onRemove, onOpen, onCamera, onGallery }: Props) {
   const theme = useTheme();
   const reduce = useReducedMotion();
   const { t } = useI18n();
@@ -43,7 +41,7 @@ export function PhotoStage({ photos, statusOf, onRetry, onRemove, onOpen, onCame
     setShown((i) => (grew ? photos.length - 1 : Math.min(i, Math.max(0, photos.length - 1))));
   }, [photos.length]);
 
-  const stage = [styles.stage, compact && styles.stageCompact, { backgroundColor: c.ink2, borderRadius: theme.radius.xl }];
+  const stage = [styles.stage, { backgroundColor: c.ink2, borderRadius: theme.radius.xl }];
 
   if (!photos.length) {
     return (
@@ -153,7 +151,6 @@ export function PhotoStage({ photos, statusOf, onRetry, onRemove, onOpen, onCame
 
 const styles = StyleSheet.create({
   stage: { height: 250, overflow: 'hidden' },
-  stageCompact: { height: 180 },
   center: { alignItems: 'center', justifyContent: 'center', gap: 8 },
   emptyCenter: { paddingTop: 40 },
   /* top 64 = under the «من الصور» chip (12 + 44 high + 8), so the chip never sits on the dashed border (M-17). */

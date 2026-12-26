@@ -342,6 +342,17 @@ const ar = {
     sendGeneric: "أرسل الطلب للتجار",
     proLine: "يرى التجار شارة PRO، فيرسلون أسعار المحترفين.",
     freeLine: "مجاني. تصلك العروض هنا وعلى واتساب.",
+    askWhatsApp: "أو اطلبه على واتساب",
+    whatsAppMessage: (parts: { name: string; quantity: number; url: string }[]) =>
+      parts.length > 1
+        ? ["السلام عليكم، أريد سعر هذه القطع:", ...parts.slice(0, 20).map((p) => `- ${p.name}${p.quantity > 1 ? ` (${p.quantity})` : ""}`)].join("\n")
+        : [
+            parts.length ? `السلام عليكم، أريد سعر: ${parts[0].name}` : "السلام عليكم، أريد سعر قطعة مصعد.",
+            parts[0]?.quantity > 1 ? `الكمية: ${parts[0].quantity}` : "",
+            parts[0]?.url ?? "",
+          ]
+            .filter(Boolean)
+            .join("\n"),
     sent: (n: number) => (n > 0 ? `أرسلنا طلبك إلى ${arCount(n, TRADERS)}` : "استلمنا طلبك وسنوصله للتجار المناسبين"),
     sendFailed: "تعذّر إرسال الطلب. حاول مرة أخرى.",
     signInToSend: "ادخل برقم موبايلك لإرسال الطلب",
@@ -855,6 +866,17 @@ const en: Dict = {
     sendGeneric: "Send to traders",
     proLine: "Traders see your PRO badge and send pro prices.",
     freeLine: "Free. Offers reach you here and on WhatsApp.",
+    askWhatsApp: "Or ask on WhatsApp",
+    whatsAppMessage: (parts) =>
+      parts.length > 1
+        ? ["Hello, I'd like the price of these parts:", ...parts.slice(0, 20).map((p) => `- ${p.name}${p.quantity > 1 ? ` (${p.quantity})` : ""}`)].join("\n")
+        : [
+            parts.length ? `Hello, I'd like the price of: ${parts[0].name}` : "Hello, I'd like the price of an elevator part.",
+            parts[0]?.quantity > 1 ? `Quantity: ${parts[0].quantity}` : "",
+            parts[0]?.url ?? "",
+          ]
+            .filter(Boolean)
+            .join("\n"),
     sent: (n) => (n > 0 ? `Sent to ${enCount(n, "trader", "traders")}` : "Request received; we will get it to the right traders"),
     sendFailed: "Could not send the request. Try again.",
     signInToSend: "Sign in with your mobile to send the request",

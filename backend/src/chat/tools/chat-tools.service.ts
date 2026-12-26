@@ -138,6 +138,12 @@ export class ChatToolsService {
     return [];
   }
 
+  /** The product at one of our addresses (agent/asked-item.ts), by its id or its slug. */
+  async partAt(key: string): Promise<ChatPart | null> {
+    const item = await this.prisma.item.findFirst({ where: { isActive: true, OR: [{ id: key }, { slug: key }] }, include: { category: true } });
+    return item ? (await this.withPrices([item]))[0] : null;
+  }
+
   async searchParts(args: SearchPartsArgs): Promise<ChatPart[]> {
     // NOTE: no `mode: 'insensitive'` — Prisma rejects it on MySQL; the
     // default utf8mb4 collation is already case-insensitive.

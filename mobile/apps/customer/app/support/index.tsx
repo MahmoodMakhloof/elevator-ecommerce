@@ -25,7 +25,7 @@ import {
   useSession,
   useTheme,
 } from '@montra/core';
-import { openSupport, supportWhatsapp } from '../../src/features/account/links';
+import { useSupportChat } from '../../src/features/account/links';
 import { GuestGate } from '../../src/components/GuestGate';
 import { TicketStatusBadge } from '../../src/features/support/TicketStatusBadge';
 import { CUSTOMER_SUPPORT_CATEGORIES } from '../../src/features/support/categories';
@@ -38,6 +38,7 @@ export default function SupportTicketsScreen() {
   const theme = useTheme();
   const [filter, setFilter] = useState<Filter>('all');
   const signedIn = useSession((s) => s.status === 'signedIn');
+  const chat = useSupportChat();
   const { data, error, loading, refreshing, refresh, reload } = useApi((signal) => cabinApi.listTickets(signal), [], { enabled: signedIn });
 
   const tickets = useMemo(() => {
@@ -60,8 +61,8 @@ export default function SupportTicketsScreen() {
       footer={
         <View style={{ padding: theme.spacing.lg, gap: theme.spacing.sm }}>
           <Button label={t('account.support.newTicket')} icon="add" variant="electric" fullWidth onPress={() => router.push('/support/new')} />
-          {supportWhatsapp() ? (
-            <Button label={t('account.support.whatsapp')} icon="logo-whatsapp" variant="ghost" fullWidth onPress={openSupport} />
+          {chat ? (
+            <Button label={t('account.support.whatsapp')} icon="logo-whatsapp" variant="ghost" fullWidth onPress={() => chat()} />
           ) : null}
         </View>
       }

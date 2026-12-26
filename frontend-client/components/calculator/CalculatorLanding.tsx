@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ElevatorCalculator } from "@/components/calculator/ElevatorCalculator";
+import { comparedBy } from "@/lib/calculator/headline";
 import { ElevatorPriceTable } from "@/components/calculator/ElevatorPriceTable";
 import { CategoryGuide } from "@/components/catalog/CategoryGuide";
 import { BreadcrumbJsonLd } from "@/components/seo/BreadcrumbJsonLd";
@@ -97,7 +98,7 @@ export async function CalculatorLanding({
 
       <ElevatorCalculator config={config} preset={content.preset} initial={initial} />
 
-      {content.preset.mode === "elevator" && <PriceTable content={content} isHub={isHub} />}
+      {content.preset.mode === "elevator" && <PriceTable content={content} />}
 
       <div className="mt-14 border-t pt-10">
         <CategoryGuide content={content} url={url} siblingNames={siblingNames} />
@@ -129,9 +130,9 @@ export async function CalculatorLanding({
 }
 
 /** The table that answers the page's own question, next to the calculator. */
-function PriceTable({ content, isHub }: { content: CalculatorPageContent; isHub: boolean }) {
+function PriceTable({ content }: { content: CalculatorPageContent }) {
   const { buildingType, floors, capacity } = content.preset;
-  const by = content.priceTable ?? (isHub ? "floors" : "building");
+  const by = comparedBy(content);
   const villa = buildingType === "VILLA";
   return (
     <ElevatorPriceTable

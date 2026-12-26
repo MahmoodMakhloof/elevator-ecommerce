@@ -13,7 +13,7 @@ function withoutTrailingSlash(url: string): string {
 }
 
 /** Keeps digits only ("+20 100-123" → "20100123"); empty → null. */
-function normalizePhoneDigits(value: string | undefined): string | null {
+export function normalizePhoneDigits(value: string | undefined): string | null {
   const digits = (value || '').replace(/\D+/g, '');
   return digits.length >= 8 ? digits : null;
 }
@@ -26,8 +26,8 @@ export const config = {
   /** Trader portal, used for flows the business app links out to. */
   traderWebUrl: withoutTrailingSlash(process.env.EXPO_PUBLIC_TRADER_WEB_URL || DEFAULT_TRADER_WEB_URL),
   /**
-   * Montra support WhatsApp number as E.164 digits without "+" (e.g. "201001234567"),
-   * or null when not configured — screens hide the "help on WhatsApp" entry then.
+   * Montra support WhatsApp number as E.164 digits without "+" (e.g. "201001234567"), or null.
+   * Only the answer while the admin's own setting is not known: screens use `useSupportWhatsapp()`.
    */
   supportWhatsapp: normalizePhoneDigits(process.env.EXPO_PUBLIC_SUPPORT_WHATSAPP),
   /** Ordinary JSON calls give up after this; the screen then offers a retry. */

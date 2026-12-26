@@ -1,5 +1,5 @@
 /**
- * A line's own photos on the batch quote screen: 56 px thumbnails with their
+ * A chosen part's own photos (a line of the batch quote, or a request for one product): 56 px thumbnails with their
  * upload state and one dashed «+» tile (camera or gallery). Tap a failed photo
  * to retry, any other to remove it (confirmed). The catalog photos are never
  * here: they are locked on the catalog card.
@@ -9,13 +9,13 @@ import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-nat
 import { Image } from 'expo-image';
 import { Icon, Text, useI18n, useTheme } from '@montra/core';
 import type { PhotoStatus } from '../../market/usePhotoUploads';
-import type { BatchPhoto } from './batchDraft';
+import type { DraftPhoto } from '../../market/draft';
 
 interface Props {
-  photos: BatchPhoto[];
+  photos: DraftPhoto[];
   max: number;
   label: string;
-  statusOf: (p: BatchPhoto) => PhotoStatus;
+  statusOf: (p: DraftPhoto) => PhotoStatus;
   onRetry: (key: string) => void;
   onRemove: (key: string) => void;
   onCamera: () => void;
@@ -36,7 +36,7 @@ export function PhotoStrip({ photos, max, label, statusOf, onRetry, onRemove, on
       { text: t('common.cancel'), style: 'cancel' },
     ]);
 
-  const tap = (p: BatchPhoto, i: number) => {
+  const tap = (p: DraftPhoto, i: number) => {
     if (statusOf(p) === 'failed') {
       onRetry(p.key);
       return;

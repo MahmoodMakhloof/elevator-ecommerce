@@ -12,7 +12,7 @@ import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { router, Tabs, useFocusEffect } from 'expo-router';
 import { Card, Divider, EmptyState, errorMessage, ErrorState, Icon, inReadingOrder, keepCodes, ListItem, ListSkeleton, notificationsApi, relativeTime, Screen, SectionHeader, Text, toast, type AppNotification, type IconName, useApi, useI18n, useSession, useTheme, useUnreadNotifications } from '@montra/core';
 import { SignInPrompt } from '../../src/components/SignInPrompt';
-import { openSupport, supportWhatsapp } from '../../src/features/account/links';
+import { useSupportChat } from '../../src/features/account/links';
 import { notificationTarget } from '../../src/features/market/notificationTarget';
 
 /** «هل اشتريت؟» prompts (backend market-deals.service.ts: metadata.action = 'deal'). */
@@ -27,6 +27,7 @@ function iconFor(n: AppNotification): IconName {
 }
 
 export default function InboxScreen() {
+  const chat = useSupportChat();
   const theme = useTheme();
   const { t, locale } = useI18n();
   const c = theme.colors;
@@ -115,10 +116,10 @@ export default function InboxScreen() {
       />
       <Divider />
       <ListItem leading="chatbubbles-outline" title={t('account.support.title')} subtitle={t('account.support.menuHint')} onPress={() => router.push('/support')} />
-      {supportWhatsapp() ? (
+      {chat ? (
         <>
           <Divider />
-          <ListItem leading="logo-whatsapp" title={t('nav.inbox.support')} subtitle={t('nav.inbox.supportHint')} onPress={openSupport} />
+          <ListItem leading="logo-whatsapp" title={t('nav.inbox.support')} subtitle={t('nav.inbox.supportHint')} onPress={() => chat()} />
         </>
       ) : null}
     </Card>

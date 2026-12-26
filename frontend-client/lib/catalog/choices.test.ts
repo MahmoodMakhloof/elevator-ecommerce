@@ -4,7 +4,9 @@ import { SHELF_WORDS } from "@/content/categories/choices";
 import { withYear } from "@/content/categories/types";
 import {
   choiceDescription,
+  choiceHeading,
   choiceLead,
+  choiceName,
   choicePath,
   choicePhrase,
   choiceQuestions,
@@ -39,6 +41,28 @@ const model = (facts: ShelfModel["facts"], facets: string[], brand?: [string, st
 });
 const shelfOf = (slug: string, facets: Choice[], models: ShelfModel[]): Shelf => ({ shelf: { id: "s", slug, name: slug, nameAr: slug, image: null }, total: models.length, facets, models });
 const pageOf = (shelf: string, choice: Choice) => shelfOf(shelf, [choice], [model({}, [choice.slug]), model({}, [choice.slug]), model({}, [choice.slug])]);
+
+describe("a choice most people ask for in other words", () => {
+  const machines = { slug: "geared-machines", name: "Geared", nameAr: "ماكينات جير" };
+  const turkish: Choice = { kind: "origin", slug: "turkish", ar: "تركي", en: "Turkish", count: 8 };
+
+  it("is headed by both, priced in theirs, and named so in a list", () => {
+    expect(choiceHeading(machines, turkish)).toBe("ماكينات مصاعد تركي: ماكينة أسانسير تركي جير");
+    expect(choiceTitle(pageOf("geared-machines", turkish), turkish, 2026)).toBe("أسعار ماكينات مصاعد تركي 2026 — 8 موديلات | مونترا");
+    expect(choiceName(machines, turkish)).toBe("ماكينات مصاعد تركي");
+  });
+
+  it("any other keeps the one phrase", () => {
+    const spanish: Choice = { ...turkish, slug: "spanish", ar: "إسباني", en: "Spanish" };
+    expect(choiceHeading(machines, spanish)).toBe("ماكينة أسانسير إسباني");
+    expect(choiceName(machines, spanish)).toBe(choicePhrase(machines, spanish));
+  });
+
+  it("is a choice the live catalogue has", () => {
+    for (const [shelf, words] of Object.entries(SHELF_WORDS))
+      for (const slug of Object.keys(words.asked ?? {})) expect(PAGES.some((p) => p.shelf === shelf && p.choice.slug === slug), `${shelf}/${slug}`).toBe(true);
+  });
+});
 
 describe("the pages of the live catalogue's choices", () => {
   it("has over a hundred of them, on shelves whose words are written", () => {

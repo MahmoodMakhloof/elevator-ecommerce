@@ -1,7 +1,7 @@
 import type { ReferralMe } from "@/lib/referral/types";
 import { attributionPayload } from "@/lib/attribution/capture";
 import axios, { AxiosError, AxiosInstance } from "axios";
-import { trackEvent } from "@/lib/analytics/track";
+import { trackEvent, trackLead } from "@/lib/analytics/track";
 import { CONVERSION_EVENTS } from "@/lib/analytics/config";
 import type {
   ApiError,
@@ -521,6 +521,7 @@ class ApiClient {
   async createProject(data: CreateProjectPayload): Promise<Project> {
     const response = await this.client.post("/projects", data);
     trackEvent(CONVERSION_EVENTS.rfqSubmitted);
+    trackLead("project");
     return response.data;
   }
 
@@ -697,6 +698,7 @@ class ApiClient {
   async createServiceRequest(input: CreateServiceRequestInput): Promise<ServiceRequest> {
     const response = await this.client.post("/service-requests", input);
     trackEvent(CONVERSION_EVENTS.quoteRequested, { quote_type: "service", service_type: input.type });
+    trackLead("service");
     return response.data;
   }
 
@@ -1035,6 +1037,7 @@ class ApiClient {
   ): Promise<CabinOrder> {
     const res = await this.client.post(`/cabin/designs/${id}/submit`, payload);
     trackEvent(CONVERSION_EVENTS.quoteRequested, { quote_type: "cabin" });
+    trackLead("cabin");
     return res.data;
   }
 
@@ -1152,6 +1155,7 @@ class ApiClient {
   /** 201 { ok, reference }; a repeat within 24h returns the same reference. 429 when rate-limited. */
   async submitPartnerApplication(input: PartnerApplicationInput): Promise<PartnerApplicationResult> {
     const response = await this.client.post("/partner-applications", input);
+    trackLead("partner");
     return response.data;
   }
 
@@ -1276,7 +1280,9 @@ class ApiClient {
   }
 
   async createPartRequest(input: CreatePartRequestInput): Promise<{ id: string; reference: string; tradersNotified: number }> {
-    return (await this.client.post("/market/requests", { source: "WEB", attribution: attributionPayload(), ...input })).data;
+    const { data } = await this.client.post("/market/requests", { source: "WEB", attribution: attributionPayload(), ...input });
+    trackLead("part");
+    return data;
   }
 
   /** Report an offer or its trader to Montra's moderation (POST /market/reports). */
@@ -1286,7 +1292,9 @@ class ApiClient {
 
   /** v11: several products in ONE quote request (each becomes a PartRequest sharing a batchId). */
   async createPartRequestBatch(input: CreateBatchRequestInput): Promise<CreateBatchRequestResult> {
-    return (await this.client.post("/market/requests/batch", input)).data;
+    const { data } = await this.client.post("/market/requests/batch", input);
+    trackLead("parts");
+    return data;
   }
 
   /** v11: the customer's grouped view of one batch. */

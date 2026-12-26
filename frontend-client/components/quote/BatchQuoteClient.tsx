@@ -20,8 +20,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Camera, FileText, Loader2, Minus, Plus, X } from "lucide-react";
+import { FileText, Loader2, Plus } from "lucide-react";
 import { apiClient } from "@/lib/api/client";
+import { CONVERSION_EVENTS } from "@/lib/analytics/config";
+import { trackEvent } from "@/lib/analytics/track";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { useCartStore, type CartItem } from "@/lib/store/cart.store";
 import {
@@ -34,23 +36,20 @@ import {
   MAX_NOTE,
   quoteLines,
   type FreeQuoteItem,
-  type QuoteCondition,
 } from "@/lib/quotes/cart-mode";
 import { compressImage } from "@/lib/market/compress";
-import { assetUrl } from "@/lib/used/asset";
 import { useV11 } from "@/lib/i18n/v11";
 import { useV2 } from "@/lib/i18n/v2";
-import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { Sheet } from "@/components/v2/Sheet";
 import { BackButton } from "@/components/v2/AppBar";
 import { OfflineBanner, StateView } from "@/components/v2/StateView";
 import { CatalogCard } from "@/components/market/CatalogCard";
-import { ContactHint } from "@/components/market/ContactHint";
 import { CountryRegionPicker, type PlaceValue } from "@/components/market/CountryRegionPicker";
+import { LineControls } from "@/components/market/LineControls";
 import { PhoneOtpLogin } from "@/components/market/PhoneOtpLogin";
 import { VoiceNoteRecorder } from "@/components/market/VoiceNoteRecorder";
+import { WhatsAppAsk } from "@/components/market/WhatsAppAsk";
 import { apiError, useMarket } from "@/components/market/shared";
 
 const FREE_KEY = "montra.batch.free";
@@ -63,154 +62,6 @@ const newFree = (): FreeQuoteItem => ({
   quantity: 1,
   condition: "NEW",
 });
-
-/** The editable part of one line: condition, quantity, note, extra photos. */
-function LineControls({
-  id,
-  condition,
-  quantity,
-  note,
-  images,
-  previews,
-  uploading,
-  onCondition,
-  onQuantity,
-  onNote,
-  onAddPhotos,
-  onRemovePhoto,
-}: {
-  id: string;
-  condition: QuoteCondition;
-  quantity: number;
-  note: string;
-  images: string[];
-  previews: Record<string, string>;
-  uploading: boolean;
-  onCondition: (c: QuoteCondition) => void;
-  onQuantity: (q: number) => void;
-  onNote: (n: string) => void;
-  onAddPhotos: (files: FileList | null) => void;
-  onRemovePhoto: (url: string) => void;
-}) {
-  const v11 = useV11();
-  const input = useRef<HTMLInputElement>(null);
-  const chip = (on: boolean, label: string, value: QuoteCondition) => (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={on}
-      onClick={() => onCondition(value)}
-      className={cn(
-        "focus-ring press flex h-11 items-center whitespace-nowrap rounded-md border-[1.5px] px-3 text-[13px] font-semibold",
-        on ? "border-ink bg-ink text-ink-foreground" : "border-border-strong bg-card text-foreground hover:border-action/50",
-      )}
-    >
-      {label}
-    </button>
-  );
-  const preview = (url: string) => (previews[url] ? assetUrl(previews[url]) : url.includes("/market/files/") ? undefined : url);
-
-  return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <span role="radiogroup" aria-label={v11.batch.condition} className="contents">
-          {chip(condition === "NEW", v11.batch.newOnly, "NEW")}
-          {chip(condition === "ANY", v11.batch.newOrUsed, "ANY")}
-        </span>
-        <span
-          role="group"
-          aria-label={v11.batch.quantity}
-          className="flex h-11 items-center rounded-md border-[1.5px] border-border-strong bg-card text-[15px] font-semibold"
-        >
-          <button
-            type="button"
-            aria-label={v11.batch.less}
-            disabled={quantity <= 1}
-            onClick={() => onQuantity(Math.max(1, quantity - 1))}
-            className="focus-ring grid h-full w-11 place-items-center rounded-md disabled:opacity-40"
-          >
-            <Minus aria-hidden className="size-4" strokeWidth={2} />
-          </button>
-          <span aria-live="polite" className="min-w-8 px-1 text-center tabular-nums">
-            {quantity}
-          </span>
-          <button
-            type="button"
-            aria-label={v11.batch.more}
-            disabled={quantity >= MAX_BATCH_QTY}
-            onClick={() => onQuantity(Math.min(MAX_BATCH_QTY, quantity + 1))}
-            className="focus-ring grid h-full w-11 place-items-center rounded-md disabled:opacity-40"
-          >
-            <Plus aria-hidden className="size-4" strokeWidth={2} />
-          </button>
-        </span>
-      </div>
-
-      <label htmlFor={`note-${id}`} className="flex flex-col gap-2 text-[13px] font-semibold">
-        {v11.batch.note}
-        <Textarea
-          id={`note-${id}`}
-          rows={2}
-          maxLength={MAX_NOTE}
-          placeholder={v11.batch.notePh}
-          value={note}
-          onChange={(e) => onNote(e.target.value)}
-          className="font-normal"
-        />
-        <ContactHint text={note} side="customer" />
-      </label>
-
-      <div className="flex flex-wrap items-center gap-2" aria-label={v11.batch.yourPhotos}>
-        {images.map((url) => (
-          <span key={url} className="relative">
-            <span className="grid size-14 place-items-center overflow-hidden rounded-sm bg-well">
-              {preview(url) ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={preview(url)} alt="" className="size-full object-cover" />
-              ) : (
-                <Camera aria-hidden className="size-5 text-muted-foreground" />
-              )}
-            </span>
-            <button
-              type="button"
-              aria-label={v11.batch.removePhoto}
-              onClick={() => onRemovePhoto(url)}
-              className="focus-ring absolute -end-2 -top-2 grid size-6 place-items-center rounded-full bg-card text-foreground shadow-2 after:absolute after:-inset-2.5"
-            >
-              <X aria-hidden className="size-3.5" strokeWidth={2} />
-            </button>
-          </span>
-        ))}
-        {uploading ? (
-          <span role="status" aria-label={v11.batch.sending} className="grid size-14 place-items-center rounded-sm bg-well">
-            <Loader2 aria-hidden className="size-5 animate-spin motion-reduce:animate-none" />
-          </span>
-        ) : null}
-        {images.length < MAX_LINE_PHOTOS ? (
-          <button
-            type="button"
-            onClick={() => input.current?.click()}
-            className="focus-ring press flex h-14 items-center gap-2 rounded-sm border-[1.5px] border-dashed border-border-strong px-3 text-[13px] font-semibold text-action-text"
-          >
-            <Camera aria-hidden className="size-5" strokeWidth={1.75} />
-            {v11.batch.addPhotos}
-          </button>
-        ) : null}
-        <input
-          ref={input}
-          type="file"
-          accept="image/*"
-          multiple
-          hidden
-          onChange={(e) => {
-            onAddPhotos(e.target.files);
-            e.target.value = "";
-          }}
-        />
-      </div>
-    </div>
-  );
-}
 
 export function BatchQuoteClient() {
   const v11 = useV11();
@@ -227,6 +78,8 @@ export function BatchQuoteClient() {
   const [uploadingKey, setUploadingKey] = useState<Record<string, number>>({});
   const [sending, setSending] = useState(false);
   const [needLogin, setNeedLogin] = useState(false);
+  /** «أرسل» was pressed before signing in: the request goes out by itself after it. */
+  const sendAfterSignIn = useRef(false);
 
   useEffect(() => {
     setMounted(true);
@@ -256,6 +109,7 @@ export function BatchQuoteClient() {
   const upload = async (key: string, files: FileList | null, room: number, onUrl: (url: string) => void) => {
     if (!files?.length) return;
     if (!user) {
+      sendAfterSignIn.current = false;
       setNeedLogin(true);
       return;
     }
@@ -276,8 +130,10 @@ export function BatchQuoteClient() {
   const setFreeItem = (key: string, patch: Partial<FreeQuoteItem>) =>
     setFree((list) => list.map((f) => (f.key === key ? { ...f, ...patch } : f)));
 
-  const send = async () => {
-    if (!user) {
+  const send = async (signedIn = !!user) => {
+    if (!signedIn) {
+      sendAfterSignIn.current = true;
+      trackEvent(CONVERSION_EVENTS.requestSignIn, { lead_type: "parts" });
       setNeedLogin(true);
       return;
     }
@@ -510,16 +366,29 @@ export function BatchQuoteClient() {
 
         {/* The one action: sticky on phones, inline on desktop. */}
         <div data-page-bar className="flex flex-col gap-2 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-[var(--bottom-nav-h,0px)] max-lg:z-40 max-lg:border-t max-lg:border-border max-lg:bg-card max-lg:px-4 max-lg:py-3">
-          <button
-            type="button"
-            onClick={() => void send()}
-            disabled={!canSend}
-            aria-busy={sending}
-            className="focus-ring press flex h-[52px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-md bg-action px-4 text-base font-semibold text-action-foreground hover:bg-action-hover disabled:opacity-50"
-          >
-            {sending ? <Loader2 aria-hidden className="size-5 animate-spin motion-reduce:animate-none" /> : null}
-            {sending ? v11.batch.sending : user ? v11.batch.send(total) : v11.batch.signIn}
-          </button>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => void send()}
+              disabled={!canSend}
+              aria-busy={sending}
+              className="focus-ring press flex h-[52px] min-w-0 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-md bg-action px-4 text-base font-semibold text-action-foreground hover:bg-action-hover disabled:opacity-50"
+            >
+              {sending ? <Loader2 aria-hidden className="size-5 animate-spin motion-reduce:animate-none" /> : null}
+              {sending ? v11.batch.sending : v11.batch.send(total)}
+            </button>
+            {/* A guest who would rather write than sign in: the same list, ready in WhatsApp. */}
+            {user ? null : (
+              <WhatsAppAsk
+                look="icon"
+                className="h-[52px]"
+                parts={[
+                  ...lines.map((l) => ({ name: lineName(l), quantity: l.quantity, itemId: l.item.id })),
+                  ...free.map((f) => ({ name: f.title, quantity: f.quantity })),
+                ]}
+              />
+            )}
+          </div>
           <p className="m-0 text-center text-[13px] text-muted-foreground max-lg:hidden">{v11.batch.free}</p>
         </div>
       </div>
@@ -529,7 +398,11 @@ export function BatchQuoteClient() {
           embedded
           onSuccess={() => {
             setNeedLogin(false);
-            toast.success(v11.batch.signedIn);
+            // What they came to do is to send it: no second press.
+            if (sendAfterSignIn.current) {
+              sendAfterSignIn.current = false;
+              void send(true);
+            } else toast.success(v11.batch.signedIn);
           }}
         />
       </Sheet>

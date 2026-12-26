@@ -43,6 +43,7 @@ import { currentStoreCurrency, useStoreCurrency } from "@/lib/store/store-curren
 import { useAuthStore } from "@/lib/store/auth.store";
 import { storeItemRequestHref } from "@/lib/market/item-request";
 import { useV11 } from "@/lib/i18n/v11";
+import { WhatsAppAsk } from "@/components/market/WhatsAppAsk";
 
 /**
  * Interactive product detail UI. The product itself is resolved server-side and
@@ -196,6 +197,7 @@ export function ItemDetailClient({
   // Short labels: they must never truncate on a phone.
   const requestHref = storeItemRequestHref(item, quantity);
   const askLabel = v11.product.askQuote;
+  const asked = [{ name: itemName ?? item.name, quantity, itemId: item.id }];
   const favorited = mounted && isFavorite(item.id);
   const isAr = locale === "ar";
   // The manufacturer, in the reader's language. Only a linked brand is shown:
@@ -372,9 +374,10 @@ export function ItemDetailClient({
                   isAr={isAr}
                   className="h-12 shrink-0"
                 />
-                <Button variant="electric" size="xl" className="min-w-0 flex-1 gap-2 whitespace-nowrap px-4" asChild>
+                <Button variant="electric" size="xl" className="min-w-0 flex-1 gap-2 whitespace-nowrap px-3" asChild>
                   <Link href={requestHref}>
-                    <FileText className="h-5 w-5 shrink-0" strokeWidth={1.75} />
+                    {/* A narrow phone has room for the words only. */}
+                    <FileText className="h-5 w-5 shrink-0 max-[379px]:hidden" strokeWidth={1.75} />
                     <span>{askLabel}</span>
                   </Link>
                 </Button>
@@ -389,15 +392,7 @@ export function ItemDetailClient({
                 <ShoppingCart className="h-5 w-5 shrink-0" strokeWidth={1.75} />
                 {isAr ? "أضفها لطلب عرض سعر متعدد" : "Add to a multi-item quote request"}
               </Button>
-              {item.category?.id && (
-                <Link
-                  href={categoryPath(item.category)}
-                  className="focus-ring mt-2 inline-flex min-h-11 items-center gap-1 rounded-sm text-[15px] font-medium text-action-text hover:underline"
-                >
-                  {isAr ? "تصفّح بدائل" : "Browse alternatives"}
-                  <ChevronLeft className="h-4 w-4 ltr:rotate-180" strokeWidth={1.75} aria-hidden />
-                </Link>
-              )}
+              <WhatsAppAsk look="link" className="mt-2" label={v11.product.orWhatsApp} parts={asked} />
             </div>
           ) : (
             <div ref={buyBoxRef} className="rounded-xl bg-card p-5 shadow-2">
@@ -548,13 +543,14 @@ export function ItemDetailClient({
       {/* Sticky mobile buy bar — the price and the one action */}
       {!showBar ? null : unpriced ? (
         <div data-page-bar className="fixed inset-x-0 bottom-[var(--bottom-nav-h)] z-40 bg-card p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-2 lg:hidden">
-          <div className="container mx-auto flex items-center px-1">
+          <div className="container mx-auto flex items-center gap-3 px-1">
             <Button variant="electric" size="lg" className="min-w-0 flex-1 gap-2 whitespace-nowrap px-3" asChild>
               <Link href={requestHref}>
                 <FileText className="h-5 w-5 shrink-0" strokeWidth={1.75} />
                 <span>{askLabel}</span>
               </Link>
             </Button>
+            <WhatsAppAsk look="icon" label={v11.product.askWhatsApp} parts={asked} />
           </div>
         </div>
       ) : (

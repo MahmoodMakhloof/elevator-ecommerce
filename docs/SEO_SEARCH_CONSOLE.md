@@ -77,5 +77,21 @@ the backend reads the site's own `sitemap.xml`, takes the pages whose `lastmod` 
 - So `lastmod` has to be true: it is the product's, the shelf's or the choice's last real change, not the day of the build.
 - Engines being away is logged as a warning, and the next day tries again.
 
+## Titles that follow the live figures
+
+- **Prices of a lift** (`/elevator-price-calculator`, `/elevator-price/*`): the title and description carry the least and the usual
+  price from the admin's rate card, the same table the page prints (`frontend-client/lib/calculator/headline.ts`). Nothing is typed;
+  with no priced card the written title in `content/calculator` stands.
+- **The year:** a maker's title in the admin and a price article's title were typed with their year. `lib/seo/this-year.ts` moves a
+  passed year to the current one when the page is shown, so write the year once and leave it.
+- **Words people use:** where most ask in other words than the shelf's own, `asked` in `content/categories/choices.ts` heads and
+  titles the page with theirs («ماكينات مصاعد تركي»). `/prices` links each group's pages by origin, maker and size.
+
+## What is kept out of the index
+
+- `/market?from=…` and `/market?title=…` (the request form filled in, one address for each product) answer
+  `X-Robots-Tag: noindex, follow` (`next.config.ts`). They must stay crawlable in `robots.ts`, or Google never reads that.
+- Addresses of the earlier site on this domain (`/ar`, `/en`, `/ar/terms`, `/en/product`…) redirect for good to today's pages.
+
 The sitemap also names each page's own picture (a product's photo at its `/trimmed/…` address, a shelf's and a guide's 3D
 picture), for the picture results: the API host's own copies carry `noindex`.

@@ -74,6 +74,15 @@ export const market = {
     done: 'تم. سنتواصل معك.',
     error: 'تعذّر الحفظ. تأكد من الرقم وحاول مرة أخرى.',
   },
+  /** The question on Montra's WhatsApp, written ready (WhatsAppAsk). */
+  whatsapp: {
+    ask: 'اسأل عن السعر على واتساب',
+    or: 'أو اطلبه على واتساب',
+    one: 'السلام عليكم، أريد سعر: {part}',
+    many: 'السلام عليكم، أريد سعر هذه القطع:',
+    free: 'السلام عليكم، أريد سعر قطعة مصعد.',
+    quantity: 'الكمية: {count}',
+  },
   new: {
     acceptUsed: 'أقبل قطعًا مستعملة',
     acceptUsedHint: 'نخبر أيضًا بائعي سوق المستعمل الذين لديهم قطع مطابقة.',

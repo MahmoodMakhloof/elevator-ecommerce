@@ -58,6 +58,14 @@ ${JSON.stringify(capToolResult(found))}
 - «بعرض سعر من التجار» معناه إنها موجودة ومالهاش سعر ثابت: ماتكتبش رقم ولا تقول خلصانة، واعرض تطلب له العروض.
 - لو محتاج نتيجة أدق نادِ search_parts بكلمات أوضح.`;
 
+/** The product whose page sent the customer here (asked-item.ts): chosen already, so nothing is left to look for. */
+export const chosenBlock = (found: unknown, quantity: number): string => `
+## القطعة اللي العميل اختارها من الموقع (رابطها في رسالته الأخيرة)
+${JSON.stringify(capToolResult(found))}
+- هي دي المطلوبة${quantity > 1 ? `، والكمية ${quantity}` : ''}، وبطاقتها هتظهر تحت ردك: ماتدورش على غيرها، وماتسألش عن النوع ولا الماركة.
+- «بعرض سعر من التجار» معناه إنها موجودة ومالهاش سعر ثابت: ماتكتبش رقم ولا تقول خلصانة. قول ده في سطر، واعرض تبعت طلب عرض سعر ليها للتجار، واسأله التسليم في أنهي محافظة.
+- لو وافق جهّز الطلب بنفس itemId.`;
+
 /** What the library says about the code in the last message (fault-request.ts), or that it does not have it. */
 export const faultBlock = (code: string, found: { codes: unknown[]; board?: string; boards?: string[] }): string =>
   found.codes.length

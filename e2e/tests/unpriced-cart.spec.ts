@@ -1,6 +1,7 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { CREDS, cartCount, submitClientEmailLogin } from "./helpers";
 import { REGISTERED_CUSTOMER_PASSWORD, apiLogin, inStockItems, ok, registerCustomer, type Actor } from "./money-flow-helpers";
+import { API_URL, CLIENT_URL } from "../playwright.config";
 
 /**
  * Quote-only products and the quote cart (v11, owner decisions 2026-12-07;
@@ -90,7 +91,7 @@ test("a quote-only product page asks for a quote with the catalog item locked", 
   await expect(card).toContainText("من كتالوج مونترا");
   await expect(card).toContainText(nameAr);
   await expect(page.locator("#pr-title")).toHaveCount(0);
-  await page.locator("#pr-note").fill("المقاس 8 مم");
+  await page.locator("#note-pr").fill("المقاس 8 مم");
 
   const send = page.getByRole("button", { name: /أرسل (الطلب )?لتجار|send to traders/i });
   await expect(send).toBeEnabled();
@@ -106,6 +107,54 @@ test("a quote-only product page asks for a quote with the catalog item locked", 
   expect([nameAr, name]).toContain(direct.title);
   expect(direct).toMatchObject({ quantity: 1, categoryId });
 
+  await customer.api.dispose();
+});
+
+test("a guest from a product meets that product first, may ask on WhatsApp, and the request goes out by itself after the code", async ({ page }) => {
+  test.setTimeout(180_000);
+  const stamp = `${Date.now()}${Math.floor(Math.random() * 1e4)}`;
+  const { item, nameAr } = await createQuoteOnlyItem(stamp);
+  const customer = await registerCustomer("guestask");
+
+  // The code itself is not under test: a right one signs this customer in.
+  await page.route("**/api/v1/auth/otp/request", (route) => route.fulfill({ status: 201, json: { sent: true, resendInSeconds: 60, channel: "whatsapp" } }));
+  await page.route("**/api/v1/auth/otp/verify", async (route) => {
+    const res = await page.context().request.post(`${API_URL}/auth/login`, {
+      data: { email: customer.user.email, password: REGISTERED_CUSTOMER_PASSWORD },
+      headers: { Origin: CLIENT_URL, "X-Montra-App": "client" },
+    });
+    await route.fulfill({ status: 201, json: await res.json() });
+  });
+  const sent: Record<string, unknown>[] = [];
+  await page.route("**/api/v1/market/requests", async (route) => {
+    if (route.request().method() === "POST") sent.push(route.request().postDataJSON());
+    await route.fallback();
+  });
+
+  await page.goto(`/items/${item.slug || item.id}`);
+  const message = async () => decodeURIComponent((await page.locator('a[href*="wa.me/"]').filter({ visible: true }).first().getAttribute("href"))!.split("text=")[1]);
+  await expect(page.getByRole("link", { name: "أو اسأل عن السعر على واتساب" })).toBeVisible();
+  expect(await message()).toContain(nameAr);
+  expect(await message()).toContain(`/items/${item.id}`);
+
+  await page.getByRole("link", { name: "اطلب عرض سعر" }).filter({ visible: true }).first().click();
+  await page.waitForURL(/\/market\?.*storeItemId=/, { timeout: 30_000 });
+  await expect(page.getByTestId("catalog-card")).toContainText(nameAr);
+  await expect(page.getByText("صوّر القطعة أو لوحة بياناتها")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "أو اطلبه على واتساب" })).toBeVisible();
+
+  const send = page.getByRole("button", { name: /أرسل (الطلب )?لتجار/ });
+  await expect(send).toBeEnabled({ timeout: 30_000 });
+  await send.click();
+  const sheet = page.getByRole("dialog");
+  await sheet.locator('input[type="tel"]').fill("01012345678");
+  await sheet.getByRole("button", { name: "أرسل الرمز على واتساب" }).click();
+  await sheet.locator('input[autocomplete="one-time-code"]').fill("123456");
+
+  // No second press.
+  await page.waitForURL(/\/market\/requests\/[0-9a-f-]{36}(\?sent=\d+)?$/, { timeout: 30_000 });
+  expect(sent).toHaveLength(1);
+  expect(sent[0]).toMatchObject({ storeItemId: item.id, quantity: 1 });
   await customer.api.dispose();
 });
 

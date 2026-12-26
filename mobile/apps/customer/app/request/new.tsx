@@ -25,6 +25,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import {
   Button,
+  Card,
   Chip,
   Icon,
   Input,
@@ -60,12 +61,14 @@ import { looksLikeContact } from '../../src/features/market/contactHint';
 import { PlacePicker } from '../../src/features/market/PlacePicker';
 import { WaitlistCard } from '../../src/features/pilot/WaitlistCard';
 import { QuantityStepper } from '../../src/features/market/QuantityStepper';
+import { PhotoStrip } from '../../src/features/store/quote/PhotoStrip';
 import { NeedInstallLink, SpecsFields } from '../../src/features/market/RequestFields';
 import { setLastCountry } from '../../src/features/market/storage';
 import { effectiveTitle, submitRequest, VoiceUploadError } from '../../src/features/market/submitRequest';
 import { usePhotoUploads } from '../../src/features/market/usePhotoUploads';
 import { useScreenFocused } from '../../src/features/market/useScreenFocused';
 import { VoiceNoteField } from '../../src/features/market/VoiceNoteField';
+import { WhatsAppAsk } from '../../src/features/market/WhatsAppAsk';
 import { CatalogCard } from '../../src/features/market/CatalogCard';
 import { LinesEditor } from '../../src/features/market/LinesEditor';
 import { AttachFiles } from '../../src/features/market/AttachFiles';
@@ -273,6 +276,14 @@ export default function RequestNewScreen() {
   const sendLabel = placeName ? mt('journey.request.sendTo', { place: placeName }) : mt('market.new.submit');
   const extras = [draft.description.trim(), draft.categoryId, draft.brand.trim(), draft.horsepower, draft.speed, draft.agentOnly, draft.lines.length, draft.files.length].filter(Boolean).length;
 
+  const removePhoto = (key: string) => update((d) => ({ photos: d.photos.filter((p) => p.key !== key) }));
+  const condition = (
+    <View style={styles.chipsRow} accessibilityRole="radiogroup">
+      <Chip label={t('journey.request.conditionNew')} selected={!draft.acceptUsed} onPress={() => update({ acceptUsed: false })} />
+      <Chip label={t('journey.request.conditionUsed')} selected={!!draft.acceptUsed} onPress={() => update({ acceptUsed: true })} />
+    </View>
+  );
+
   return (
     <Screen
       scroll
@@ -282,6 +293,7 @@ export default function RequestNewScreen() {
           <Text variant="small" tone="muted" center>
             {user?.proType ? mt('journey.request.proHint') : signedIn ? mt('market.new.submitHint') : t('market.new.guestHint')}
           </Text>
+          {signedIn ? null : <WhatsAppAsk parts={[{ name: catalog?.name || draft.title, quantity: draft.quantity, itemId: catalog?.storeItemId }]} />}
         </View>
       }
     >
@@ -297,28 +309,51 @@ export default function RequestNewScreen() {
       />
 
       {catalog ? (
+        // The chosen product and all that is asked about it, in one card (the same as a line of the quote list).
         <Rise>
-          <CatalogCard
-            name={catalog.name}
-            image={catalog.image}
-            itemKey={catalog.storeItemId}
-            onUnlink={() => update({ catalog: null, note: '', title: '', categoryId: '', brand: '' })}
+          <Card style={styles.product}>
+            <CatalogCard
+              name={catalog.name}
+              image={catalog.image}
+              itemKey={catalog.storeItemId}
+              onUnlink={() => update({ catalog: null, note: '', title: '', categoryId: '', brand: '' })}
+            />
+            {condition}
+            <QuantityStepper value={draft.quantity} onChange={(quantity) => update({ quantity })} />
+            <Input
+              label={t('market.catalog.noteLabel')}
+              placeholder={t('market.catalog.notePlaceholder')}
+              hint={looksLikeContact(draft.note ?? '') ? mt('market.new.contactHint') : undefined}
+              value={draft.note ?? ''}
+              maxLength={2000}
+              multiline
+              onChangeText={(note) => update({ note })}
+            />
+            <PhotoStrip
+              photos={draft.photos}
+              max={MAX_REQUEST_IMAGES}
+              label={t('market.catalog.extraPhotos')}
+              statusOf={uploads.statusOf}
+              onRetry={uploads.retry}
+              onRemove={removePhoto}
+              onCamera={() => void onCamera()}
+              onGallery={() => void onGallery()}
+            />
+          </Card>
+        </Rise>
+      ) : (
+        <Rise>
+          <PhotoStage
+            photos={draft.photos}
+            statusOf={uploads.statusOf}
+            onRetry={uploads.retry}
+            onRemove={removePhoto}
+            onOpen={setViewerIndex}
+            onCamera={() => void onCamera()}
+            onGallery={() => void onGallery()}
           />
         </Rise>
-      ) : null}
-      {catalog ? <Text variant="label">{t('market.catalog.extraPhotos')}</Text> : null}
-      <Rise index={catalog ? 1 : 0}>
-        <PhotoStage
-          compact={!!catalog}
-          photos={draft.photos}
-          statusOf={uploads.statusOf}
-          onRetry={uploads.retry}
-          onRemove={(key) => update((d) => ({ photos: d.photos.filter((p) => p.key !== key) }))}
-          onOpen={setViewerIndex}
-          onCamera={() => void onCamera()}
-          onGallery={() => void onGallery()}
-        />
-      </Rise>
+      )}
       {draft.photos.length > 0 && !signedIn ? <Text variant="small" tone="muted">{t('market.new.photosAfterSignIn')}</Text> : null}
       {signedIn && uploads.pending > 0 ? <Text variant="small" tone="link">{t('market.new.photosUploading')}</Text> : null}
       {uploads.failed > 0 ? <Text variant="small" tone="danger" accessibilityRole="alert">{t('market.new.uploadsFailed')}</Text> : null}
@@ -327,17 +362,7 @@ export default function RequestNewScreen() {
         <VoiceNoteField uri={draft.voiceUri} onChange={(voiceUri) => update({ voiceUri })} autoStart={ready && mode === 'voice'} />
       </Rise>
 
-      {catalog ? (
-        <Input
-          label={t('market.catalog.noteLabel')}
-          placeholder={t('market.catalog.notePlaceholder')}
-          hint={looksLikeContact(draft.note ?? '') ? mt('market.new.contactHint') : undefined}
-          value={draft.note ?? ''}
-          maxLength={2000}
-          multiline
-          onChangeText={(note) => update({ note })}
-        />
-      ) : (
+      {catalog ? null : (
       <View style={styles.section}>
         <Input
           label={t('journey.request.nameLabel')}
@@ -363,14 +388,13 @@ export default function RequestNewScreen() {
       </View>
       )}
 
-      {/* Condition is the radio group; the quantity chip opens a stepper, so it sits outside it. */}
-      <View style={styles.chipsWrap}>
-        <View style={styles.chipsRow} accessibilityRole="radiogroup">
-          <Chip label={t('journey.request.conditionNew')} selected={!draft.acceptUsed} onPress={() => update({ acceptUsed: false })} />
-          <Chip label={t('journey.request.conditionUsed')} selected={!!draft.acceptUsed} onPress={() => update({ acceptUsed: true })} />
+      {catalog ? null : (
+        // Condition is the radio group; the quantity chip opens a stepper, so it sits outside it.
+        <View style={styles.chipsWrap}>
+          {condition}
+          <Chip label={t('journey.request.quantity', { count: draft.quantity })} icon="layers-outline" onPress={() => setQtyOpen(true)} />
         </View>
-        <Chip label={t('journey.request.quantity', { count: draft.quantity })} icon="layers-outline" onPress={() => setQtyOpen(true)} />
-      </View>
+      )}
       {draft.acceptUsed ? <Text variant="small" tone="muted">{t('market.new.acceptUsedHint')}</Text> : null}
 
       <View style={styles.section}>
@@ -448,5 +472,6 @@ const styles = StyleSheet.create({
   chipsRow: { flexDirection: 'row', gap: 8 },
   more: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, borderTopWidth: 1, paddingTop: 12 },
   footer: { gap: 8 },
+  product: { gap: 12 },
   headerHint: { paddingHorizontal: 8 },
 });

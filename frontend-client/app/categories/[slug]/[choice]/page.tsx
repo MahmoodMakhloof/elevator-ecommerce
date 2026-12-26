@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { MOVED_CATEGORIES } from "@/content/categories/moved";
 import {
   choiceDescription,
+  choiceHeading,
   choiceLead,
   choicePath,
   choicePhrase,
@@ -134,7 +135,7 @@ export default async function ChoicePage({ params }: { params: Params }) {
 
       <header className="mb-4 flex items-center gap-4 md:mb-6 md:gap-8">
         <div className="min-w-0 flex-1">
-          <h1 className="text-2xl font-bold tracking-tight md:text-4xl">{phrase}</h1>
+          <h1 className="text-2xl font-bold tracking-tight md:text-4xl">{choiceHeading(shelf.shelf, choice)}</h1>
           <p className="mt-1.5 line-clamp-3 max-w-3xl text-sm leading-6 text-muted-foreground md:mt-3 md:line-clamp-none md:text-base md:leading-7">{lead}</p>
         </div>
         {picture && (

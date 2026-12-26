@@ -72,6 +72,18 @@ export function choicePhrase(shelf: { slug: string; nameAr: string | null; name:
   return words.full?.[choice.slug] ?? [words.ask, choice.ar, words.tail].filter(Boolean).join(" ");
 }
 
+type Named = Parameters<typeof choicePhrase>[0];
+const askedFor = (shelf: Named, choice: Choice) => SHELF_WORDS[shelf.slug]?.asked?.[choice.slug];
+
+/** Its name in a list of prices: the words most people ask in, where they are others. */
+export const choiceName = (shelf: Named, choice: Choice): string => askedFor(shelf, choice)?.name ?? choicePhrase(shelf, choice);
+
+/** «ماكينات مصاعد إيطالية: ماكينة أسانسير إيطالي جير»: both ways it is asked for. */
+export function choiceHeading(shelf: Named, choice: Choice): string {
+  const asked = askedFor(shelf, choice);
+  return asked ? `${asked.name}: ${choicePhrase(shelf, choice)}` : choicePhrase(shelf, choice);
+}
+
 export const modelsOf = (shelf: Shelf, choice: Pick<Choice, "slug">) => shelf.models.filter((m) => m.facets.includes(choice.slug));
 
 /** Makers among some models, most models first. */
@@ -154,8 +166,8 @@ export function choiceLead(shelf: Shelf, choice: Choice): string {
 const MODELS: ArPluralForms = { one: "موديل واحد", two: "موديلان", few: "موديلات", many: "موديلًا", other: "موديل" };
 const MAX_TITLE = 60;
 export function choiceTitle(shelf: Shelf, choice: Choice, year = new Date().getFullYear()): string {
-  const phrase = choicePhrase(shelf.shelf, choice);
-  const tries = [`سعر ${phrase} ${year} — ${pluralAr(choice.count, MODELS)} | مونترا`, `سعر ${phrase} ${year} | مونترا`, `سعر ${phrase} | مونترا`, `سعر ${phrase}`];
+  const price = askedFor(shelf.shelf, choice)?.title ?? `سعر ${choicePhrase(shelf.shelf, choice)}`;
+  const tries = [`${price} ${year} — ${pluralAr(choice.count, MODELS)} | مونترا`, `${price} ${year} | مونترا`, `${price} | مونترا`, price];
   return tries.find((t) => t.length <= MAX_TITLE) ?? tries[tries.length - 1];
 }
 

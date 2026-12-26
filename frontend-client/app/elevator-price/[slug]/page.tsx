@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CalculatorLanding } from "@/components/calculator/CalculatorLanding";
-import { withYear } from "@/content/categories/types";
 import { PRICE_SCENARIOS, scenarioBySlug, scenarioPath } from "@/content/calculator";
-import { fetchCalculatorConfig } from "@/lib/calculator/server";
+import { fetchCalculatorConfig, fetchHeadline } from "@/lib/calculator/server";
 import { fetchAllCategories } from "@/lib/catalog/server";
 import { SITE_URL } from "@/lib/seo/site";
 
@@ -24,12 +23,12 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const content = scenarioBySlug(decodeURIComponent(slug));
   if (!content) return {};
   const url = `${SITE_URL}${scenarioPath(content.slug)}`;
-  const title = withYear(content.metaTitleAr);
+  const { title, description } = await fetchHeadline(content);
   return {
     title: { absolute: title },
-    description: content.metaDescriptionAr,
+    description,
     alternates: { canonical: url },
-    openGraph: { type: "website", title, description: content.metaDescriptionAr, url, locale: "ar_EG" },
+    openGraph: { type: "website", title, description, url, locale: "ar_EG" },
   };
 }
 

@@ -506,6 +506,10 @@ Added to the bot's tools (`whatsapp/whatsapp-bot-tools.ts` composes them; Module
 or a draft summary; `confirm_quote_request {draftId}` → `OpenMarketService.createRequest` (source `WHATSAPP`, every cap applies);
 `prepare_technician_request` / `confirm_technician_request` → `ServiceJobsService.createJob` (resolved lazily; source `WEB` until
 service-jobs accepts `WHATSAPP`); `get_my_requests` («حالة طلباتي»: last 5 requests with offers and best price, last 5 jobs).
+A line that is a catalogue product (its `itemId`, or its exact catalogue name) makes the request for that product, and its category
+is not asked for. **From a product's page:** the site's and the app's WhatsApp buttons (`WhatsAppAsk`) write the product, the quantity
+and its `/items/<id>` link; the assistant reads the link (`chat/agent/asked-item.ts`) and answers about that very product, with no
+search and no «which one?».
 Safety: a chat **linked** to a Montra account is required (else `howToLink`); the model never passes a user/chat id; photos the linked
 customer sends are uploaded and attached (last 2 h, ≤ 6); drafts live 30 min and are bound to the chat and account; **confirm is refused
 (`NEEDS_CONFIRMATION`) unless the customer wrote after the draft was prepared** (`confirmAllowed`, `lastInboundAt`), so prepare + confirm in one

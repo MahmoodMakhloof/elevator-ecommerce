@@ -10,6 +10,7 @@
  * the page for phones (h1 visually hidden, the AppBar carries the short
  * label); «كيف يعمل» follows the form on phones instead of being dropped.
  */
+import { Suspense } from "react";
 import Link from "next/link";
 import { BadgeCheck, Camera, ClipboardList, MessagesSquare, Phone, Store } from "lucide-react";
 import { PartRequestForm } from "@/components/market/PartRequestForm";
@@ -22,6 +23,16 @@ import { useAccountCopy } from "@/lib/i18n/account";
 import { useV2 } from "@/lib/i18n/v2";
 
 const STEP_ICONS = [Camera, Store, MessagesSquare, Phone];
+
+function FormWaiting() {
+  return (
+    <div aria-busy="true" className="flex flex-1 flex-col gap-4">
+      <div className="skeleton h-[250px] rounded-xl" />
+      <div className="skeleton h-[72px] rounded-lg" />
+      <div className="skeleton h-12 rounded-md" />
+    </div>
+  );
+}
 
 export function MarketLanding() {
   const c = useV2();
@@ -51,7 +62,10 @@ export function MarketLanding() {
             <p className="m-0 text-sm leading-[1.7] text-muted-foreground">{c.market.seoIntro}</p>
           </div>
           <OfflineBanner />
-          <PartRequestForm sticky />
+          {/* The form reads the address (a product's link fills it), so it waits for the browser: a page of its own size meanwhile. */}
+          <Suspense fallback={<FormWaiting />}>
+            <PartRequestForm sticky />
+          </Suspense>
         </section>
 
         <aside className="flex flex-col gap-4 pb-8 lg:pb-0">

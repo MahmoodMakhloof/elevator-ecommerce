@@ -7,8 +7,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { listFaultBrands, listFaultCodes, searchFaultCodes, type FaultBrandRef, type FaultModelRef } from '../api/faultCodes';
-import { config } from '../config';
 import { useApi } from '../hooks/useApi';
+import { useSupportWhatsapp } from '../hooks/useSiteConfig';
 import { useI18n } from '../i18n/I18nProvider';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
@@ -363,7 +363,7 @@ function OtherBoards({ q, except, onOpen }: { q: string; except: string; onOpen:
 /** A code we do not have: technicians send it, we add it after review. */
 function MissingCode() {
   const { t } = useFaultText();
-  const digits = config.supportWhatsapp;
+  const digits = useSupportWhatsapp();
   if (!digits) return null;
   const send = () =>
     void Linking.openURL(`https://wa.me/${digits}?text=${encodeURIComponent(t('common.faults.missingMessage'))}`).catch(() => toast.error(t('common.faults.openFailed')));

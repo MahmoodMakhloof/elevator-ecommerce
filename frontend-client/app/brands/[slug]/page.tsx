@@ -11,6 +11,7 @@ import { choicePath, choicePhrase, columnsOf, countOf, modelsOf } from "@/lib/ca
 import { fetchBrandBySlug, fetchBrandItems, fetchShelf, fetchShelves } from "@/lib/catalog/server";
 import { SITE_URL, brandPath, categoryPath, clampDescription } from "@/lib/seo/site";
 import { MIN_INDEXABLE_PRODUCTS, countryAr } from "@/lib/seo/brand";
+import { thisYear } from "@/lib/seo/this-year";
 import type { Brand, Item } from "@/lib/types";
 import { arProducts } from "@/lib/i18n/plural";
 
@@ -37,6 +38,8 @@ export const revalidate = 300;
 export async function generateStaticParams() {
   return [];
 }
+
+const MACHINES: Record<string, string> = { "geared-machines": "جير", "gearless-machines": "جيرلس" };
 
 const canonicalFor = (brand: Brand) => `${SITE_URL}${brandPath(brand)}`;
 const arabicName = (brand: Brand) => brand.nameAr || brand.name;
@@ -72,9 +75,9 @@ export async function generateMetadata({
   if (!brand) return { title: "الماركة غير موجودة", robots: { index: false, follow: true } };
 
   const canonical = canonicalFor(brand);
-  const title = brand.seoTitle?.trim() || `أسعار منتجات ${arabicName(brand)} للمصاعد | مونترا`;
+  const title = thisYear(brand.seoTitle?.trim() ?? "") || `أسعار منتجات ${arabicName(brand)} للمصاعد | مونترا`;
   const description = clampDescription(
-    brand.seoDescription?.trim() ||
+    thisYear(brand.seoDescription?.trim() ?? "") ||
       `كل منتجات ${displayName(brand)} لقطع غيار المصاعد في مصر: ${arProducts(brand.productCount)}. اشترِ من المتجر أو اطلب عروض أسعار من تجار موثّقين.`,
     160,
   );
@@ -102,16 +105,22 @@ export default async function BrandPage({ params }: { params: Promise<{ slug: st
   const brand = await fetchBrandBySlug(decodeURIComponent(slug));
   if (!brand) notFound();
 
-  const [items, shelves] = await Promise.all([fetchBrandItems(brand.slug), fetchShelves()]);
+  const [found, shelves] = await Promise.all([fetchBrandItems(brand.slug), fetchShelves()]);
   const canonical = canonicalFor(brand);
   const name = displayName(brand);
-  const ranges = shelvesOf(items);
+  const ranges = shelvesOf(found);
+  // What the maker is known for first: Sicor's machines before its one sheave.
+  const place = new Map(ranges.map((r, i) => [r.slug, i]));
+  const items = [...found].sort((a, b) => (place.get(a.category?.slug ?? "") ?? ranges.length) - (place.get(b.category?.slug ?? "") ?? ranges.length));
   // Nearly all of it on one shelf: this page is that shelf's page for the maker (backend shelf-facets.ts), so it is called
   // what people type, «ماكينة أسانسير مونتناري», and its models stand side by side.
   const main = ranges[0] ? await fetchShelf(ranges[0].slug).catch(() => null) : null;
   const own = main?.facets.find((f) => f.slug === brand.slug && f.brandPage);
   const models = main && own ? modelsOf(main, own) : [];
-  const heading = main && own ? `${choicePhrase(main.shelf, own)}${brand.nameAr && brand.nameAr !== brand.name ? ` (${brand.name})` : ""}` : ranges.length ? `منتجات ${name}: ${ranges.slice(0, 3).map((r) => r.name).join(" و")}` : `منتجات ${name} للمصاعد`;
+  // A maker of both kinds of machine: «ماكينة مصعد سيكور (Sicor): جير وجيرلس», not a list of shelves.
+  const machines = ranges.filter((r) => MACHINES[r.slug]);
+  const machineMaker = machines.length > 1 && machines.reduce((sum, r) => sum + r.count, 0) >= items.length * 0.6;
+  const heading = main && own ? `${choicePhrase(main.shelf, own)}${brand.nameAr && brand.nameAr !== brand.name ? ` (${brand.name})` : ""}` : machineMaker ? `ماكينة مصعد ${name}: ${machines.map((r) => MACHINES[r.slug]).join(" و")}` : ranges.length ? `منتجات ${name}: ${ranges.slice(0, 3).map((r) => r.name).join(" و")}` : `منتجات ${name} للمصاعد`;
   const prices = Object.fromEntries(items.filter((i) => (i.finalPrice ?? 0) > 0).map((i) => [i.id, i.finalPrice]));
   // Its shelves: the page of this maker on each where there is one, else the shelf; and the sizes of its main one.
   const choicesOf = (slug: string) => shelves.find((x) => x.shelf === slug)?.facets ?? [];
@@ -175,16 +184,33 @@ export default async function BrandPage({ params }: { params: Promise<{ slug: st
         <span className="text-foreground">{arabicName(brand)}</span>
       </nav>
 
-      <header className="mb-8">
-        <h1 className="text-3xl font-bold tracking-tight md:text-4xl">
+      <header className="mb-4 md:mb-6">
+        <h1 className="text-2xl font-bold tracking-tight md:text-4xl">
           {heading}
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
           {arProducts(items.length || brand.productCount)}
           {brand.country ? ` · المنشأ: ${countryAr(brand.country)}` : ""}
         </p>
-        {lead && <p className="mt-4 max-w-3xl leading-8 text-foreground/90">{lead}</p>}
+        {lead && <p className="mt-3 line-clamp-2 max-w-3xl leading-7 text-foreground/90 md:mt-4 md:line-clamp-none md:leading-8">{lead}</p>}
       </header>
+
+      {links.length > 0 && (
+        <nav aria-label={`أقسام ${name}`} className="mb-6">
+          <h2 className="mb-2 text-sm font-medium text-muted-foreground">تصفح حسب القسم والمقاس</h2>
+          {/* One line swiped sideways on a phone, so the products stay near (as ShelfChoices). */}
+          <ul className="-mx-4 flex gap-2 overflow-x-auto px-4 scrollbar-hide sm:mx-0 sm:flex-wrap sm:px-0">
+            {links.map((l) => (
+              <li key={l.href} className="shrink-0">
+                <Link href={l.href} className="focus-ring inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-md border border-border bg-card px-3 text-sm font-medium transition-colors hover:border-border-strong">
+                  {l.label}
+                  {l.count ? <span className="text-xs tabular-nums text-muted-foreground">{l.count}</span> : null}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
 
       {items.length > 0 ? (
         <section aria-label={`منتجات ${name}`} className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
@@ -208,22 +234,6 @@ export default async function BrandPage({ params }: { params: Promise<{ slug: st
           </h2>
           <ModelsTable models={models} columns={columnsOf(main, models, "brand")} prices={prices} caption={`موديلات ${heading}`} />
         </section>
-      )}
-
-      {links.length > 0 && (
-        <nav aria-label={`أقسام ${name}`} className="mt-8">
-          <h2 className="mb-3 text-base font-bold">تصفح حسب القسم والمقاس</h2>
-          <ul className="flex flex-wrap gap-2">
-            {links.map((l) => (
-              <li key={l.href}>
-                <Link href={l.href} className="focus-ring inline-flex min-h-11 items-center gap-2 rounded-md border border-border bg-card px-3 text-sm font-medium transition-colors hover:border-border-strong">
-                  {l.label}
-                  {l.count ? <span className="text-xs tabular-nums text-muted-foreground">{l.count}</span> : null}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
       )}
 
       {(body.length > 0 || faq.length > 0) && (

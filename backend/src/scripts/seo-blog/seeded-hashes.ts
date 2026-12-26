@@ -101,4 +101,7 @@ export const SEEDED_CONTENT_HASHES = new Set<string>([
   'cd549892f003e6024ef3436f5058e4c1744b7a3f848fa0b724ac4dd1f45d0033', // افضل-ماركات-قطع-غيار-المصاعد-في-مصر
   'da4204f5312f4148a1def704de94af5a88cb8da58226453e5e30b6943a84e6c2', // طوارئ-الاسانسير
   'f8d3610a24d39f006dc8bbaa84287c502955677510cac7c96a277a2079a577a8', // متى-يجب-تغيير-قطع-غيار-المصعد
+  // 2026-12-26: a lift in the light well, and an entry fob's code.
+  'a5ad8eaba2bb540db32c987c0741cab6cc04d96992e63e4ae8ad5abc9b99f760', // تركيب-اسانسير-في-عمارة-قديمة
+  'b024c98d886110bb4003756c15804b95a431e3286160a1ddfc6b65fe006fe70d', // شفرة-وريموت-الاسانسير
 ]);

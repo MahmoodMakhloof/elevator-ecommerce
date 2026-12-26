@@ -32,11 +32,13 @@ import {
   UNCLEAR_REPLY,
   agentPromptFor,
   capToolResult,
+  chosenBlock,
   faultBlock,
   foundBlock,
 } from './agent/agent-prompt';
 import { faultReply, onlyAboutCode, saysWhatWasFound, withoutOwnCauses } from './agent/fault-reply';
 import { askedFaultCode, carriedFault } from './agent/fault-request';
+import { askedItem } from './agent/asked-item';
 import { askedPart } from './agent/part-request';
 import { forModel } from './agent/part-view';
 import { correctionFor, deniesIt, deniesWhatWasFound, dropSentences, hasProblems, isInvented, knownFacts, plainPunctuation, reviewReply, stripForeign, withoutEmoji } from './agent/reply-guard';
@@ -278,8 +280,11 @@ export class ChatService {
     const faultAnswer = fault && inLibrary ? faultReply(fault, inLibrary, locale) : null;
     // Only about the code: the library's words, with no model call.
     const ready = faultAnswer && onlyAboutCode(lastUser?.text ?? '') ? faultAnswer : null;
-    const asked = lastUser?.image || ready || trapped ? null : askedPart(lastUser?.text, { first: !summary && params.messages.filter((m) => m.role === 'user').length === 1 });
-    const looked = asked ? await this.tools.partsNamed(asked.phrase).catch(() => [] as ChatPart[]) : [];
+    // Sent by a product's own page: that product, with nothing to search for.
+    const link = ready || trapped ? null : askedItem(lastUser?.text);
+    const chosen = link ? await this.tools.partAt(link.key).catch(() => null) : null;
+    const asked = chosen || lastUser?.image || ready || trapped ? null : askedPart(lastUser?.text, { first: !summary && params.messages.filter((m) => m.role === 'user').length === 1 });
+    const looked = chosen ? [chosen] : asked ? await this.tools.partsNamed(asked.phrase).catch(() => [] as ChatPart[]) : [];
     const system = [
       staticPromptFor(channel),
       SALES_STYLE_RULES,
@@ -287,6 +292,7 @@ export class ChatService {
       learned,
       card,
       buildMemoryBlock(summary, recentProducts, siteUrl, previousUserQuestion(history)),
+      chosen && link ? chosenBlock(forModel(chosen), link.quantity) : '',
       asked && looked.length ? foundBlock(asked.phrase, forModel(looked)) : '',
       fault && inLibrary ? faultBlock(fault.code, inLibrary) : '',
     ]
@@ -303,6 +309,10 @@ export class ChatService {
     const said = params.messages.filter((m) => m.role === 'user').map((m) => m.text ?? '');
     const given = [card, learned, buildMemoryBlock(summary, recentProducts), ...params.messages.filter((m) => m.role === 'model').map((m) => m.text ?? '')];
     const toolData: unknown[] = [];
+    if (chosen) {
+      toolData.push(chosen);
+      toolCallsLog.push({ name: 'get_part_details', args: { itemId: chosen.itemId } });
+    }
     if (asked && looked.length) {
       toolData.push(asked, looked);
       toolCallsLog.push({ name: 'search_parts', args: { query: asked.phrase } });

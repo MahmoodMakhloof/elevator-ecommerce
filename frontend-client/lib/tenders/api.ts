@@ -1,4 +1,5 @@
 import axios from "axios";
+import { trackLead } from "@/lib/analytics/track";
 import type {
   BidInput,
   BidderTender,
@@ -67,7 +68,11 @@ type Paged<T> = { items: T[]; total: number; page: number; pageSize: number };
 
 export const tendersApi = {
   // customer
-  create: async (input: CreateTenderInput): Promise<OwnerTender> => (await http.post("/tenders", tenderBody(input))).data,
+  create: async (input: CreateTenderInput): Promise<OwnerTender> => {
+    const { data } = await http.post("/tenders", tenderBody(input));
+    trackLead("tender");
+    return data;
+  },
   mine: async (page = 1): Promise<Paged<MyTenderRow>> => (await http.get("/tenders/mine", { params: { page } })).data,
   fees: async (countryCode: string): Promise<Fees> => (await http.get("/tenders/fees", { params: { countryCode } })).data,
   get: async (id: string): Promise<OwnerTender> => (await http.get(`/tenders/${enc(id)}`)).data,

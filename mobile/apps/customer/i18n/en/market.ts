@@ -74,6 +74,15 @@ export const market = {
     done: 'Done. We will be in touch.',
     error: 'Could not save. Check the number and try again.',
   },
+  /** The question on Montra's WhatsApp, written ready (WhatsAppAsk). */
+  whatsapp: {
+    ask: 'Ask for the price on WhatsApp',
+    or: 'Or ask on WhatsApp',
+    one: "Hello, I'd like the price of: {part}",
+    many: "Hello, I'd like the price of these parts:",
+    free: "Hello, I'd like the price of an elevator part.",
+    quantity: 'Quantity: {count}',
+  },
   new: {
     acceptUsed: 'I accept used parts',
     acceptUsedHint: 'We also tell used-market sellers with matching parts.',
