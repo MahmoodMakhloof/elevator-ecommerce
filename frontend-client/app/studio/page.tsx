@@ -10,5 +10,11 @@ export const metadata: Metadata = {
 };
 
 export default function Page() {
-  return <StudioClient />;
+  return (
+    <>
+      {/* The studio draws itself in the browser: its name stands in the page for screen readers and for search. */}
+      <h1 className="sr-only">صمّم كابينة الأسانسير 3D: أشكال وخامات وديكورات بالمقاس الحقيقي</h1>
+      <StudioClient />
+    </>
+  );
 }

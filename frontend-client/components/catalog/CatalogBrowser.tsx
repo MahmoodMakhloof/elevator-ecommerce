@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useMemo, Suspense } from "react";
+import { useEffect, useRef, useState, useMemo, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { apiClient } from "@/lib/api/client";
@@ -65,18 +65,22 @@ const PAGE_SIZE = 60;
 
 function ItemsContent({
   lockedCategoryId,
+  lockedChoice,
   initialItems,
+  initialTotal,
   pageOwnsTitle,
 }: {
   lockedCategoryId?: string;
+  lockedChoice?: string;
   initialItems?: Item[];
+  initialTotal?: number;
   pageOwnsTitle?: boolean;
 }) {
   const { t, locale } = useI18n();
   const searchParams = useSearchParams();
   const [items, setItems] = useState<Item[]>(initialItems ?? []);
   const [categories, setCategories] = useState<Category[]>([]);
-  const [total, setTotal] = useState(0);
+  const [total, setTotal] = useState(initialTotal ?? initialItems?.length ?? 0);
   // Set by the API when the search only matched after correcting a typo
   // ("كالوم" → "كالون"), so the customer knows what they are looking at.
   const [didYouMean, setDidYouMean] = useState<string | null>(null);
@@ -126,8 +130,14 @@ function ItemsContent({
     }
   }, [searchParams, lockedCategoryId]);
 
+  // The page's own choice («10 حصان») belongs to its shelf: picking another category leaves it behind.
+  const choice = lockedChoice && filters.categoryId === lockedCategoryId ? { facet: lockedChoice } : {};
+
+  // The server's first page is already on screen: the first read refreshes it in place, without a skeleton over it.
+  const refreshing = useRef(Boolean(initialItems?.length));
   const loadData = async () => {
-    setLoading(true);
+    if (!refreshing.current) setLoading(true);
+    refreshing.current = false;
     setError(false);
     try {
       const [itemsRes, categoriesRes] = await Promise.all([
@@ -139,6 +149,7 @@ function ItemsContent({
           limit: PAGE_SIZE,
           sort: serverSort(filters.sort),
           ...(filters.categoryId ? { categoryId: filters.categoryId } : {}),
+          ...choice,
           ...(filters.search ? { search: filters.search } : {}),
           // Server-side: the purchasable items may sit anywhere in the
           // catalogue, not on the page already loaded.
@@ -171,6 +182,7 @@ function ItemsContent({
         limit: PAGE_SIZE,
         sort: serverSort(filters.sort),
         ...(filters.categoryId ? { categoryId: filters.categoryId } : {}),
+        ...choice,
         ...(filters.search ? { search: filters.search } : {}),
         ...(inStockOnly ? { inStock: true } : {}),
       });
@@ -924,13 +936,19 @@ function arAvailable(n: number): string {
 
 export function CatalogBrowser({
   lockedCategoryId,
+  lockedChoice,
   initialItems,
+  initialTotal,
   pageOwnsTitle,
 }: {
   /** Category landing pages pin the filter and hide the category picker. */
   lockedCategoryId?: string;
+  /** The page of one choice of that category («italian», «10-hp»): only its products. */
+  lockedChoice?: string;
   /** First page rendered on the server, so the grid is never empty on arrival. */
   initialItems?: Item[];
+  /** How many there are in all, so the count is right before the first read in the browser. */
+  initialTotal?: number;
   /** The page renders its own visible <h1> on the server (the browser below
    *  only renders in the client), so this one must not add a second. */
   pageOwnsTitle?: boolean;
@@ -964,7 +982,7 @@ export function CatalogBrowser({
           </div>
         }
       >
-        <ItemsContent lockedCategoryId={lockedCategoryId} initialItems={initialItems} pageOwnsTitle={pageOwnsTitle} />
+        <ItemsContent lockedCategoryId={lockedCategoryId} lockedChoice={lockedChoice} initialItems={initialItems} initialTotal={initialTotal} pageOwnsTitle={pageOwnsTitle} />
       </Suspense>
     </>
   );

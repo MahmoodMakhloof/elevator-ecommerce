@@ -6,6 +6,7 @@ import { DecimalLike, toDecimal } from '../common/money.util';
 import { CartLineAvailability } from './dto/check-availability.dto';
 import { CatalogSearchService } from './catalog-search.service';
 import { CatalogRankingService } from './catalog-ranking.service';
+import { ShelfFacetsService } from './shelf-facets.service';
 import type { WantedPart } from './wanted-parts';
 
 export interface ClientItemDto {
@@ -61,6 +62,7 @@ export class ClientItemsService {
     private pricingEngine: PricingEngineService,
     private catalogSearch: CatalogSearchService,
     private ranking: CatalogRankingService,
+    private shelves: ShelfFacetsService,
   ) {}
 
   /**
@@ -86,6 +88,8 @@ export class ClientItemsService {
 
   async findAll(filters: {
     categoryId?: string;
+    /** Choices of that shelf (shelf-facets.ts): «italian», «10-hp». A product must answer to every one. */
+    facets?: string[];
     /** Brand slug: the brand landing page lists its products through this. */
     brand?: string;
     search?: string;
@@ -131,6 +135,8 @@ export class ClientItemsService {
       // subcategories hold hundreds. Match the category or any descendant.
       const categoryIds = await this.categoryWithDescendants(filters.categoryId);
       where.categoryId = { in: categoryIds };
+      // Beside `id`, not in it: search and "in stock" set `where.id` themselves.
+      if (filters.facets?.length) where.AND = [{ id: { in: await this.shelves.idsOf(filters.categoryId, filters.facets) } }];
     }
 
     if (filters.brand) {
@@ -346,6 +352,17 @@ export class ClientItemsService {
         return once.get(key)!;
       }),
     );
+  }
+
+  /** The products nearest to one (shelf-facets.ts), priced as the list prices them. */
+  async findSimilar(itemId: string, limit: number, clientId?: string): Promise<ClientItemDto[]> {
+    const ids = await this.shelves.similarIds(itemId, limit);
+    if (!ids.length) return [];
+    const pro = clientId ? await this.pricingEngine.getProPricingContext(clientId) : null;
+    const { items } = await this.findPageOfIds(ids, {}, { page: 1, limit: ids.length }, pro);
+    // The row opens on what can be seen: the same products, those with a picture before those without (stable sort).
+    const seen = (i: ClientItemDto) => Number(!!i.images?.length);
+    return items.sort((a, b) => seen(b) - seen(a));
   }
 
   /**

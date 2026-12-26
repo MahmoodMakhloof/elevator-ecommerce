@@ -2,8 +2,8 @@ import type { CategoryContent } from "./types";
 
 export const machinesAndTraction: CategoryContent = {
   slug: "machines-and-traction",
-  h1Ar: "غرفة ماكينة المصعد: موتور وطارات وحبال ومنظم سرعة",
-  metaTitleAr: "موتور اسانسير {year}: ماكينات وطارات وحبال | مونترا",
+  h1Ar: "غرفة ماكينة الأسانسير: الموتور والطارات والحبال",
+  metaTitleAr: "غرفة ماكينة اسانسير {year}: موتور وطارات وحبال | مونترا",
   metaDescriptionAr:
     "موتور اسانسير جير أو جيرلس، مع طارات الجر والحبال والشدادات ومنظم السرعة والزيوت. اعرف القدرة المناسبة بالحصان واطلب عروض أسعار من أكثر من تاجر.",
   leadAr:

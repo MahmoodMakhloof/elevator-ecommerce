@@ -2,7 +2,7 @@ import { ClientItemsController } from './client-items.controller';
 
 describe('ClientItemsController.findAll — page size is bounded', () => {
   const service = { findAll: jest.fn().mockResolvedValue({ items: [] }) };
-  const controller = new ClientItemsController(service as any);
+  const controller = new ClientItemsController(service as any, {} as any);
   const lastCall = () => service.findAll.mock.calls.at(-1)[0];
 
   beforeEach(() => service.findAll.mockClear());
@@ -58,5 +58,31 @@ describe('ClientItemsController.findAll — page size is bounded', () => {
     const anon: Record<string, string> = {};
     await controller.findAll(u, u, u, u, u, u, u, u, u, u, { setHeader: (k: string, v: string) => (anon[k] = v) } as any);
     expect(anon).toEqual({ Vary: 'Authorization, Cookie' });
+  });
+});
+
+describe('ClientItemsController — shelves and near products', () => {
+  const service = { findAll: jest.fn().mockResolvedValue({ items: [] }), findSimilar: jest.fn().mockResolvedValue([]) };
+  const shelves = { all: jest.fn().mockResolvedValue([]), shelf: jest.fn() };
+  const controller = new ClientItemsController(service as any, shelves as any);
+
+  it('passes the choices of a shelf on, and none when none is made', async () => {
+    const none = Array(11).fill(undefined) as [];
+    await controller.findAll(...none, 'italian,10-hp');
+    expect(service.findAll.mock.calls.at(-1)[0].facets).toEqual(['italian', '10-hp']);
+    await controller.findAll();
+    expect(service.findAll.mock.calls.at(-1)[0].facets).toBeUndefined();
+  });
+
+  it('answers 404 for a shelf that is not there', async () => {
+    shelves.shelf.mockResolvedValue(null);
+    await expect(controller.shelf('nothing')).rejects.toThrow('Shelf not found');
+  });
+
+  it('bounds how many near products one request prices', async () => {
+    await controller.similar('i1', '500');
+    expect(service.findSimilar).toHaveBeenCalledWith('i1', 12, undefined);
+    await controller.similar('i1');
+    expect(service.findSimilar).toHaveBeenLastCalledWith('i1', 8, undefined);
   });
 });

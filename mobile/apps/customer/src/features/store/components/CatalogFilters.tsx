@@ -3,6 +3,7 @@
  * The catalogue filters the server applies over the whole catalogue, as one row of chips:
  * «متوفر الآن» (one tap), «الماركة» (a sheet with the brands that have products, searchable)
  * and «الترتيب» (recommended / newest). A picked chip says what was picked, with a cross to drop it.
+ * On one shelf (`shelf`) its own choices lead: origin, power, size…, one chip each, and only the brands that stand on it.
  */
 
 import { useMemo, useState } from 'react';
@@ -15,14 +16,25 @@ export interface CatalogFilterValue {
   sort: storeApi.ItemSort;
   /** Brand slug (null: every brand). */
   brand: string | null;
+  /** The shelf's choices picked («italian», «10-hp»): one of each kind. */
+  choices: string[];
 }
 
-export const DEFAULT_FILTERS: CatalogFilterValue = { inStock: false, sort: 'recommended', brand: null };
+export const DEFAULT_FILTERS: CatalogFilterValue = { inStock: false, sort: 'recommended', brand: null, choices: [] };
 
 /** The part of the server query these filters set. */
-export const filterQuery = (v: CatalogFilterValue) => ({ inStock: v.inStock, sort: v.sort, brand: v.brand ?? undefined });
+export const filterQuery = (v: CatalogFilterValue) => ({ inStock: v.inStock, sort: v.sort, brand: v.brand ?? undefined, facet: v.choices.join(',') || undefined });
 
-export const isFiltered = (v: CatalogFilterValue) => v.inStock || !!v.brand || v.sort !== 'recommended';
+export const isFiltered = (v: CatalogFilterValue) => v.inStock || !!v.brand || v.sort !== 'recommended' || v.choices.length > 0;
+
+type Kind = storeApi.ShelfChoice['kind'];
+
+/** The makers standing on a shelf, most products first: also those with too few for a choice of their own. */
+export function shelfBrands(shelf: storeApi.Shelf): (storeApi.BrandRef & { id: string; productCount: number })[] {
+  const seen = new Map<string, storeApi.BrandRef & { id: string; productCount: number }>();
+  for (const { brand } of shelf.models) if (brand) seen.set(brand.slug, { ...brand, id: brand.slug, productCount: (seen.get(brand.slug)?.productCount ?? 0) + 1 });
+  return [...seen.values()].sort((a, b) => b.productCount - a.productCount);
+}
 
 const SORTS: storeApi.ItemSort[] = ['recommended', 'newest'];
 
@@ -31,26 +43,40 @@ export function CatalogFilters({
   onChange,
   showSort = true,
   showBrand = true,
+  shelf,
 }: {
   value: CatalogFilterValue;
   onChange: (v: CatalogFilterValue) => void;
   showSort?: boolean;
   showBrand?: boolean;
+  shelf?: storeApi.Shelf | null;
 }) {
   const { t, locale } = useI18n();
   const theme = useTheme();
   const c = theme.colors;
-  const [sheet, setSheet] = useState<'brand' | 'sort' | null>(null);
+  const [sheet, setSheet] = useState<'brand' | 'sort' | Kind | null>(null);
   const [q, setQ] = useState('');
-  const brands = useApi((signal) => storeApi.listBrands(signal), [], { enabled: showBrand });
+  const allBrands = useApi((signal) => storeApi.listBrands(signal), [], { enabled: showBrand && !shelf });
+  const onShelf = useMemo(() => (shelf ? shelfBrands(shelf) : null), [shelf]);
+  const brands = onShelf ?? allBrands.data;
+  const kinds = useMemo(() => [...new Set((shelf?.facets ?? []).map((f) => f.kind))].filter((k) => k !== 'brand'), [shelf]);
+  const choiceOf = (kind: Kind) => shelf?.facets.find((f) => f.kind === kind && value.choices.includes(f.slug));
+  const pick = (kind: Kind, slug: string | null) => {
+    const others = value.choices.filter((x) => shelf?.facets.find((f) => f.slug === x)?.kind !== kind);
+    onChange({ ...value, choices: slug ? [...others, slug] : others });
+  };
   const options = useMemo(() => {
     const query = q.trim().toLowerCase();
-    return (brands.data ?? [])
+    return (brands ?? [])
       .filter((b) => (b.productCount ?? 0) > 0)
       .filter((b) => !query || b.name.toLowerCase().includes(query) || (b.nameAr ?? '').includes(query))
       .sort((a, b) => (b.productCount ?? 0) - (a.productCount ?? 0));
-  }, [brands.data, q]);
-  const picked = brands.data?.find((b) => b.slug === value.brand);
+  }, [brands, q]);
+  // A link may carry the maker as a choice of the shelf («/categories/contactors/schneider»).
+  const isBrand = (x: string) => shelf?.facets.some((f) => f.kind === 'brand' && f.slug === x) ?? false;
+  const brand = value.brand ?? value.choices.find(isBrand) ?? null;
+  const pickBrand = (next: string | null) => onChange({ ...value, brand: next, choices: value.choices.filter((x) => !isBrand(x)) });
+  const picked = brands?.find((b) => b.slug === brand);
   const close = () => {
     setSheet(null);
     setQ('');
@@ -83,13 +109,25 @@ export function CatalogFilters({
   return (
     <View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
-        <Chip label={t('store.filters.inStock')} selected={value.inStock} onPress={() => onChange({ ...value, inStock: !value.inStock })} style={styles.chip} />
-        {showBrand ? (
+        {shelf ? null : <Chip label={t('store.filters.inStock')} selected={value.inStock} onPress={() => onChange({ ...value, inStock: !value.inStock })} style={styles.chip} />}
+        {kinds.map((kind) => {
+          const on = choiceOf(kind);
+          return (
+            <PickerChip
+              key={kind}
+              label={on ? (locale === 'ar' ? on.ar : on.en) : t(`store.kinds.${kind}`)}
+              selected={!!on}
+              onPress={() => setSheet(kind)}
+              onClear={() => pick(kind, null)}
+            />
+          );
+        })}
+        {showBrand && (!onShelf || onShelf.length > 1) ? (
           <PickerChip
             label={picked ? productName(picked, locale) : t('store.filters.brand')}
-            selected={!!value.brand}
+            selected={!!brand}
             onPress={() => setSheet('brand')}
-            onClear={() => onChange({ ...value, brand: null })}
+            onClear={() => pickBrand(null)}
           />
         ) : null}
         {showSort ? (
@@ -100,7 +138,19 @@ export function CatalogFilters({
             onClear={() => onChange({ ...value, sort: 'recommended' })}
           />
         ) : null}
+        {shelf ? <Chip label={t('store.filters.inStock')} selected={value.inStock} onPress={() => onChange({ ...value, inStock: !value.inStock })} style={styles.chip} /> : null}
       </ScrollView>
+
+      {kinds.map((kind) => (
+        <Modal key={kind} visible={sheet === kind} onClose={close} title={t(`store.kinds.${kind}`)}>
+          <View accessibilityRole="radiogroup">
+            {option('all', t('store.filters.all'), !choiceOf(kind), () => pick(kind, null), true)}
+            {(shelf?.facets ?? [])
+              .filter((f) => f.kind === kind)
+              .map((f) => option(f.slug, locale === 'ar' ? f.ar : f.en, value.choices.includes(f.slug), () => pick(kind, f.slug), false, t('store.home.productCount', { count: f.count })))}
+          </View>
+        </Modal>
+      ))}
 
       <Modal visible={sheet === 'sort'} onClose={close} title={t('store.filters.sort')}>
         <View accessibilityRole="radiogroup">
@@ -117,11 +167,11 @@ export function CatalogFilters({
             containerStyle={{ borderWidth: 1, borderColor: c.borderStrong }}
           />
           <View accessibilityRole="radiogroup">
-            {!q ? option('all', t('store.filters.allBrands'), !value.brand, () => onChange({ ...value, brand: null }), true) : null}
+            {!q ? option('all', t('store.filters.allBrands'), !brand, () => pickBrand(null), true) : null}
             {options.map((b, i) =>
-              option(b.id, productName(b, locale), b.slug === value.brand, () => onChange({ ...value, brand: b.slug }), !!q && i === 0, t('store.home.productCount', { count: b.productCount ?? 0 })),
+              option(b.id, productName(b, locale), b.slug === brand, () => pickBrand(b.slug), !!q && i === 0, t('store.home.productCount', { count: b.productCount ?? 0 })),
             )}
-            {!options.length && !brands.loading ? (
+            {!options.length && !(allBrands.loading && !onShelf) ? (
               <Text variant="caption" center style={styles.none}>
                 {t('store.brands.empty')}
               </Text>

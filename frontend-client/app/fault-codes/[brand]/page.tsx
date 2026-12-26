@@ -10,6 +10,8 @@ import { faultAlternates, faultPath, langOf } from "@/lib/fault-codes/seo";
 type Params = Promise<{ brand: string }>;
 type Search = Promise<{ lang?: string }>;
 
+const codesOf = (brand: { models: { codes: number }[] }) => brand.models.reduce((n, m) => n + m.codes, 0);
+
 export async function generateMetadata({ params, searchParams }: { params: Params; searchParams: Search }): Promise<Metadata> {
   const { brand: slug } = await params;
   const lang = langOf((await searchParams).lang);
@@ -17,11 +19,13 @@ export async function generateMetadata({ params, searchParams }: { params: Param
   if (!brand) return { robots: { index: false } };
   const t = fcCopy(lang);
   const nm = lang === "ar" && brand.nameAr ? brand.nameAr : brand.name;
+  const title = t.metaBrand(nm, brand.name);
+  const description = t.metaBrandDesc(nm, codesOf(brand));
   return {
-    title: { absolute: t.metaBrand(nm) },
-    description: t.metaBrandDesc(nm),
+    title: { absolute: title },
+    description,
     alternates: faultAlternates(faultPath(brand.slug), lang),
-    openGraph: { title: t.metaBrand(nm), description: t.metaBrandDesc(nm), type: "website" },
+    openGraph: { title, description, type: "website" },
   };
 }
 
@@ -38,8 +42,8 @@ export default async function FaultBrandPage({ params, searchParams }: { params:
       lang={lang}
       path={faultPath(brand.slug)}
       crumbs={[{ label: t.home, href: "/" }, { label: t.library, href: withLang(faultPath(), lang) }, { label: nm }]}
-      title={t.metaBrand(nm).replace(/ \| .*$/, "")}
-      lead={t.metaBrandDesc(nm)}
+      title={t.metaBrand(nm, brand.name).replace(/ \| .*$/, "")}
+      lead={t.metaBrandDesc(nm, codesOf(brand))}
     >
       <section>
         <SectionTitle>{t.models}</SectionTitle>

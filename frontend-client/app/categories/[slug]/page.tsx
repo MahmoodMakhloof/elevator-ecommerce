@@ -8,6 +8,8 @@ import { CategoryMarketSnapshot } from "@/components/catalog/CategoryMarketSnaps
 import { BreadcrumbJsonLd } from "@/components/seo/BreadcrumbJsonLd";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { PartGuideCard } from "@/components/guides/PartGuideCard";
+import { ShelfChoices } from "@/components/category/ShelfChoices";
+import { ShelfModels } from "@/components/category/ShelfModels";
 import { ShelfTiles } from "@/components/category/ShelfTiles";
 import { categoryContentBySlug } from "@/content/categories";
 import { MOVED_CATEGORIES } from "@/content/categories/moved";
@@ -16,10 +18,12 @@ import {
   fetchAllCategories,
   fetchCatalogPage,
   fetchCategoryBySlug,
+  fetchShelf,
 } from "@/lib/catalog/server";
 import { shelfPicture } from "@/lib/media/shelf-picture";
 import { publicImageUrl } from "@/lib/media/trimmed";
 import { SITE_URL, clampDescription } from "@/lib/seo/site";
+import { cn } from "@/lib/utils";
 
 /**
  * Category landing pages — top-level and sub.
@@ -32,7 +36,8 @@ import { SITE_URL, clampDescription } from "@/lib/seo/site";
  * all answered 404.
  *
  * A top-level category is a place of the lift: its parts stand first, each by
- * its picture. A part leads to the lesson that explains it.
+ * its picture. A part leads to the lesson that explains it, to a page for each
+ * way it is asked for (maker, origin, size), and names every product it holds.
  */
 export const revalidate = 300;
 
@@ -123,9 +128,11 @@ export default async function CategoryPage({
     category.description ||
     `${name} للمصاعد والأسانسير: شاهد الأنواع والمواصفات، ثم اطلب عروض أسعار من تجار موثّقين.`;
 
-  const [{ items, total }, allCategories] = await Promise.all([
+  const [{ items, total }, allCategories, shelf] = await Promise.all([
     fetchCatalogPage({ categoryId: category.id, limit: SNAPSHOT_LIMIT }),
     content ? fetchAllCategories() : Promise.resolve([]),
+    // Its choices and the names of all its products; the page stands without them.
+    parts.length === 0 ? fetchShelf(category.slug).catch(() => null) : null,
   ]);
   const gridItems = items.slice(0, GRID_SIZE);
   const siblingNames = Object.fromEntries(allCategories.map((c) => [c.slug, categoryName(c)]));
@@ -182,19 +189,23 @@ export default async function CategoryPage({
         </div>
       )}
 
+      {shelf && <ShelfChoices shelf={shelf.shelf.slug} choices={shelf.facets} className="mb-5 md:mb-8" />}
+
       {/* Phones: products first, the price snapshot after them (it is a long
-          table that pushed the catalogue a full screen down). Desktops keep
-          the snapshot above the products. */}
+          table that pushed the catalogue a full screen down). Desktops have
+          the snapshot above the products once it has a price to tell. */}
       <div className="flex flex-col">
         {items.length > 0 && (
-          <div className="order-2 mt-6 md:order-1 md:mb-7 md:mt-0">
+          <div className={cn("order-2 mt-6", items.some((i) => (i.finalPrice ?? 0) > 0) && "md:order-1 md:mb-7 md:mt-0")}>
             <CategoryMarketSnapshot items={items} total={total} name={name} />
           </div>
         )}
-        <div className="order-1 md:order-2">
-          <CatalogBrowser lockedCategoryId={category.id} initialItems={gridItems} />
+        <div className="order-1">
+          <CatalogBrowser lockedCategoryId={category.id} initialItems={gridItems} initialTotal={total} />
         </div>
       </div>
+
+      {shelf && <ShelfModels shelf={shelf} name={name} />}
 
       {content && (
         <div className="mt-16 border-t pt-12">

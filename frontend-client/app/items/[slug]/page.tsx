@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import type { Item } from "@/lib/types";
-import { fetchCatalogPage, fetchItem, fetchItemBySlug, fetchOrderGovernorateCount } from "@/lib/catalog/server";
+import { fetchItem, fetchItemBySlug, fetchOrderGovernorateCount, fetchShelf, fetchSimilar } from "@/lib/catalog/server";
 import { PartGuideCard } from "@/components/guides/PartGuideCard";
+import { ItemChoices } from "@/components/product/ItemChoices";
 import { ItemDetailClient } from "@/components/product/ItemDetailClient";
+import { NeededFor } from "@/components/product/NeededFor";
 import { ProductJsonLd } from "@/components/product/ProductJsonLd";
 import { UsedAlternatives } from "@/components/used/StoreLink";
 import { SITE_URL, productCanonical } from "@/lib/seo/site";
@@ -98,12 +100,14 @@ export default async function ItemDetailsPage({
     permanentRedirect(`/items/${encodeURIComponent(item.slug)}`);
   }
 
-  const governorateCount = await fetchOrderGovernorateCount();
-  // SEO (2026-12-21): related products read on the server, so the page links to its
-  // neighbours in the HTML (they were loaded in the browser only).
-  const related = item.category?.id
-    ? (await fetchCatalogPage({ categoryId: item.category.id, limit: 8 })).items.filter((i) => i.id !== item.id).slice(0, 6)
-    : [];
+  const [governorateCount, montraRating, related, shelf] = await Promise.all([
+    fetchOrderGovernorateCount(),
+    fetchReviewSummary(),
+    // The products nearest to this one, not the first few of the shelf: those were the same on every page of it, so
+    // half the catalogue had no link from any other product (2026-12-26).
+    fetchSimilar(item.id),
+    item.category?.slug ? fetchShelf(item.category.slug).catch(() => null) : null,
+  ]);
 
   return (
     <>
@@ -112,7 +116,9 @@ export default async function ItemDetailsPage({
         initialItem={item}
         initialRelated={related}
         governorateCount={governorateCount}
-        montraRating={await fetchReviewSummary()}
+        montraRating={montraRating}
+        belowDetails={<NeededFor name={item.nameAr || item.name} shelf={item.category?.slug} />}
+        belowRelated={<ItemChoices itemId={item.id} shelf={shelf} />}
         belowBuy={
           <>
             {/* Store <-> used link: «بدائل مستعملة», shown only while the product is unavailable. */}

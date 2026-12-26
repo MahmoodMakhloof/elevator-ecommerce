@@ -307,6 +307,8 @@ class ApiClient {
     limit?: number;
     search?: string;
     categoryId?: string;
+    /** Choices of that category («italian,10-hp»): only the products that answer to every one. */
+    facet?: string;
     /** Only products with purchasable stock. Decided server-side over the
      *  whole catalogue — a client-side tick only ever saw the loaded page. */
     inStock?: boolean;

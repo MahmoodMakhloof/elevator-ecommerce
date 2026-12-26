@@ -1,8 +1,6 @@
 /**
- * «منتجات مشابهة»: up to six items from the same category (GET /client/items
- * ?categoryId, limit 8, this item removed), as on the web product page. A
- * skeleton row while loading; nothing on error or when there are none
- * (non-critical, like the web).
+ * «منتجات مشابهة»: the products nearest to this one (its maker's other sizes, other makers' same size), as on the web
+ * product page. A skeleton row while loading; nothing on error or when there are none (non-critical, like the web).
  */
 
 import { FlatList, StyleSheet, View } from 'react-native';
@@ -11,10 +9,10 @@ import { ITEM_CARD_HEIGHT, ItemCard } from './ItemCard';
 
 const CARD_WIDTH = 168;
 
-export function RelatedItems({ itemId, categoryId }: { itemId: string; categoryId: string }) {
+export function RelatedItems({ itemId }: { itemId: string }) {
   const { t } = useI18n();
-  const { data, loading } = useApi((signal) => storeApi.listItems({ categoryId, limit: 8 }, signal), [categoryId], { enabled: !!categoryId });
-  const items = (data?.items ?? []).filter((i) => i.id !== itemId).slice(0, 6);
+  const { data, loading } = useApi((signal) => storeApi.listSimilar(itemId, signal), [itemId]);
+  const items = data ?? [];
   if (!loading && items.length === 0) return null;
   return (
     <View style={styles.gap}>

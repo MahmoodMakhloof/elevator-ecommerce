@@ -5,11 +5,13 @@ import { CatalogJsonLd } from "@/components/catalog/CatalogJsonLd";
 import { BreadcrumbJsonLd } from "@/components/seo/BreadcrumbJsonLd";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { PageContainer } from "@/components/layout/PageContainer";
+import { ModelsTable } from "@/components/category/ModelsTable";
 import { ProductCard } from "@/components/product/ProductCard";
-import { fetchBrandBySlug, fetchBrandItems } from "@/lib/catalog/server";
-import { SITE_URL, brandPath, clampDescription } from "@/lib/seo/site";
+import { choicePath, choicePhrase, columnsOf, countOf, modelsOf } from "@/lib/catalog/choices";
+import { fetchBrandBySlug, fetchBrandItems, fetchShelf, fetchShelves } from "@/lib/catalog/server";
+import { SITE_URL, brandPath, categoryPath, clampDescription } from "@/lib/seo/site";
 import { MIN_INDEXABLE_PRODUCTS, countryAr } from "@/lib/seo/brand";
-import type { Brand } from "@/lib/types";
+import type { Brand, Item } from "@/lib/types";
 import { arProducts } from "@/lib/i18n/plural";
 
 /**
@@ -43,6 +45,14 @@ const arabicName = (brand: Brand) => brand.nameAr || brand.name;
 function displayName(brand: Brand): string {
   const ar = arabicName(brand);
   return ar === brand.name ? ar : `${ar} (${brand.name})`;
+}
+
+/** The shelves a maker's products stand on, the fullest first. */
+function shelvesOf(items: Item[]): { slug: string; name: string; count: number }[] {
+  const seen = new Map<string, { slug: string; name: string; count: number }>();
+  for (const { category } of items)
+    if (category?.slug) seen.set(category.slug, { slug: category.slug, name: category.nameAr || category.name, count: (seen.get(category.slug)?.count ?? 0) + 1 });
+  return [...seen.values()].sort((a, b) => b.count - a.count);
 }
 
 function paragraphs(text?: string | null): string[] {
@@ -92,9 +102,26 @@ export default async function BrandPage({ params }: { params: Promise<{ slug: st
   const brand = await fetchBrandBySlug(decodeURIComponent(slug));
   if (!brand) notFound();
 
-  const items = await fetchBrandItems(brand.slug);
+  const [items, shelves] = await Promise.all([fetchBrandItems(brand.slug), fetchShelves()]);
   const canonical = canonicalFor(brand);
   const name = displayName(brand);
+  const ranges = shelvesOf(items);
+  // Nearly all of it on one shelf: this page is that shelf's page for the maker (backend shelf-facets.ts), so it is called
+  // what people type, «ماكينة أسانسير مونتناري», and its models stand side by side.
+  const main = ranges[0] ? await fetchShelf(ranges[0].slug).catch(() => null) : null;
+  const own = main?.facets.find((f) => f.slug === brand.slug && f.brandPage);
+  const models = main && own ? modelsOf(main, own) : [];
+  const heading = main && own ? `${choicePhrase(main.shelf, own)}${brand.nameAr && brand.nameAr !== brand.name ? ` (${brand.name})` : ""}` : ranges.length ? `منتجات ${name}: ${ranges.slice(0, 3).map((r) => r.name).join(" و")}` : `منتجات ${name} للمصاعد`;
+  const prices = Object.fromEntries(items.filter((i) => (i.finalPrice ?? 0) > 0).map((i) => [i.id, i.finalPrice]));
+  // Its shelves: the page of this maker on each where there is one, else the shelf; and the sizes of its main one.
+  const choicesOf = (slug: string) => shelves.find((x) => x.shelf === slug)?.facets ?? [];
+  const links = [
+    ...ranges.map((r) => {
+      const page = choicesOf(r.slug).find((f) => f.slug === brand.slug && !f.brandPage);
+      return { href: page ? choicePath(r.slug, page) : categoryPath({ slug: r.slug, id: r.slug }), label: page ? choicePhrase({ slug: r.slug, name: r.name, nameAr: r.name }, page) : `كل ${r.name}`, count: page?.count };
+    }),
+    ...(main && own ? main.facets.filter((f) => f.kind !== "brand" && models.some((m) => m.facets.includes(f.slug))).map((f) => ({ href: choicePath(main.shelf.slug, f), label: choicePhrase(main.shelf, f), count: f.count })) : []),
+  ];
   const [lead, ...body] = paragraphs(brand.descriptionAr);
   const faq = Array.isArray(brand.faq) ? brand.faq.filter((f) => f?.q && f?.a) : [];
 
@@ -150,7 +177,7 @@ export default async function BrandPage({ params }: { params: Promise<{ slug: st
 
       <header className="mb-8">
         <h1 className="text-3xl font-bold tracking-tight md:text-4xl">
-          {name} — المنتجات والأسعار
+          {heading}
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
           {arProducts(items.length || brand.productCount)}
@@ -172,6 +199,31 @@ export default async function BrandPage({ params }: { params: Promise<{ slug: st
         </section>
       ) : (
         <p className="text-muted-foreground">لا توجد منتجات متاحة لهذه الماركة حاليًا.</p>
+      )}
+
+      {main && own && models.length > 2 && (
+        <section aria-labelledby="compare" className="mt-10 rounded-xl border bg-card p-5 md:p-6">
+          <h2 id="compare" className="mb-3 text-xl font-bold md:text-2xl">
+            قارن {countOf(main.shelf.slug, models.length)} من {arabicName(brand)}
+          </h2>
+          <ModelsTable models={models} columns={columnsOf(main, models, "brand")} prices={prices} caption={`موديلات ${heading}`} />
+        </section>
+      )}
+
+      {links.length > 0 && (
+        <nav aria-label={`أقسام ${name}`} className="mt-8">
+          <h2 className="mb-3 text-base font-bold">تصفح حسب القسم والمقاس</h2>
+          <ul className="flex flex-wrap gap-2">
+            {links.map((l) => (
+              <li key={l.href}>
+                <Link href={l.href} className="focus-ring inline-flex min-h-11 items-center gap-2 rounded-md border border-border bg-card px-3 text-sm font-medium transition-colors hover:border-border-strong">
+                  {l.label}
+                  {l.count ? <span className="text-xs tabular-nums text-muted-foreground">{l.count}</span> : null}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
       )}
 
       {(body.length > 0 || faq.length > 0) && (

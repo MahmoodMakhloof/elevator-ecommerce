@@ -1,5 +1,6 @@
 import "server-only";
 import { fetchFromApi, nullIfNotFound } from "@/lib/api/server";
+import type { Shelf, ShelfIndex } from "@/lib/catalog/choices";
 import type { Brand, Item, Category } from "@/lib/types";
 
 /**
@@ -80,12 +81,15 @@ export async function fetchAllItemsForSitemap(): Promise<
  */
 export async function fetchCatalogPage(params: {
   categoryId?: string;
+  /** One choice of that category («italian», «10-hp»). */
+  choice?: string;
   limit?: number;
 }): Promise<{ items: Item[]; total: number }> {
   const query = new URLSearchParams({
     page: "1",
     limit: String(params.limit ?? 24),
     ...(params.categoryId ? { categoryId: params.categoryId } : {}),
+    ...(params.choice ? { facet: params.choice } : {}),
   });
   try {
     const res = await fetchFromApi<{ items: Item[]; total: number }>(
@@ -96,6 +100,34 @@ export async function fetchCatalogPage(params: {
     return { items: res.items ?? [], total: res.total ?? 0 };
   } catch {
     return { items: [], total: 0 };
+  }
+}
+
+/**
+ * One shelf with its choices (maker, origin, size) and the name of every product on it. Strict, as the page of a choice
+ * exists or not by it; a page that only adds to itself from it catches.
+ */
+export async function fetchShelf(slug: string): Promise<Shelf | null> {
+  return nullIfNotFound(fetchFromApi<Shelf>(`/client/items/shelves/${encodeURIComponent(slug)}`, undefined, { revalidate: 300 }));
+}
+
+/** Every shelf's choices with when each last changed: the sitemap, and links from one shelf to another. */
+export async function fetchShelves(): Promise<ShelfIndex[]> {
+  try {
+    const res = await fetchFromApi<{ shelves: ShelfIndex[] }>(`/client/items/shelves`, undefined, { revalidate: 600 });
+    return Array.isArray(res.shelves) ? res.shelves : [];
+  } catch {
+    return [];
+  }
+}
+
+/** The products nearest to one: its maker's other sizes, and other makers' same size. */
+export async function fetchSimilar(itemId: string, limit = 8): Promise<Item[]> {
+  try {
+    const res = await fetchFromApi<{ items: Item[] }>(`/client/items/similar/${encodeURIComponent(itemId)}?limit=${limit}`, undefined, { revalidate: 300 });
+    return Array.isArray(res.items) ? res.items : [];
+  } catch {
+    return [];
   }
 }
 

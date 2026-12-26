@@ -15,7 +15,7 @@ export function CatalogJsonLd({
   name,
   description,
 }: {
-  items: Item[];
+  items: Pick<Item, "id" | "slug" | "name" | "nameAr">[];
   url: string;
   name: string;
   description: string;

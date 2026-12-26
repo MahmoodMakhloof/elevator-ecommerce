@@ -21,7 +21,8 @@
  *    `proDiscountType` → «سعر الفنيين»/«سعر الشركات» badge with the regular
  *    price struck through.
  *  - the lesson of the part it is («دليل الصيانة»), when a guide teaches it.
- *  - «تقييم عملاء مونترا» line under the name and «منتجات مشابهة» (same category) at the end, as on the web.
+ *  - «تقييم عملاء مونترا» line under the name; at the end the faults it repairs, «منتجات مشابهة» (its near sizes and
+ *    makers) and «تصفح أيضًا» (its shelf narrowed to its size, origin or maker), as on the web.
  */
 
 import { useState } from 'react';
@@ -44,6 +45,8 @@ import { ProDiscountBadge } from '../../../src/features/store/components/ProDisc
 import { usePriceScope } from '../../../src/features/store/hooks/usePriceScope';
 import { UsedAlternatives } from '../../../src/features/used/StoreLink';
 import { MontraRatingLine } from '../../../src/features/store/components/MontraRatingLine';
+import { ItemChoices } from '../../../src/features/store/components/ItemChoices';
+import { NeededFor } from '../../../src/features/store/components/NeededFor';
 import { RelatedItems } from '../../../src/features/store/components/RelatedItems';
 import { itemRequestParams } from '../../../src/features/market/itemRequest';
 
@@ -252,6 +255,8 @@ export default function ShopItemIdScreen() {
           </View>
         ) : null}
 
+        <NeededFor name={item.nameAr || item.name} shelf={item.category?.slug} />
+
         <Card style={styles.guarantee}>
           <Icon name="shield-checkmark-outline" size={20} color={theme.colors.action} />
           <Text variant="caption" tone="muted" style={styles.flex}>
@@ -259,7 +264,8 @@ export default function ShopItemIdScreen() {
           </Text>
         </Card>
       </View>
-      <RelatedItems itemId={item.id} categoryId={item.category?.id ?? ''} />
+      <RelatedItems itemId={item.id} />
+      <ItemChoices itemId={item.id} shelfSlug={item.category?.slug} />
       <View style={styles.bottomSpace} />
     </Screen>
   );

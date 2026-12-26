@@ -56,3 +56,33 @@ names first, then what its guides name: `codeBuy`). A trader's app has no shop, 
 
 The words with them are part of the feature: the row says to be sure of the fault first and to match the model with the old
 part. Two faults name nothing on purpose, because nothing is bought for them (`buy.test.ts`).
+
+## Choices of a shelf
+
+A shelf is asked for by maker, by origin and by size («ماكينة اسانسير إيطالي», «كونتاكتور 50 أمبير», «واير 11 مم»). Each of these
+is worked out from the products themselves (their maker and `specifications`), never typed: `SHELF_AXES` in
+`backend/src/client-items/shelf-facets.ts` says by what each shelf is asked for, and `shelfFacets` keeps a choice that has three
+products or more and does not cover nearly the whole shelf. A product corrected in the admin moves by itself within minutes.
+
+| Where | What |
+| --- | --- |
+| Site | `/categories/<shelf>/<choice>`: the products, a table that compares them, questions, the part's lesson, and the choices that go with it. All of them are listed on `/categories` («تعرف المقاس أو الماركة؟») and in the sitemap |
+| Customer app | The same choices as filters at the top of a shelf; `/shop/category/[id]?facet=<choice>`, where a site address opens too |
+| API | `GET /client/items/shelves` (every shelf and its choices), `/client/items/shelves/<shelf>` (with the name of every product on it), `GET /client/items?categoryId=<id>&facet=italian,10-hp` |
+
+- A maker whose goods are nearly all on one shelf already has that page: `/brands/<maker>`. Its choice carries `brandPage`, and the
+  site leads there instead of making a second one.
+- An address that is no longer a choice (products removed, two left) redirects to its shelf.
+- The words of these pages are in `frontend-client/content/categories/choices.ts` (`SHELF_WORDS`: how the part is asked for, what goes
+  with it, questions for a choice). What can be calculated is calculated from the choice itself in `lib/catalog/choices.ts`
+  (horsepower and kilowatts, passengers for a load, the smallest sheave for a rope). No price, stock or specification is
+  written that the catalogue does not hold.
+- **Adding an axis:** a line in `SHELF_AXES`, how it is read in `READ`, its words in `SHELF_WORDS`, and the app's `kinds.*` names.
+  `shelf-facets.spec.ts` and `lib/catalog/choices.test.ts` run on a copy of the real catalogue.
+
+## What stands beside a product
+
+`GET /client/items/similar/<id>`: the maker's nearest sizes and other makers' same size, half and half, instead of the first few of
+the shelf. The next product of the shelf is always one of them, so every product has a way in from another one. The product's
+page also shows, on the site and in the customer app, the faults it mends (`packages/guides/needed.ts`, the parts of `buy.ts` read
+backwards) with the check that proves the fault, and the choices it belongs to.

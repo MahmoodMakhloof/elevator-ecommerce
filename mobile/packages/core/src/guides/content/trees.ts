@@ -113,7 +113,7 @@ export const SYMPTOM_TREES: Record<string, SymptomTree> = {
       { id: 'brake', titleAr: 'الفرامل', textAr: 'طرقة عند الوقوف، أو احتكاك عند البدء. راقب الجانبين معًا.', slug: 'فرامل-المصعد', place: 'machine-room', nodes: ['brake'], buy: ['brakeLining'] },
       { id: 'bearing', titleAr: 'رولمان بلي أو تروس', textAr: 'استمع عند المحرك ثم عند الجير. راجع الزيت قبل أي فك.', slug: 'الجير-بوكس', place: 'machine-room', nodes: ['gearbox', 'motor'], buy: ['bearing', 'gearOil'] },
       { id: 'mount', titleAr: 'تثبيت الماكينة أو المروحة', textAr: 'راجع مسامير القاعدة والكاوتش أسفلها وغطاء المروحة.', slug: 'محرك-المصعد', place: 'machine-room', nodes: ['bed', 'motor'], buy: ['machinePad', 'motorFan'] },
-      { id: 'joint', titleAr: 'وصلة أو كرسي دليل', textAr: 'افحص الوصلة عند هذا المكان من سطح الكابينة في وضع الصيانة.', slug: 'دلائل-المصعد', place: 'shaft', nodes: ['rail_r'], buy: ['fishplate', 'shoes'] },
+      { id: 'joint', titleAr: 'وصلة أو كرسي دليل', textAr: 'افحص الوصلة عند هذا المكان من سطح الكابينة في وضع الصيانة.', slug: 'دلائل-المصعد', place: 'shaft', nodes: ['rail_r'], buy: ['fishplate', 'railClip'] },
       { id: 'shoes', titleAr: 'كراسي الانزلاق أو البكرات', textAr: 'بطانة متآكلة، أو دليل جاف، أو بكرة ملساء.', slug: 'دلائل-المصعد', place: 'car', nodes: ['shoe'], buy: ['liners', 'lubricator'] },
     ],
   },
@@ -129,7 +129,7 @@ export const SYMPTOM_TREES: Record<string, SymptomTree> = {
       { id: 'speed', askAr: 'هل السرعة تتذبذب على شاشة الانفرتر؟', howAr: 'راقب قراءة السرعة أثناء السير الثابت.', whyAr: 'يفصل بين اهتزاز كهربائي واهتزاز ميكانيكي.', place: 'panel', nodes: ['inverter'], yes: 'encoder', no: 'sheave' },
     ],
     ends: [
-      { id: 'joint', titleAr: 'وصلة أو كرسي دليل', textAr: 'درجة صغيرة بين قطعتين تكفي. افحص الوصلة واستقامتها عند هذا المكان.', slug: 'دلائل-المصعد', place: 'shaft', nodes: ['rail_r', 'rail_l'], buy: ['fishplate', 'shoes'] },
+      { id: 'joint', titleAr: 'وصلة أو كرسي دليل', textAr: 'درجة صغيرة بين قطعتين تكفي. افحص الوصلة واستقامتها عند هذا المكان.', slug: 'دلائل-المصعد', place: 'shaft', nodes: ['rail_r', 'rail_l'], buy: ['fishplate', 'railClip'] },
       { id: 'brake', titleAr: 'توقيت الفرامل', textAr: 'الفرامل تتأخر: راجع جهد الفتح والمشوار، ثم زمن الفتح في البرمجة.', slug: 'فرامل-المصعد', place: 'machine-room', nodes: ['brake'], buy: ['brakeLining', 'bridge'] },
       { id: 'curve', titleAr: 'منحنى البدء والتهدئة', textAr: 'خذ نسخة من القيم، ثم راجع أزمنة التسارع والمنحنى حسب دليل الانفرتر.', slug: 'الانفرتر', place: 'panel', nodes: ['inverter'], buy: ['inverter'] },
       { id: 'tension', titleAr: 'شد الحبال', textAr: 'ساوِ الشد من صواميل السيخ، ثم راقب بعد أسبوع: الحبال الجديدة تستطيل.', slug: 'حبال-المصعد', place: 'shaft', nodes: ['rope_a', 'rope_b'], buy: ['ropeTension', 'ropes'] },
