@@ -75,7 +75,7 @@ F cabin factory, P provider (verified technician / company), A admin.
 | Store availability (store countries) | C, A | ✓ | — | ✓ | — | ✓ `/countries` |
 | Favorites | C | ✓ (+ ✚ Account row) | — | ✓ | — | — |
 | Cart share link | C | ✓ | — | ✓ `/cart/share/[token]` | — | — |
-| Price calculator | C, A | ✓ | — | ✓ | — | ✓ settings tab |
+| Lift price calculator: the building is drawn and changed by hand, the price follows (docs/LIFT_PRICES.md) | C, A | ✓ `project/calculator` | — | ✓ `/elevator-price-calculator`, `/elevator-price/*` | — | ✓ `/lift-prices` «أسعار المصاعد» |
 | Projects gallery | C, A | ✓ | — | ✓ `/projects-gallery` | — | ✓ `/completed-projects` |
 | Order reviews (Montra rating, no supplier identity) | C, A | ✓ | — | ✓ | — | ✓ `/reviews` |
 | Bulk pricing | T | — | ✓ `trader/products/bulk` | — | ✓ `listings/quick-edit` | — |
@@ -156,7 +156,7 @@ booking payment (services) and Meta template approvals (SERVICES.md, OPEN_MARKET
 ## Motion honesty + calculator (ux/anim)
 - Sample/demo scenes (mobile `Stage`) now carry a «مثال توضيحي» chip; the fake «طلب جديد» inbox scene and the sealed-bid sample-price scene were removed from the real business inbox and tender screens.
 - Real arrivals: business inbox rows that polling brings after first load slide in with a «طلب جديد» pill + highlight tied to that row (`Arrive pill`). No haptics lib in the repo, so none.
-- Web price calculator: animated price count-up, building gauge driven by the floors input, result reveal and stop-count tick (reduced-motion safe).
+- Price calculator, site and app: the roof of the drawn building is pulled for the floors, the car rides to the floor pressed, doors and machine change on it, the price counts to its new value and says how far it moved (reduced-motion safe).
 
 ## Managed market (السوق المُدار — mode, anonymous offers, real-time chat, number blocking)
 

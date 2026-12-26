@@ -43,4 +43,12 @@ test('detail parts for the description', () => {
     { key: 'services.request.prefill.door.AUTOMATIC' },
   ]);
   assert.deepEqual(prefillDetailParts({}), []);
+  assert.deepEqual(prefillDetailParts({ machineType: 'GEARLESS', tier: 'PREMIUM' }).map((x) => x.key), ['services.request.prefill.machine.GEARLESS', 'services.request.prefill.tier.PREMIUM']);
+});
+
+test('the calculator hands over its machine and package too', () => {
+  const { params } = technicianRequestHref({ service: 'installation', floors: 6, machineType: 'GEARED', tier: 'STANDARD' });
+  assert.deepEqual(params, { service: 'installation', floors: '6', machineType: 'GEARED', tier: 'STANDARD' });
+  assert.deepEqual(parseTechnicianPrefill(params), { service: 'installation', floors: 6, machineType: 'GEARED', tier: 'STANDARD' });
+  assert.deepEqual(parseTechnicianPrefill({ tier: 'GOLD', machineType: '1' }), {});
 });

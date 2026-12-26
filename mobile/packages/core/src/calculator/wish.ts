@@ -6,6 +6,7 @@
  */
 import {
   LIFT_CAPACITIES,
+  LIFT_TIERS,
   MAX_LIFT_FLOORS,
   liftPrice,
   packageChoice,
@@ -85,3 +86,28 @@ export const perFlat = (total: LiftRange, flats: number): LiftRange => ({
   low: Math.floor(total.low / flats / 100) * 100,
   high: Math.ceil(total.high / flats / 100) * 100,
 });
+
+/** The words a lift is written with in an address: `floors=6&cabin=450&package=STANDARD`. */
+const WORDS = { floors: "floors", capacity: "cabin", tier: "package", doors: "doors", machine: "machine", building: "building" } as const;
+type InAddress = Partial<LiftChoice> & { building?: LiftBuilding };
+
+/** A lift for an address, to open the calculator with it; what is not given stays the visitor's to choose. */
+export const liftAddress = (lift: InAddress): string =>
+  (Object.keys(WORDS) as (keyof typeof WORDS)[]).flatMap((k) => (lift[k] === undefined ? [] : [`${WORDS[k]}=${lift[k]}`])).join("&");
+
+/** What an address says about the lift; null when it speaks of none. A value that is not known is left out. */
+export function liftInAddress(address: string): Partial<LiftWish> | null {
+  const said = new Map(address.replace(/^.*[?#]/, "").split("&").map((pair) => pair.split("=") as [string, string | undefined]));
+  const floors = Number(said.get(WORDS.floors));
+  if (!Number.isInteger(floors) || floors < 1) return null;
+  const known = <T extends string>(word: string, among: readonly T[]): T | undefined => among.find((v) => v === said.get(word));
+  const building = known(WORDS.building, LIFT_BUILDINGS);
+  const rest = {
+    building,
+    tier: known(WORDS.tier, LIFT_TIERS),
+    capacity: known(WORDS.capacity, LIFT_CAPACITIES),
+    doors: known(WORDS.doors, ["SEMI_AUTOMATIC", "AUTOMATIC"] as const),
+    machine: known(WORDS.machine, ["GEARED", "GEARLESS"] as const),
+  };
+  return { floors: clampLiftFloors(floors, building ?? "RESIDENTIAL"), ...Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)) };
+}

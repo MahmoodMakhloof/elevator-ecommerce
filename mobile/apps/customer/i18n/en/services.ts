@@ -160,6 +160,8 @@ export const services = {
       building: { RESIDENTIAL: 'Residential building', VILLA: 'Villa', COMMERCIAL: 'Commercial building', HOSPITAL: 'Hospital or medical building', HOTEL: 'Hotel' },
       capacity: 'Capacity {kg} kg',
       door: { AUTOMATIC: 'Automatic door', SEMI_AUTOMATIC: 'Semi-automatic door' },
+      machine: { GEARED: 'Geared machine', GEARLESS: 'Gearless machine' },
+      tier: { ECONOMY: 'Economy package (Chinese and local parts)', STANDARD: 'Standard package (Turkish parts)', PREMIUM: 'Premium package (Italian and European parts)' },
     },
     preset: {
       installation: 'Elevator installation',

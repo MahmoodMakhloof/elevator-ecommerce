@@ -13,7 +13,7 @@ import { useReducedMotion } from '../ui/motion';
 import { useTheme } from '../ui/theme';
 import { GrowBar } from './parts';
 
-/** 0 → `value` once on mount (and again when the value changes). */
+/** 0 → `value` once on mount, then from the number shown to each new value. */
 export function useCountUp(value: number, duration = 900, delay = 0): number {
   const reduced = useReducedMotion();
   const [shown, setShown] = useState(reduced ? value : 0);
@@ -25,11 +25,13 @@ export function useCountUp(value: number, duration = 900, delay = 0): number {
     }
     const v = new Animated.Value(0);
     const start = from.current;
-    const id = v.addListener(({ value: k }) => setShown(start + (value - start) * k));
-    const anim = Animated.timing(v, { toValue: 1, duration, delay, easing: Easing.out(Easing.cubic), useNativeDriver: false });
-    anim.start(() => {
-      from.current = value;
+    // A value that changes on the way goes on from the number on the screen.
+    const id = v.addListener(({ value: k }) => {
+      from.current = start + (value - start) * k;
+      setShown(from.current);
     });
+    const anim = Animated.timing(v, { toValue: 1, duration, delay, easing: Easing.out(Easing.cubic), useNativeDriver: false });
+    anim.start();
     return () => {
       anim.stop();
       v.removeListener(id);

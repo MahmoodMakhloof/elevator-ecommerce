@@ -160,6 +160,8 @@ export const services = {
       building: { RESIDENTIAL: 'مبنى سكني', VILLA: 'فيلا', COMMERCIAL: 'مبنى تجاري', HOSPITAL: 'مستشفى أو مبنى طبي', HOTEL: 'فندق' },
       capacity: 'الحمولة {kg} كجم',
       door: { AUTOMATIC: 'باب أوتوماتيك', SEMI_AUTOMATIC: 'باب نصف أوتوماتيك' },
+      machine: { GEARED: 'ماكينة جير', GEARLESS: 'ماكينة جيرلس' },
+      tier: { ECONOMY: 'الفئة الاقتصادية (مكونات صينية ومحلية)', STANDARD: 'الفئة المتوسطة (مكونات تركية)', PREMIUM: 'الفئة الفاخرة (مكونات إيطالية وأوروبية)' },
     },
     preset: {
       installation: 'تركيب مصعد',

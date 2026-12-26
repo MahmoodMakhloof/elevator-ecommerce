@@ -1,10 +1,9 @@
 import Link from "next/link";
 import { floorsPath, personsPath } from "@/content/calculator";
-import { liftHash } from "@/lib/calculator/link";
 import { LIFT_PERSONS, LIFT_TIERS, stopsOf, type LiftCapacity, type LiftTier } from "@/lib/calculator/price";
 import { TABLE_FLOORS, cellFor, priceRows, tableCapacities, tableFloors, tableTier, type PriceRow } from "@/lib/calculator/price-table";
 import { fetchPriceList } from "@/lib/calculator/server";
-import type { LiftBuilding } from "@/lib/calculator/wish";
+import { liftAddress, type LiftBuilding } from "@/lib/calculator/wish";
 import { DOORS_AR, MACHINE_AR, TIER_AR, arFloors, arPeople, num, specAr, stopsAr } from "@/lib/calculator/words";
 
 const CALCULATOR = "/elevator-price-calculator";
@@ -60,12 +59,12 @@ export async function ElevatorPriceTable({
 
   const cell = (key: string | number, row: PriceRow | null) => {
     if (!row) return <td key={key} className={td}><span className="text-muted-foreground">بعرض سعر</span></td>;
-    const hash = liftHash({ floors: row.floors, capacity: row.capacity, tier: row.tier, building: flats ? undefined : building });
+    const hash = liftAddress({ floors: row.floors, capacity: row.capacity, tier: row.tier, building: flats ? undefined : building });
     return (
       <td key={key} className={td}>
         {/* A plain link: on the calculator's own page the browser tells it that the fragment changed. */}
         <a
-          href={calculatorHere ? hash : `${CALCULATOR}${hash}`}
+          href={`${calculatorHere ? "" : CALCULATOR}#${hash}`}
           aria-label={`${arFloors(row.floors)}، ${arPeople(row.capacity)}، ${TIER_AR[row.tier].title}: من ${num(row.low)} إلى ${num(row.high)} جنيه. افتحه في الحاسبة`}
           className="focus-ring -my-3 block whitespace-nowrap rounded-sm py-3 tabular-nums hover:text-primary"
         >

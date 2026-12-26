@@ -17,6 +17,7 @@
 
 import { http, upload, type UploadFile } from './http';
 import type { IsoDate, Money, Paged } from './types';
+import type { LiftPriceList } from '../calculator/price';
 
 /**
  * Projects, services and maintenance contracts are Egypt-only services today
@@ -1023,44 +1024,16 @@ export function sendChatImage(
   return http.post('/chat/image', form, { timeoutMs: 120_000 });
 }
 
-// ─────────────────────────────────────────────────────────── price calculator (backend/src/calculator)
-// Public. The rate card never leaves the server: /config says which choices
-// are priced, /estimate turns one set of choices into a total range (EGP).
+// ─────────────────────────────────────────────────────────── lift price calculator (backend/src/calculator)
 
-export const CALC_TIERS = ['ECONOMY', 'STANDARD', 'PREMIUM'] as const;
-export type CalcTier = (typeof CALC_TIERS)[number];
-export const CALC_CAPACITIES = [320, 450, 630, 1000] as const;
-export type CalcCapacity = (typeof CALC_CAPACITIES)[number];
-export const CALC_BUILDINGS = ['RESIDENTIAL', 'VILLA', 'COMMERCIAL', 'HOSPITAL'] as const;
-export type CalcBuilding = (typeof CALC_BUILDINGS)[number];
-export type CalcDoor = 'SEMI_AUTOMATIC' | 'AUTOMATIC';
-export type CalcMachine = 'GEARED' | 'GEARLESS';
-/** Persons per capacity (kg), as on the web calculator. */
-export const CALC_PERSONS: Record<CalcCapacity, number> = { 320: 4, 450: 6, 630: 8, 1000: 13 };
-
-export type CalculatorConfig =
+/** The owner's published price list, in Egyptian pounds; every price on the calculator is worked out of it (liftPrices). */
+export type PublishedLiftPrices =
   | { enabled: false }
-  | {
-      enabled: true;
-      elevatorEnabled: boolean;
-      maintenanceEnabled: boolean;
-      options: Record<CalcTier, Record<string, { doors: CalcDoor[]; machines: CalcMachine[] }>>;
-    };
+  | ({ enabled: true; updatedAt: string | null; elevatorEnabled: boolean; maintenanceEnabled: boolean } & LiftPriceList);
 
-export type CalculatorQuery =
-  | { mode: 'installation'; buildingType: CalcBuilding; floors: number; capacity: CalcCapacity; tier: CalcTier; doorType: CalcDoor; machineType: CalcMachine }
-  | { mode: 'maintenance'; buildingType: CalcBuilding; floors: number; tier: CalcTier };
-
-export type CalculatorEstimate =
-  | { priced: false }
-  | { priced: true; stops: number; low: number; high: number; band?: 'upTo5' | 'from6To10' | 'from11' };
-
-export function calculatorConfig(signal?: AbortSignal): Promise<CalculatorConfig> {
-  return http.get('/client/calculator/config', undefined, { signal, auth: false });
-}
-
-export function calculatorEstimate(q: CalculatorQuery, signal?: AbortSignal): Promise<CalculatorEstimate> {
-  return http.get('/client/calculator/estimate', { ...q }, { signal, auth: false });
+/** Public. */
+export function liftPriceList(signal?: AbortSignal): Promise<PublishedLiftPrices> {
+  return http.get('/client/calculator/price-list', undefined, { signal, auth: false });
 }
 
 // ─────────────────────────────────────────────────────────── projects gallery (backend/src/completed-projects)

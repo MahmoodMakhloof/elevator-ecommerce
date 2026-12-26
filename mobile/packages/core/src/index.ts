@@ -36,6 +36,8 @@ export * as devicesApi from './api/devices';
 export * as storeApi from './api/store';
 export * as partsApi from './api/parts';
 export * as projectsApi from './api/projects';
+// The lift price calculator: prices worked out on the phone from the owner's published list (projectsApi.liftPriceList)
+export * as liftPrices from './calculator';
 export * as traderApi from './api/trader';
 export * as cabinApi from './api/cabin';
 // PROVIDERS: technicians directory, «اطلب فني» jobs, provider mode (business app «خدمات»)

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { emptyPriceList, liftEstimate, liftPrice, type LiftPriceList } from "./price";
-import { liftHash, readLiftHash, requestHref } from "./link";
+import { requestHref } from "./link";
 import { TABLE_FLOORS, cellFor, priceRows, tableCapacities, tableTier } from "./price-table";
-import { inBuilding, cabinsFor, clampLiftFloors, perFlat, priceChange, wishedLift, type LiftWish } from "./wish";
+import { cabinsFor, clampLiftFloors, inBuilding, liftAddress, liftInAddress, perFlat, priceChange, wishedLift, type LiftWish } from "./wish";
 
 /** Round numbers for the tests, not anyone's prices. */
 function list(): LiftPriceList {
@@ -76,16 +76,18 @@ describe("the lift a visitor's choices come to", () => {
 });
 
 describe("the calculator's links", () => {
-  it("a lift goes into a fragment and comes back", () => {
-    const hash = liftHash({ floors: 8, capacity: "630", tier: "PREMIUM", doors: "AUTOMATIC", machine: "GEARED", building: "COMMERCIAL" });
-    expect(readLiftHash(hash)).toEqual({ floors: 8, capacity: "630", tier: "PREMIUM", doors: "AUTOMATIC", machine: "GEARED", building: "COMMERCIAL" });
-    expect(readLiftHash(liftHash({ floors: 5, capacity: "450", tier: "STANDARD" }))).toEqual({ floors: 5, capacity: "450", tier: "STANDARD" });
+  it("a lift goes into an address and comes back", () => {
+    const address = liftAddress({ floors: 8, capacity: "630", tier: "PREMIUM", doors: "AUTOMATIC", machine: "GEARED", building: "COMMERCIAL" });
+    expect(address).toBe("floors=8&cabin=630&package=PREMIUM&doors=AUTOMATIC&machine=GEARED&building=COMMERCIAL");
+    const lift = { floors: 8, capacity: "630", tier: "PREMIUM", doors: "AUTOMATIC", machine: "GEARED", building: "COMMERCIAL" };
+    for (const whole of [address, `#${address}`, `https://montralift.com/elevator-price-calculator#${address}`]) expect(liftInAddress(whole)).toEqual(lift);
+    expect(liftInAddress(liftAddress({ floors: 5, capacity: "450", tier: "STANDARD" }))).toEqual({ floors: 5, capacity: "450", tier: "STANDARD" });
   });
 
   it("another page's fragment is left alone, and a value it does not know is dropped", () => {
-    for (const other of ["", "#", "#faq", "#floors=x", "#floors=0"]) expect(readLiftHash(other)).toBeNull();
-    expect(readLiftHash("#floors=500&cabin=999&package=GOLD&doors=AUTOMATIC")).toEqual({ floors: 40, doors: "AUTOMATIC" });
-    expect(readLiftHash("#floors=9&building=VILLA")).toEqual({ floors: 6, building: "VILLA" });
+    for (const other of ["", "#", "#faq", "#floors=x", "#floors=0"]) expect(liftInAddress(other)).toBeNull();
+    expect(liftInAddress("#floors=500&cabin=999&package=GOLD&doors=AUTOMATIC")).toEqual({ floors: 40, doors: "AUTOMATIC" });
+    expect(liftInAddress("#floors=9&building=VILLA")).toEqual({ floors: 6, building: "VILLA" });
   });
 
   it("the request to companies carries the whole lift", () => {

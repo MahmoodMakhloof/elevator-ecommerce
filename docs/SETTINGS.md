@@ -40,7 +40,7 @@ caps, crypto lengths) stay in code.
 | `shipping/*` | Legacy formula rates, class rates, estimate warning % | **Registered**; class rates read-only (shipping tab). |
 | `wallet.service.ts`, `orders/order-wallet.ts` | `wallet_manual_entry_max`, `wallet_checkout_enabled` | **Registered**. |
 | `cabin/cabin-commerce.ts` | `cabin_delivery_dispute_days` (3), `cabin_design_reminder_hours` (48) | **Registered**. |
-| `calculator/elevator-rates.ts` | `elevator_calculator_rates` | **Registered** read-only (calculator tab). |
+| `calculator/elevator-rates.ts` | `elevator_calculator_rates` | **Registered** read-only (`/lift-prices` page, docs/LIFT_PRICES.md). |
 | Env vars `SERVICE_JOBS_PER_DAY`, `SERVICE_JOBS_PER_DAY_PRO`, `SERVICE_OFFERS_PER_DAY` | Business caps set by env | **Moved** to `services.*` keys with `envFallback` (env still honoured when nothing is stored). |
 | `geo` `Country` rows (docs/GEOGRAPHY.md) | Per-country currency, VAT, phone rules, payment methods | Per-row data, edited on the country page — intentionally not registry keys. |
 | `WhatsAppConfig` model | Meta Cloud credentials/templates | Technical config, not business — out of scope. |
@@ -272,7 +272,7 @@ _No keys yet._
 
 | Key | Type | Default | Bounds | Notes |
 |---|---|---|---|---|
-| `elevator_calculator_rates` | json | — |  | Elevator calculator rate card. edited on `/dashboard/settings?tab=calculator` |
+| `elevator_calculator_rates` | json | — |  | Lift price list. edited on `/dashboard/lift-prices` |
 | `tenders.enabled` | boolean | `1` |  | Enable tenders |
 | `tenders.creationFee` | number | `0` | 0–1000000 | Tender creation fee — Egypt (EGP). **profit switch** (off = `0`) |
 | `tenders.entryFee` | number | `0` | 0–1000000 | Tender entry fee — Egypt (EGP). **profit switch** (off = `0`) |

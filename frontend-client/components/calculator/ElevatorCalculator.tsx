@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import type { CalculatorPreset } from "@/content/calculator/types";
 import { CONVERSION_EVENTS } from "@/lib/analytics/config";
 import { trackEvent } from "@/lib/analytics/track";
-import { liftHash, readLiftHash, requestHref } from "@/lib/calculator/link";
+import { requestHref } from "@/lib/calculator/link";
 import {
   LIFT_CAPACITIES,
   LIFT_MAINTENANCE_BANDS,
@@ -24,7 +24,19 @@ import {
   type LiftRange,
   type LiftTier,
 } from "@/lib/calculator/price";
-import { LIFT_BUILDINGS, cabinsFor, clampLiftFloors, inBuilding, perFlat, priceChange, wishedLift, type LiftBuilding, type LiftWish } from "@/lib/calculator/wish";
+import {
+  LIFT_BUILDINGS,
+  cabinsFor,
+  clampLiftFloors,
+  inBuilding,
+  liftAddress,
+  liftInAddress,
+  perFlat,
+  priceChange,
+  wishedLift,
+  type LiftBuilding,
+  type LiftWish,
+} from "@/lib/calculator/wish";
 import { BAND_AR, BUILDING_AR, DOORS_AR, MACHINE_AR, TIER_AR, arFloors, arPeople, flatsAr, num, specAr, stopsAr } from "@/lib/calculator/words";
 import { SITE_URL } from "@/lib/seo/site";
 import { cn } from "@/lib/utils";
@@ -71,7 +83,7 @@ export function ElevatorCalculator({ list, preset }: { list: LiftPriceList; pres
   const box = useRef<HTMLElement>(null);
   useEffect(() => {
     const read = () => {
-      const said = readLiftHash(window.location.hash);
+      const said = liftInAddress(window.location.hash);
       if (!said) return;
       if (said.capacity) cabinPicked.current = true;
       setWish((w) => ({ ...w, doors: null, machine: null, ...(said.building && { capacity: null }), ...said }));
@@ -222,7 +234,7 @@ export function ElevatorCalculator({ list, preset }: { list: LiftPriceList; pres
                     maintenance
                       ? `صيانة أسانسير ${stopsAr(stopsOf(floors))}: من ${lowText} إلى ${num(range.high)} ج.م في الشهر`
                       : `أسانسير ${arFloors(floors)} لـ${arPeople(lift.capacity)}، ${specAr(lift)}: من ${lowText} إلى ${num(range.high)} ج.م بالتوريد والتركيب`,
-                    `${SITE_URL}${maintenance ? window.location.pathname : "/elevator-price-calculator"}${liftHash(maintenance ? { floors, tier: wish.tier, building: wish.building } : { ...lift, building: wish.building })}`,
+                    `${SITE_URL}${maintenance ? window.location.pathname : "/elevator-price-calculator"}#${liftAddress(maintenance ? { floors, tier: wish.tier, building: wish.building } : { ...lift, building: wish.building })}`,
                   )
                 }
               >
