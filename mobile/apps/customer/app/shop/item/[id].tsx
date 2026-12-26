@@ -20,13 +20,14 @@
  *  - verified technicians/companies may get Montra's pro discount:
  *    `proDiscountType` → «سعر الفنيين»/«سعر الشركات» badge with the regular
  *    price struck through.
+ *  - the lesson of the part it is («دليل الصيانة»), when a guide teaches it.
  *  - «تقييم عملاء مونترا» line under the name and «منتجات مشابهة» (same category) at the end, as on the web.
  */
 
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { Badge, Button, Card, DetailSkeleton, ErrorState, Icon, Price, Screen, SectionHeader, storeApi, Text, toast, useApi, useI18n, useTheme } from '@montra/core';
+import { Badge, Button, Card, DetailSkeleton, ErrorState, Icon, PartGuideCard, Price, Screen, SectionHeader, storeApi, Text, toast, useApi, useI18n, useTheme } from '@montra/core';
 import { MAX_LINE_QUANTITY, useCart } from '../../../src/features/store/cart/cartStore';
 import { CartButton } from '../../../src/features/store/components/CartButton';
 import { ImageGallery } from '../../../src/features/store/components/ImageGallery';
@@ -233,6 +234,7 @@ export default function ShopItemIdScreen() {
         {priced && !inStock ? <RequestPartCta compact /> : null}
         {/* Store <-> used link: «بدائل مستعملة» while the product is unavailable. */}
         <UsedAlternatives itemId={item.id} unavailable={!inStock} />
+        <PartGuideCard name={item.nameAr || item.name} shelf={item.category?.slug} onOpen={(slug) => router.push({ pathname: '/guides/[slug]', params: { slug } })} />
 
         {rows.length > 0 ? (
           <View style={styles.section}>

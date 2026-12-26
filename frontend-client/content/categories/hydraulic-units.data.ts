@@ -82,6 +82,6 @@ export const hydraulicUnits: CategoryContent = {
       a: "يحتاج حفرة صغيرة عادة، والبستم المباشر أسفل الكابينة يحتاج حفرًا أعمق. البستم الجانبي يغني عن هذا الحفر في أغلب الفيلات.",
     },
   ],
-  relatedGuides: ["اشتراطات-الصيانة", "المصعد-يصدر-صوت-عالي", "إرشادات-استخدام-المصعد"],
+  relatedGuides: ["المصعد-الهيدروليك", "اشتراطات-الصيانة", "المصعد-يصدر-صوت-عالي"],
   relatedCategories: ["oils-and-lubricants", "home-lifts", "control-panels", "machines-and-traction"],
 };

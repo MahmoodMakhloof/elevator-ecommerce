@@ -79,6 +79,6 @@ export const sheavesAndPulleys: CategoryContent = {
       a: "بسبب تآكل المجاري، أو زيت على الحبال، أو ثقل معاكس غير مضبوط. أوقف المصعد حتى يحدد الفني السبب.",
     },
   ],
-  relatedGuides: ["محرك-المصعد", "المصعد-يهتز", "المصعد-يصدر-صوت-عالي"],
+  relatedGuides: ["الجير-بوكس", "حبال-المصعد", "المصعد-يهتز", "المصعد-يصدر-صوت-عالي"],
   relatedCategories: ["steel-wire-ropes", "geared-machines", "rope-attachments", "counterweight-parts"],
 };

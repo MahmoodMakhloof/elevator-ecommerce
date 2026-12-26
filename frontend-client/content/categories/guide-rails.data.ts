@@ -75,6 +75,6 @@ export const guideRails: CategoryContent = {
       a: "يمكن ذلك، مثل دليل مائل أو وصلة غير مضبوطة أو حشو كراسي متآكل. اطلب من فني فحص الاستقامة والكراسي، وراجع دليل اهتزاز المصعد أدناه.",
     },
   ],
-  relatedGuides: ["المصعد-يهتز", "منظم-السرعة", "المصعد-يصدر-صوت-عالي", "اشتراطات-الصيانة"],
+  relatedGuides: ["دلائل-المصعد", "المصعد-يهتز", "باراشوت-المصعد", "المصعد-يصدر-صوت-عالي"],
   relatedCategories: ["rail-brackets-and-fishplates", "guide-shoes-and-liners", "bolts-beams-and-fixings", "counterweight-parts"],
 };

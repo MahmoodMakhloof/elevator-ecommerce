@@ -79,6 +79,6 @@ export const controlPanels: CategoryContent = {
       a: "لا تفتح اللوحة بنفسك. تأكد من عدم وجود أحد محبوس في الكابينة، واطلب فني صيانة، وارجع إلى دليلَي المصعد لا يتحرك وقاطع التيار أدناه.",
     },
   ],
-  relatedGuides: ["كارتة-التشغيل", "الانفرتر", "المصعد-لا-يتحرك", "قاطع-التيار", "دوائر-الجهد"],
+  relatedGuides: ["دوائر-الجهد", "كارتة-التشغيل", "الانفرتر", "قاطع-التيار", "المصعد-لا-يتحرك"],
   relatedCategories: ["control-cards", "inverters-and-drives", "contactors", "circuit-breakers", "emergency-rescue-devices"],
 };

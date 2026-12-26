@@ -90,7 +90,7 @@ export interface StoreItem {
   nameAr?: string | null;
   description?: string | null;
   descriptionAr?: string | null;
-  category: { id: string; name: string; nameAr?: string | null };
+  category: { id: string; name: string; nameAr?: string | null; /** The shelf it stands on. */ slug?: string };
   /** Free-text brand name from the import. */
   brand?: string | null;
   /** Linked brand page (active brands only). */

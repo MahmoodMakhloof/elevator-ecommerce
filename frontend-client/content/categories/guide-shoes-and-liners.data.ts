@@ -73,6 +73,6 @@ export const guideShoesAndLiners: CategoryContent = {
       a: "طلبات متجر مونترا مشمولة بضمان الأصالة وبالإرجاع والاستبدال خلال 14 يومًا حسب الشروط. وإذا اشتريت مباشرة من تاجر عبر عرض سعر فالضمان بينكما، فاطلبه مكتوبًا على الفاتورة.",
     },
   ],
-  relatedGuides: ["المصعد-يهتز", "المصعد-يصدر-صوت-عالي", "اشتراطات-الصيانة"],
+  relatedGuides: ["دلائل-المصعد", "المصعد-يهتز", "المصعد-يصدر-صوت-عالي"],
   relatedCategories: ["guide-rails", "counterweight-parts", "rail-brackets-and-fishplates", "oils-and-lubricants"],
 };

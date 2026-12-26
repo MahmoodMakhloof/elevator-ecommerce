@@ -78,6 +78,6 @@ export const railBracketsAndFishplates: CategoryContent = {
       a: "يعتمد على السُمك والجلفنة والعدد. أرسل ارتفاع البئر ونوع الدليل واطلب سعر الطقم كاملًا بالمسامير.",
     },
   ],
-  relatedGuides: ["المصعد-يهتز", "اشتراطات-الصيانة", "المصعد-يصدر-صوت-عالي"],
+  relatedGuides: ["دلائل-المصعد", "المصعد-يهتز", "المصعد-يصدر-صوت-عالي"],
   relatedCategories: ["guide-rails", "bolts-beams-and-fixings", "guide-shoes-and-liners", "counterweight-parts"],
 };

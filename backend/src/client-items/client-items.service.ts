@@ -18,6 +18,8 @@ export interface ClientItemDto {
     id: string;
     name: string;
     nameAr?: string;
+    /** The shelf's own page, and how the product finds the guide of its part (packages/guides/store.ts). */
+    slug?: string;
   };
   brand?: string;
   /** The manufacturer's storefront page, when the product is linked to one. */
@@ -478,6 +480,7 @@ export class ClientItemsService {
         id: item.category.id,
         name: item.category.name,
         nameAr: item.category.nameAr,
+        slug: item.category.slug,
       },
       brand: item.brand,
       // Loaded by the catalogue reads; other callers of enrichItem may not

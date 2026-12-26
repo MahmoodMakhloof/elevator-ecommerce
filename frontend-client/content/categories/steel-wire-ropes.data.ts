@@ -83,6 +83,6 @@ export const steelWireRopes: CategoryContent = {
       a: "طلبات متجر مونترا مشمولة بضمان الأصالة وبالإرجاع والاستبدال خلال 14 يومًا حسب الشروط. وإذا اشتريت مباشرة من تاجر عبر عرض سعر فالضمان بينكما، فاطلبه مكتوبًا على الفاتورة.",
     },
   ],
-  relatedGuides: ["منظم-السرعة", "محرك-المصعد", "اشتراطات-الصيانة", "المصعد-يهتز", "المصعد-يصدر-صوت-عالي"],
+  relatedGuides: ["حبال-المصعد", "ثقل-الموازنة", "الجير-بوكس", "المصعد-يهتز", "المصعد-يصدر-صوت-عالي"],
   relatedCategories: ["sheaves-and-pulleys", "rope-attachments", "geared-machines", "gearless-machines", "governors-and-safety-gear"],
 };

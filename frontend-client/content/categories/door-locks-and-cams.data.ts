@@ -79,6 +79,6 @@ export const doorLocksAndCams: CategoryContent = {
       a: "طلبات متجر مونترا مشمولة بضمان الأصالة وبالإرجاع والاستبدال خلال 14 يومًا حسب الشروط. وإذا اشتريت مباشرة من تاجر عبر عرض سعر فالضمان بينكما، فاطلبه مكتوبًا على الفاتورة.",
     },
   ],
-  relatedGuides: ["الكامة", "أقفال-الأبواب", "أبواب-المصعد", "المصعد-لا-يتحرك"],
+  relatedGuides: ["أقفال-الأبواب", "الكامة", "دائرة-الأمان", "أبواب-المصعد-لا-تغلق"],
   relatedCategories: ["semi-automatic-doors", "automatic-doors", "door-parts", "magnetic-switches"],
 };

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { CategoryContent } from "@/content/categories/types";
+import { partCard } from "@/components/guides/guide-data";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { guideBySlug } from "@/content/guides";
 import { relatedArticles } from "@/content/related-articles";
@@ -121,15 +122,20 @@ export function CategoryGuide({
           )}
           {guides.length > 0 && (
             <div>
-              <h2 className="mb-2 text-base font-bold">أدلة الأعطال والصيانة</h2>
-              <ul className="space-y-1.5">
-                {guides.map((g) => (
-                  <li key={g.slug}>
-                    <Link href={`/guides/${encodeURIComponent(g.slug)}`} className="text-primary hover:underline">
-                      {g.titleAr}
-                    </Link>
-                  </li>
-                ))}
+              <h2 className="mb-2 text-base font-bold">افهم القطعة قبل أن تشتريها</h2>
+              <ul className="space-y-2">
+                {guides.map((g) => {
+                  const thumb = partCard(g.slug)?.thumb;
+                  return (
+                    <li key={g.slug}>
+                      <Link href={`/guides/${encodeURIComponent(g.slug)}`} className="flex min-h-11 items-center gap-3 text-primary hover:underline">
+                        {/* Small fixed files of the guide's own build. */}
+                        {thumb && <img src={thumb} alt="" width={64} height={48} loading="lazy" className="h-12 w-16 shrink-0 rounded-md bg-photo object-contain" />}
+                        <span>{g.titleAr}</span>
+                      </Link>
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           )}

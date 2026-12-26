@@ -74,6 +74,6 @@ export const safetyComponents: CategoryContent = {
       a: "لا يُنصح بذلك أبدًا. تاريخ القطعة غير معروف وتلفها لا يظهر إلا وقت الحاجة إليها.",
     },
   ],
-  relatedGuides: ["منظم-السرعة", "حساسات-المصعد", "أقفال-الأبواب", "المصعد-لا-يتحرك"],
+  relatedGuides: ["دائرة-الأمان", "منظم-السرعة", "باراشوت-المصعد", "حفرة-المصعد", "المصعد-لا-يتحرك"],
   relatedCategories: ["governors-and-safety-gear", "photocells-and-light-curtains", "limit-switches", "door-locks-and-cams"],
 };
