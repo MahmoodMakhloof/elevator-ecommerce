@@ -81,7 +81,7 @@ export function Moved({ value }: { value: number }) {
         Animated.delay(1700),
         Animated.timing(shown, { toValue: 0, duration: reduced ? 0 : 400, useNativeDriver: true }),
       ]).start();
-    }, 260);
+    }, 450);
     return () => clearTimeout(wait);
   }, [value, reduced, shown]);
   if (!by) return null;

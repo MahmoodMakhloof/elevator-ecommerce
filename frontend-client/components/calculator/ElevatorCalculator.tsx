@@ -359,11 +359,11 @@ function Segments<T extends string>({ label, value, onChange, options }: { label
           onClick={() => onChange(o.id)}
           className={cn(
             "focus-ring min-h-11 min-w-0 flex-1 rounded-md px-1 py-1 text-sm font-semibold transition-colors",
-            value === o.id ? "bg-card text-foreground" : "text-ink-foreground/80 hover:bg-ink-foreground/10",
+            value === o.id ? "bg-ink-foreground text-ink" : "text-ink-foreground/80 hover:bg-ink-foreground/10",
           )}
         >
           {o.title}
-          {o.under ? <span className={cn("block text-xs font-medium tabular-nums", value === o.id ? "text-muted-foreground" : "text-ink-foreground/70")}>{o.under}</span> : null}
+          {o.under ? <span className={cn("block text-xs font-medium tabular-nums", value === o.id ? "text-ink/75" : "text-ink-foreground/70")}>{o.under}</span> : null}
         </button>
       ))}
     </div>
@@ -400,7 +400,7 @@ function Moved({ value }: { value: number }) {
     const t = window.setTimeout(() => {
       setMove((m) => ({ by: value - last.current, n: m.n + 1 }));
       last.current = value;
-    }, 260);
+    }, 450);
     return () => window.clearTimeout(t);
   }, [value]);
   if (!move.by) return null;

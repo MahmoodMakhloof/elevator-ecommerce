@@ -202,7 +202,7 @@ export function LiftDrawing({
   const keys: Record<string, number> = { ArrowUp: floors + 1, ArrowDown: floors - 1, PageUp: floors + 5, PageDown: floors - 5, Home: min, End: max };
 
   return (
-    <div className="relative">
+    <div className="relative mx-auto max-w-md">
       <svg ref={svg} viewBox={`0 0 ${W} ${H}`} className="block w-full select-none" aria-hidden>
         <clipPath id={clip}>
           <rect x={SHAFT.x} y={roof} width={SHAFT.w} height={GROUND + 8 - roof} />
