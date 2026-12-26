@@ -16,6 +16,7 @@ import { ProductGrid } from "@/components/product/ProductGrid";
 import { Img } from "@/components/v2/Img";
 import { ProductImagePlaceholder } from "@/components/product/ProductImagePlaceholder";
 import { useHomeCopy } from "@/lib/i18n/home";
+import { shelfPicture } from "@/lib/media/shelf-picture";
 import { brandPath, categoryPath } from "@/lib/seo/site";
 import type { Brand, Category, Item } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -38,7 +39,8 @@ export function BrowseSection({ categories: initial, featuredItems, brands }: { 
     };
   }, [initial.length]);
   const name = (x: { name: string; nameAr?: string | null }) => (c.ar ? x.nameAr || x.name : x.name);
-  const tiles = categories.slice(0, 6);
+  // The lift's places: two rows of three on a phone, all of them in one row on a wide screen.
+  const tiles = categories.slice(0, 7);
   const showBrands = brands.length >= 4;
 
   return (
@@ -47,21 +49,22 @@ export function BrowseSection({ categories: initial, featuredItems, brands }: { 
       <SectionHead id="browse-title" title={c.browse.title} lead={c.browse.lead} link={{ href: "/categories", label: c.browse.allCategories }} compact />
 
       {/* «كتالوج مونترا» (design canvas): the categories as light tiles, each
-          its real picture in a white frame and its name; three per row on
-          phones, six on desktop. */}
+          its picture in a white frame and its name; three per row on phones,
+          one row on desktop. */}
       {tiles.length > 0 ? (
-        <ul className="m-0 grid list-none grid-cols-3 gap-2 p-0 sm:gap-3 lg:grid-cols-6 lg:gap-4">
+        <ul className="m-0 grid list-none grid-cols-3 gap-2 p-0 sm:gap-3 lg:grid-cols-7 lg:gap-4 max-lg:[&>*:nth-child(n+7)]:hidden">
           {tiles.map((cat, i) => {
             const label = name(cat);
+            const picture = shelfPicture(cat.image);
             return (
               <li key={cat.id} data-reveal style={{ ["--i" as string]: i }}>
                 <Link
                   href={categoryPath(cat)}
                   className={cn("focus-ring flex h-full flex-col items-center gap-2 rounded-lg bg-card px-1 py-3 text-center shadow-1 lg:gap-3 lg:px-2 lg:py-5", liftClass)}
                 >
-                  <span className={cn("block size-16 overflow-hidden rounded-md lg:size-24", cat.image ? "bg-photo" : "bg-card")}>
-                    {cat.image ? (
-                      <Img src={cat.image} alt={c.ar ? `قطع غيار مصاعد: ${label}` : `Elevator ${label}`} frameClassName="size-full bg-photo" />
+                  <span className={cn("block size-20 overflow-hidden rounded-md lg:size-28", picture ? "bg-photo" : "bg-card")}>
+                    {picture ? (
+                      <Img src={picture} alt={c.ar ? `قطع غيار مصاعد: ${label}` : `Elevator ${label}`} frameClassName="size-full bg-photo" />
                     ) : (
                       <ProductImagePlaceholder className="bg-card" iconClassName="size-6" />
                     )}

@@ -8,6 +8,7 @@ import type { SymptomTree as Tree, TreeEnd, TreeStep } from '@/content/guides/tr
 import type { GuideView } from '@/content/guides/views'
 import { cn } from '@/lib/utils'
 import { guideHref } from '../href'
+import { BuyParts } from '../parts/BuyParts'
 import { StageFrame } from '../stage/StageFrame'
 import { useStage } from '../stage/useStage'
 import { LIFT_ASPECT } from './aspect'
@@ -84,6 +85,7 @@ export function SymptomTree({ tree, view, names }: { tree: Tree; view: GuideView
                     <ArrowLeft className="size-5" aria-hidden />
                   </Link>
                 )}
+                <BuyParts key={end!.id} wants={end!.buy} className="mt-5 border-t border-divider pt-4" />
               </div>
             )}
           </div>

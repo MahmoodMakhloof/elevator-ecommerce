@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import { ELEVATOR_MODEL } from '@/content/guides/lessons/elevator'
 import { partAt, type PlaceKey } from '@/content/guides/places'
+import { PLACE_SHELF } from '@/content/guides/shelves'
 import type { GuideView } from '@/content/guides/views'
 import { cn } from '@/lib/utils'
 import type { PlaceCards } from '../guide-data'
@@ -103,10 +104,15 @@ export function LiftMap({ places, view }: { places: PlaceCards[]; view: GuideVie
         </div>
         {places.map((p) => (
           <section key={p.key} hidden={!!place && place !== p.key} aria-labelledby={`place-${p.key}`} className="mt-3 first-of-type:mt-0">
-            <h3 id={`place-${p.key}`} className="flex flex-wrap items-baseline gap-x-2 font-bold">
-              {p.nameAr}
-              <span className="text-sm font-normal text-muted-foreground">{p.textAr}</span>
-            </h3>
+            <div className="flex items-end justify-between gap-3">
+              <h3 id={`place-${p.key}`} className="flex min-w-0 flex-wrap items-baseline gap-x-2 font-bold">
+                {p.nameAr}
+                <span className="text-sm font-normal text-muted-foreground">{p.textAr}</span>
+              </h3>
+              <Link href={`/categories/${PLACE_SHELF[p.key]}`} aria-label={`قطع غيار ${p.nameAr} في المتجر`} className="focus-ring -my-2 inline-flex min-h-11 shrink-0 items-center rounded text-sm font-semibold text-primary hover:underline">
+                قطع الغيار
+              </Link>
+            </div>
             <ul className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-4">
               {p.parts.map((x, i) => (
                 <li key={x.slug}>

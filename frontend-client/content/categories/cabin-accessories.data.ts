@@ -79,5 +79,5 @@ export const cabinAccessories: CategoryContent = {
     },
   ],
   relatedGuides: ["الأوفرلود", "إرشادات-استخدام-المصعد", "لوحة-الطلبات"],
-  relatedCategories: ["cabins-and-fixtures", "call-stations-and-cops", "push-buttons-and-indicators", "batteries"],
+  relatedCategories: ["cabins-and-fixtures", "car-operating-panels", "push-buttons-and-indicators", "batteries-and-chargers"],
 };

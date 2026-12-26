@@ -78,5 +78,5 @@ export const maintenanceMonthlyCost: CalculatorPageContent = {
     },
   ],
   relatedGuides: ["اشتراطات-الصيانة", "إرشادات-استخدام-المصعد", "المصعد-لا-يتحرك", "فرامل-المصعد"],
-  relatedCategories: ["door-locks-and-cams", "contactors", "control-cards"],
+  relatedCategories: ["door-locks", "contactors", "control-cards"],
 };

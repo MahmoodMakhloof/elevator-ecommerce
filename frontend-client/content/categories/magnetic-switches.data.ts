@@ -79,5 +79,5 @@ export const magneticSwitches: CategoryContent = {
     },
   ],
   relatedGuides: ["حساسات-المصعد", "المصعد-يقف-بين-الأدوار", "كارتة-التشغيل"],
-  relatedCategories: ["limit-switches", "control-cards", "travelling-cables", "safety-components"],
+  relatedCategories: ["limit-switches", "control-cards", "travelling-cables", "buffers-and-pit"],
 };

@@ -79,5 +79,5 @@ export const villaHomeElevator: CalculatorPageContent = {
     },
   ],
   relatedGuides: ["إرشادات-استخدام-المصعد", "أبواب-المصعد"],
-  relatedCategories: ["automatic-doors", "gearless-machines", "call-stations-and-cops"],
+  relatedCategories: ["automatic-doors", "gearless-machines", "car-operating-panels"],
 };

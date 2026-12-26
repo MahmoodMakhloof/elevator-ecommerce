@@ -112,7 +112,6 @@ export const ALLOWLIST = {
   "frontend-client/components/cabin/Cabin3DView.tsx": ["gradient","offgrid","palette"],
   "frontend-client/components/cabin/CabinDepositCard.tsx": ["tinytext"],
   "frontend-client/components/catalog/CatalogBrowser.tsx": ["offgrid","tinytext"],
-  "frontend-client/components/category/CategoriesClient.tsx": ["gradient"],
   "frontend-client/components/how-it-works/FlowDiagram.tsx": ["offgrid"],
   "frontend-client/components/join/DemoFrame.tsx": ["offgrid","tinytext"],
   "frontend-client/components/join/FactoryDemo.tsx": ["offgrid","tinytext"],

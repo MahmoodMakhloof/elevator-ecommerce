@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { ChevronDown, Eye } from 'lucide-react'
 import type { LessonFault } from '@/content/guides/lesson-types'
 import { cn } from '@/lib/utils'
+import { BuyParts } from '../parts/BuyParts'
 import type { Stage } from '../stage/useStage'
 
 const ROWS = [
@@ -12,7 +13,7 @@ const ROWS = [
   ['fixAr', 'ماذا تفعل؟'],
 ] as const
 
-/** A fault as a chain of reasons. Opening one shows it happening on the model. */
+/** A fault as a chain of reasons, then the parts that mend it. Opening one shows it happening on the model. */
 export function Faults({ faults, stage }: { faults: LessonFault[]; stage: Stage }) {
   const [open, setOpen] = useState<number | null>(null)
   return (
@@ -52,6 +53,7 @@ export function Faults({ faults, stage }: { faults: LessonFault[]; stage: Stage 
                     {f.show.clip ? 'أعد مشاهدة ما يحدث' : 'أظهر الجزء على المجسم'}
                   </button>
                 )}
+                <BuyParts wants={f.buy} className="mt-5 border-t border-divider pt-4" />
               </div>
             </li>
           )

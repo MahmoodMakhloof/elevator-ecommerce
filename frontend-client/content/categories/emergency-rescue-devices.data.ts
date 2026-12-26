@@ -72,5 +72,5 @@ export const emergencyRescueDevices: CategoryContent = {
     },
   ],
   relatedGuides: ["إرشادات-استخدام-المصعد", "المصعد-يقف-بين-الأدوار", "فرامل-المصعد"],
-  relatedCategories: ["batteries", "transformers-and-chargers", "control-panels", "control-cards"],
+  relatedCategories: ["batteries-and-chargers", "transformers-and-bridges", "control-panels", "control-cards"],
 };

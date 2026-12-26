@@ -73,5 +73,5 @@ export const circuitBreakers: CategoryContent = {
     },
   ],
   relatedGuides: ["قاطع-التيار", "الفاز-سيكونز", "الأوفرلود", "دوائر-الجهد"],
-  relatedCategories: ["contactors", "overload-relays", "transformers-and-chargers", "control-panels"],
+  relatedCategories: ["contactors", "overload-relays", "transformers-and-bridges", "control-panels"],
 };
