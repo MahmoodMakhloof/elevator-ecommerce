@@ -1,7 +1,7 @@
 import { withYear } from "@/content/categories/types";
 import { LIFT_PERSONS, type LiftCapacity, type LiftRange } from "./price";
 import { TABLE_FLOORS, type PriceRow } from "./price-table";
-import { arFloors } from "./words";
+import { arFloors, arPeople } from "./words";
 import { calculatorPage } from "@/content/calculator/calculator-page.data";
 import type { CalculatorPageContent } from "@/content/calculator/types";
 
@@ -87,12 +87,13 @@ export function priceHeadline(content: CalculatorPageContent, rows: PriceRow[], 
 
   const here = rows.filter((r) => r.floors === preset.floors);
   const from = least(here);
-  const usual = at(preset.floors, "450");
+  // Six people, or the page's own cabin where the building is too tall for theirs.
+  const usual = at(preset.floors, "450") ?? at(preset.floors, preset.capacity);
   if (!from || !usual) return written;
   return fits(
     // «12 دور», as it is typed.
     `تكلفة تركيب أسانسير ${arFloors(preset.floors).replace("دورًا", "دور")} ${year}: من ${arThousands(from.low)} جنيه`,
-    `سعر أسانسير ${arFloors(preset.floors)} لستة أفراد ${span(usual)} بالتوريد والتركيب. جدول حسب الحمولة والفئة، وحاسبة تعطيك سعر عمارتك في دقيقة دون رقم هاتف.`,
+    `سعر أسانسير ${arFloors(preset.floors)} ${usual.capacity === "450" ? "لستة أفراد" : `لعدد ${arPeople(usual.capacity)}`} ${span(usual)} بالتوريد والتركيب. جدول حسب الحمولة والفئة، وحاسبة تعطيك سعر عمارتك في دقيقة دون رقم هاتف.`,
     content,
   );
 }

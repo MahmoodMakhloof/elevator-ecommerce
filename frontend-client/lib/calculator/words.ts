@@ -32,7 +32,7 @@ export function arFloors(n: number): string {
   return n <= 10 ? `${n} أدوار` : `${n} دورًا`;
 }
 /** The counted word alone, beside a number shown large. */
-export const floorsWord = (n: number) => (n === 1 || n > 10 ? "دور" : n === 2 ? "دورين" : "أدوار");
+export const floorsWord = (n: number) => (n >= 3 && n <= 10 ? "أدوار" : "دور");
 export const stopsAr = (n: number) => (n === 2 ? "وقفتان" : n <= 10 ? `${n} وقفات` : `${n} وقفة`);
 export const flatsAr = (n: number) => (n === 1 ? "شقة واحدة" : n === 2 ? "شقتين" : n <= 10 ? `${n} شقق` : `${n} شقة`);
 /** «4 أفراد», «13 فردًا»: the word people search with. */

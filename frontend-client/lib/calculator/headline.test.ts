@@ -29,6 +29,14 @@ describe("priceHeadline", () => {
     expect(of("12-floors-building").title).toBe("تكلفة تركيب أسانسير 12 دور 2026: من 570 ألف جنيه | مونترا");
   });
 
+  it("a building too tall for six people speaks of its own cabin", () => {
+    const content = scenario("12-floors-building");
+    const tall = card([12]).filter((r) => r.capacity !== "320" && r.capacity !== "450");
+    const { title, description } = priceHeadline(content, tall, 2026);
+    expect(title).toBe("تكلفة تركيب أسانسير 12 دور 2026: من 654 ألف جنيه | مونترا");
+    expect(description).toContain("سعر أسانسير 12 دورًا لعدد 8 أفراد من 714 إلى 785 ألف جنيه");
+  });
+
   it("the calculator says the least of all, and the usual building", () => {
     const { title, description } = of(calculatorPage.slug);
     expect(title).toBe("تكلفة تركيب أسانسير 2026: من 290 ألف جنيه + حاسبة | مونترا");
