@@ -7,6 +7,7 @@
  */
 
 import axios from "axios";
+import { trackLead, type LeadType } from "@/lib/analytics/track";
 import type { DealView, TrustView } from "./contracts";
 
 const API_URL =
@@ -574,16 +575,23 @@ export interface ProviderOwnReview {
 }
 export type ReportReason = "SPAM" | "MISLEADING" | "ABUSIVE" | "FRAUD" | "NO_RESPONSE" | "PROHIBITED" | "OTHER";
 
+/** Counted once the server took it. */
+const lead = async <T,>(type: LeadType, sent: Promise<T>): Promise<T> => {
+  const res = await sent;
+  trackLead(type);
+  return res;
+};
+
 export const servicesApi = {
   categories: (countryCode?: string) => data<ServiceCategory[]>(http.get("/service-categories", { params: countryCode ? { countryCode } : {} })),
   // directory
   directory: (q: Record<string, string | number | undefined>) => data<Paged<ProviderCard>>(http.get("/providers", { params: q })),
   provider: (id: string) => data<ProviderProfile>(http.get(`/providers/${id}`)),
-  contactProvider: (id: string) => data<Contact>(http.post(`/providers/${id}/contact`)),
+  contactProvider: (id: string) => lead("contact", data<Contact>(http.post(`/providers/${id}/contact`))),
   rateProvider: (id: string, body: { rating: number; comment?: string }) => data<{ counted: boolean }>(http.post(`/providers/${id}/review`, body)),
   reviews: (id: string, page = 1) => data<Paged<Review>>(http.get(`/providers/${id}/reviews`, { params: { page, limit: 20 } })),
   // jobs (customer)
-  createJob: (body: CreateJobInput) => data<JobDetail & { providersNotified: number }>(http.post("/service-jobs", body)),
+  createJob: (body: CreateJobInput) => lead("technician", data<JobDetail & { providersNotified: number }>(http.post("/service-jobs", body))),
   myJobs: (page = 1) => data<Paged<JobSummary>>(http.get("/service-jobs", { params: { page, limit: 20 } })),
   myJob: (id: string) => data<JobDetail>(http.get(`/service-jobs/${id}`)),
   // INSTANT dispatch (customer)

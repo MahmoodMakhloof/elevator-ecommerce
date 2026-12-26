@@ -196,7 +196,8 @@ Push taps are routed by `apps/*/src/lib/notificationRoutes.ts` from the backend'
 
 Import only from `'@montra/core'` (never deep paths). Highlights:
 
-- **Config**: `config.apiUrl`, `config.webUrl`, `config.traderWebUrl`, `config.supportWhatsapp` (E.164 digits or null).
+- **Config**: `config.apiUrl`, `config.webUrl`, `config.traderWebUrl`. Montra's WhatsApp number is `useSupportWhatsapp()`: the admin's
+  setting for the website, null while there is none (hide the entry then).
 - **API**: `marketApi.createRequest(...)`, `marketApi.traderInbox({ tab: 'new' })`, `marketApi.categories()` (cached), `geoApi.countries(true)`… Each module
   exports typed functions and its types. Add new endpoints only to the API file you own, using `http.get/post/put/patch/delete`
   and `upload` from `./http`, with types mirroring the backend (read the controller + DTO in `backend/src`).

@@ -4,7 +4,7 @@
  */
 
 import * as WebBrowser from 'expo-web-browser';
-import { config, getT, toast } from '@montra/core';
+import { config, getT, toast, useSupportWhatsapp } from '@montra/core';
 import { openWhatsApp } from '../market/contactLinks';
 
 export async function openWebPage(path: string): Promise<void> {
@@ -15,12 +15,12 @@ export async function openWebPage(path: string): Promise<void> {
   }
 }
 
-/** Support WhatsApp number (E.164 digits) from EXPO_PUBLIC_SUPPORT_WHATSAPP, or null: the help entry is then hidden. */
-export function supportWhatsapp(): string | null {
-  return config.supportWhatsapp;
-}
-
-export function openSupport(): void {
-  const digits = supportWhatsapp();
-  if (digits) void openWhatsApp(`https://wa.me/${digits}`, getT()('account.helpMessage'));
+/**
+ * Writes to Montra on WhatsApp, at the number the admin set for the website: the given first message, else «أحتاج
+ * مساعدة». Null while there is no number: the entry is then hidden.
+ */
+export function useSupportChat(): ((message?: string) => void) | null {
+  const digits = useSupportWhatsapp();
+  if (!digits) return null;
+  return (message) => void openWhatsApp(`https://wa.me/${digits}`, message ?? getT()('account.helpMessage'));
 }

@@ -175,6 +175,7 @@ export { captureAppAttribution, appAttributionPayload, parseAppFirstTouch, type 
 export { useApi, type UseApiResult, type UseApiOptions } from './hooks/useApi';
 export { usePolling } from './hooks/usePolling';
 export { useMarketMode, useMarketCopy } from './hooks/useMarketMode';
+export { useSupportWhatsapp } from './hooks/useSiteConfig';
 export { usePagedList, type PagedList, type PagedListOptions } from './hooks/usePagedList';
 export {
   useServerPagedList,

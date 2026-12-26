@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { offerRequestHref } from "@/lib/services/offer-request";
 import { Camera, ChevronDown, Loader2, Minus, Plus, X } from "lucide-react";
@@ -12,6 +12,8 @@ import { Sheet } from "@/components/v2/Sheet";
 import { useV2 } from "@/lib/i18n/v2";
 import { cn } from "@/lib/utils";
 import { ContactHint } from "./ContactHint";
+import { CONVERSION_EVENTS } from "@/lib/analytics/config";
+import { trackEvent } from "@/lib/analytics/track";
 import { apiClient } from "@/lib/api/client";
 import { assetUrl } from "@/lib/used/asset";
 import { compressImage } from "@/lib/market/compress";
@@ -25,11 +27,13 @@ import { QuoteLinesEditor, type DraftLine } from "./QuoteLinesEditor";
 import { MarketFilePicker } from "./MarketFiles";
 import { MAX_REQUEST_FILES, type MarketFileRef } from "@/lib/market/types";
 import { buildRequestLines, validTitle } from "@/lib/market/request-lines";
-import { readItemPrefill } from "@/lib/market/item-request";
+import { readItemPrefill, type ItemPrefill } from "@/lib/market/item-request";
 import { readFaultPrefill } from "@/lib/fault-codes/request";
 import { trimmedSrc } from "@/lib/media/trimmed";
 import { useV11 } from "@/lib/i18n/v11";
 import { CatalogCard } from "./CatalogCard";
+import { LineControls } from "./LineControls";
+import { WhatsAppAsk } from "./WhatsAppAsk";
 import { WaitlistCard } from "@/components/pilot/WaitlistCard";
 import { pilotRefusal } from "@/lib/pilot";
 
@@ -85,10 +89,31 @@ const EMPTY: Draft = {
 };
 
 /**
+ * A store item's link: its identity is locked (v11 decision 4). The name and photo are shown as a catalog card (not an
+ * editable title, not the customer's gallery); the server takes them from the catalog by storeItemId.
+ */
+const linkedDraft = (pre: ItemPrefill): Draft => ({
+  ...EMPTY,
+  storeItemId: pre.storeItemId,
+  catalogName: pre.title,
+  catalogImage: pre.photo,
+  title: pre.title,
+  categoryId: pre.categoryId,
+  quantity: pre.quantity,
+});
+
+/** The store item this address asks for, if it names one. */
+const linkedPrefill = (q: URLSearchParams | null): ItemPrefill | null => {
+  const pre = q?.get("from") === "item" ? readItemPrefill(new URLSearchParams(q)) : null;
+  return pre?.storeItemId ? pre : null;
+};
+
+/**
  * "Ask for any part": photos, a voice note or a few words, and where it is
  * delivered. Interested traders in that country are notified and answer with
- * prices. Sign-in (WhatsApp code) is asked only at submit, and the draft
- * survives it.
+ * prices. From a product, that product comes first and is enough to send.
+ * Sign-in (WhatsApp code) is asked only at submit; the draft survives it and
+ * the request then goes out by itself.
  */
 export function PartRequestForm({ compact = false, sticky = false }: { compact?: boolean; sticky?: boolean }) {
   const { name } = useMarket();
@@ -98,13 +123,25 @@ export function PartRequestForm({ compact = false, sticky = false }: { compact?:
   const [active, setActive] = useState(0);
   const router = useRouter();
   const user = useAuthStore((s) => s.user);
-  const [d, setD] = useState<Draft>(EMPTY);
+  // From the first paint: a visitor who chose a product never sees «صوّر القطعة» before it.
+  const search = useSearchParams();
+  const [d, setD] = useState<Draft>(() => {
+    const pre = linkedPrefill(search);
+    return pre ? linkedDraft(pre) : EMPTY;
+  });
   const [place, setPlace] = useState<PlaceValue>({ countryCode: "", regionId: "", city: "" });
   const [voice, setVoice] = useState<Blob | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [uploading, setUploading] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [needLogin, setNeedLogin] = useState(false);
+  /** «أرسل» was pressed before signing in: the request goes out by itself after it, as in the app. */
+  const sendAfterSignIn = useRef(false);
+  const askSignIn = (toSend = false) => {
+    sendAfterSignIn.current = toSend;
+    if (toSend) trackEvent(CONVERSION_EVENTS.requestSignIn, { lead_type: "part" });
+    setNeedLogin(true);
+  };
   const fileInput = useRef<HTMLInputElement>(null);
   const cameraInput = useRef<HTMLInputElement>(null);
 
@@ -132,19 +169,9 @@ export function PartRequestForm({ compact = false, sticky = false }: { compact?:
       if (fault) {
         setD({ ...EMPTY, title: fault.title, brand: fault.brand, categoryId: fault.categoryId, description: fault.description });
       } else if (pre && q.get("from") === "item" && pre.storeItemId) {
-        // v11 decision 4: the catalog identity is locked. The name and photo are
-        // shown as a catalog card (not an editable title, not the customer's
-        // gallery); the server takes them from the catalog by storeItemId.
         const storeItemId = pre.storeItemId;
-        setD({
-          ...EMPTY,
-          storeItemId,
-          catalogName: pre.title,
-          catalogImage: pre.photo,
-          title: pre.title,
-          categoryId: pre.categoryId,
-          quantity: pre.quantity,
-        });
+        setD(linkedDraft(pre));
+        trackEvent(CONVERSION_EVENTS.requestStart, { lead_type: "part", item_id: storeItemId });
         apiClient
           .getItem(storeItemId)
           .then((it: { id?: string; name?: string; nameAr?: string | null; images?: string[] | null; category?: { id: string } | null }) => {
@@ -201,7 +228,7 @@ export function PartRequestForm({ compact = false, sticky = false }: { compact?:
   const addFiles = async (files: FileList | null) => {
     if (!files?.length) return;
     if (!user) {
-      setNeedLogin(true);
+      askSignIn();
       return;
     }
     const room = MAX_IMAGES - d.images.length;
@@ -236,9 +263,9 @@ export function PartRequestForm({ compact = false, sticky = false }: { compact?:
 
   const [outOfArea, setOutOfArea] = useState<{ message?: string } | null>(null);
 
-  const submit = async () => {
-    if (!user) {
-      setNeedLogin(true);
+  const submit = async (signedIn = !!user) => {
+    if (!signedIn) {
+      askSignIn(true);
       return;
     }
     setSubmitting(true);
@@ -350,156 +377,163 @@ export function PartRequestForm({ compact = false, sticky = false }: { compact?:
         if (canSubmit && !submitting) void submit();
       }}
     >
-      {/* Photo hero (T-Request): the fastest way to say what you need. */}
-      <div className="relative flex h-[250px] items-center justify-center overflow-hidden rounded-xl bg-ink-2 text-white">
-        {cover ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={cover} alt={c.market.photos} className="v2-fade size-full object-contain" />
-        ) : (
-          <>
-            <span aria-hidden className="absolute inset-4 rounded-md border-2 border-dashed border-white/35" />
-            <div className="relative flex flex-col items-center gap-3 px-6 pb-16 text-center">
-              <Camera aria-hidden className="size-9 text-on-ink-muted" strokeWidth={1.5} />
-              <span className="text-[15px] font-semibold">{c.market.photoHint}</span>
-              <span className="text-[13px] text-on-ink-muted">{c.market.photoHintSub}</span>
-            </div>
-          </>
-        )}
-        <div className="absolute inset-x-5 bottom-5 flex items-center gap-2 overflow-x-auto">
-          {d.images.map((src, i) => (
-            <span key={src} className="relative shrink-0">
-              <button
-                type="button"
-                onClick={() => setActive(i)}
-                aria-label={`${c.market.photos} ${i + 1}`}
-                aria-pressed={i === active}
-                className={cn("focus-ring block size-14 overflow-hidden rounded-sm bg-ink-3", i === active && "ring-2 ring-signal")}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                {previewOf(src) ? <img src={src.startsWith("/") ? trimmedSrc(previewOf(src)!) : previewOf(src)} alt="" className="size-full object-cover" /> : <Camera aria-hidden className="m-auto size-5 text-on-ink-muted" />}
-              </button>
-              <button
-                type="button"
-                aria-label={c.market.removePhoto}
-                onClick={() => {
-                  set("images", d.images.filter((x) => x !== src));
-                  setActive(0);
-                }}
-                className="focus-ring absolute -end-1.5 -top-1.5 grid size-6 place-items-center rounded-full bg-card text-foreground shadow-2 after:absolute after:-inset-2.5"
-              >
-                <X aria-hidden className="size-3.5" strokeWidth={2} />
-              </button>
-            </span>
-          ))}
-          {uploading > 0 && (
-            <span role="status" aria-label={c.market.uploadingPhoto} className="grid size-14 shrink-0 place-items-center rounded-sm bg-ink-3">
-              <Loader2 aria-hidden className="size-5 animate-spin" />
-            </span>
-          )}
-          {d.images.length < MAX_IMAGES && (
-            <>
-              <button
-                type="button"
-                onClick={() => cameraInput.current?.click()}
-                aria-label={c.market.camera}
-                className="focus-ring press grid size-14 shrink-0 place-items-center rounded-sm border-[1.5px] border-white/70 bg-white/10 text-white"
-              >
-                <Camera aria-hidden className="size-6" strokeWidth={1.75} />
-              </button>
-              <button
-                type="button"
-                onClick={() => fileInput.current?.click()}
-                aria-label={c.market.addPhoto}
-                className="focus-ring press grid size-14 shrink-0 place-items-center rounded-sm border-[1.5px] border-dashed border-on-ink-faint text-white"
-              >
-                <Plus aria-hidden className="size-6" strokeWidth={1.75} />
-              </button>
-            </>
-          )}
-        </div>
-        <input ref={cameraInput} type="file" accept="image/*" capture="environment" hidden onChange={(e) => void addFiles(e.target.files)} />
-        <input ref={fileInput} type="file" accept="image/*" multiple hidden onChange={(e) => void addFiles(e.target.files)} />
-      </div>
-
-      <VoiceNoteRecorder value={voice} onChange={setVoice} />
-
       {linked ? (
-        <div className="flex flex-col gap-3 rounded-lg bg-card p-4 shadow-1" data-testid="catalog-card">
-          <CatalogCard
-            name={d.catalogName || d.title}
-            image={d.catalogImage}
-            action={
-              <button
-                type="button"
-                onClick={unlink}
-                aria-label={v11.batch.removeLine(d.catalogName || d.title)}
-                className="focus-ring -me-2 -mt-2 inline-flex h-11 shrink-0 items-center rounded-md px-3 text-[13px] font-semibold text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
-              >
-                {v11.batch.remove}
-              </button>
-            }
-          />
-          <p className="m-0 text-[13px] text-muted-foreground">{v11.batch.lockedHint}</p>
-          <label htmlFor="pr-note" className={label}>
-            {v11.batch.note}
-            <Textarea
-              id="pr-note"
-              rows={2}
-              maxLength={1000}
-              placeholder={v11.batch.notePh}
-              value={d.customerNote}
-              onChange={(e) => set("customerNote", e.target.value)}
+        // The part is chosen already: it comes first, and it is enough. Photos, a voice note and the rest only add to it.
+        <>
+          <section className="flex flex-col gap-4 rounded-lg bg-card p-4 shadow-1" data-testid="catalog-card">
+            <CatalogCard
+              name={d.catalogName || d.title}
+              image={d.catalogImage}
+              action={
+                <button
+                  type="button"
+                  onClick={unlink}
+                  className="focus-ring -me-2 -mt-2 inline-flex h-11 shrink-0 items-center rounded-md px-3 text-[13px] font-semibold text-muted-foreground hover:bg-muted hover:text-foreground"
+                >
+                  {v11.batch.change}
+                </button>
+              }
+            />
+            <LineControls
+              id="pr"
+              condition={d.acceptUsed ? "ANY" : "NEW"}
+              quantity={d.quantity}
+              note={d.customerNote}
+              images={d.images}
+              previews={previews}
+              uploading={uploading > 0}
+              maxPhotos={MAX_IMAGES}
+              maxQuantity={10000}
+              onCondition={(condition) => set("acceptUsed", condition === "ANY")}
+              onQuantity={(quantity) => set("quantity", quantity)}
+              onNote={(note) => set("customerNote", note)}
+              onAddPhotos={(files) => void addFiles(files)}
+              onRemovePhoto={(url) => set("images", d.images.filter((x) => x !== url))}
+            />
+          </section>
+          <VoiceNoteRecorder value={voice} onChange={setVoice} />
+        </>
+      ) : (
+        <>
+          {/* Photo hero (T-Request): the fastest way to say what you need. */}
+          <div className="relative flex h-[250px] items-center justify-center overflow-hidden rounded-xl bg-ink-2 text-white">
+            {cover ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={cover} alt={c.market.photos} className="v2-fade size-full object-contain" />
+            ) : (
+              <>
+                <span aria-hidden className="absolute inset-4 rounded-md border-2 border-dashed border-white/35" />
+                <div className="relative flex flex-col items-center gap-3 px-6 pb-16 text-center">
+                  <Camera aria-hidden className="size-9 text-on-ink-muted" strokeWidth={1.5} />
+                  <span className="text-[15px] font-semibold">{c.market.photoHint}</span>
+                  <span className="text-[13px] text-on-ink-muted">{c.market.photoHintSub}</span>
+                </div>
+              </>
+            )}
+            <div className="absolute inset-x-5 bottom-5 flex items-center gap-2 overflow-x-auto">
+              {d.images.map((src, i) => (
+                <span key={src} className="relative shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setActive(i)}
+                    aria-label={`${c.market.photos} ${i + 1}`}
+                    aria-pressed={i === active}
+                    className={cn("focus-ring block size-14 overflow-hidden rounded-sm bg-ink-3", i === active && "ring-2 ring-signal")}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    {previewOf(src) ? <img src={src.startsWith("/") ? trimmedSrc(previewOf(src)!) : previewOf(src)} alt="" className="size-full object-cover" /> : <Camera aria-hidden className="m-auto size-5 text-on-ink-muted" />}
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={c.market.removePhoto}
+                    onClick={() => {
+                      set("images", d.images.filter((x) => x !== src));
+                      setActive(0);
+                    }}
+                    className="focus-ring absolute -end-1.5 -top-1.5 grid size-6 place-items-center rounded-full bg-card text-foreground shadow-2 after:absolute after:-inset-2.5"
+                  >
+                    <X aria-hidden className="size-3.5" strokeWidth={2} />
+                  </button>
+                </span>
+              ))}
+              {uploading > 0 && (
+                <span role="status" aria-label={c.market.uploadingPhoto} className="grid size-14 shrink-0 place-items-center rounded-sm bg-ink-3">
+                  <Loader2 aria-hidden className="size-5 animate-spin" />
+                </span>
+              )}
+              {d.images.length < MAX_IMAGES && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => cameraInput.current?.click()}
+                    aria-label={c.market.camera}
+                    className="focus-ring press grid size-14 shrink-0 place-items-center rounded-sm border-[1.5px] border-white/70 bg-white/10 text-white"
+                  >
+                    <Camera aria-hidden className="size-6" strokeWidth={1.75} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => fileInput.current?.click()}
+                    aria-label={c.market.addPhoto}
+                    className="focus-ring press grid size-14 shrink-0 place-items-center rounded-sm border-[1.5px] border-dashed border-on-ink-faint text-white"
+                  >
+                    <Plus aria-hidden className="size-6" strokeWidth={1.75} />
+                  </button>
+                </>
+              )}
+            </div>
+            <input ref={cameraInput} type="file" accept="image/*" capture="environment" hidden onChange={(e) => void addFiles(e.target.files)} />
+            <input ref={fileInput} type="file" accept="image/*" multiple hidden onChange={(e) => void addFiles(e.target.files)} />
+          </div>
+
+          <VoiceNoteRecorder value={voice} onChange={setVoice} />
+
+          <label htmlFor="pr-title" className={label}>
+            <span>
+              {c.market.partName}{" "}
+              <span className="font-normal text-muted-foreground">{hasMedia ? c.market.partNameOptional : ""}</span>
+            </span>
+            <Input
+              id="pr-title"
+              maxLength={200}
+              placeholder={c.market.partPlaceholder}
+              value={d.title}
+              onChange={(e) => set("title", e.target.value)}
               className="font-normal"
             />
-            <ContactHint text={d.customerNote} side="customer" />
           </label>
-        </div>
-      ) : (
-      <label htmlFor="pr-title" className={label}>
-        <span>
-          {c.market.partName}{" "}
-          <span className="font-normal text-muted-foreground">{hasMedia ? c.market.partNameOptional : ""}</span>
-        </span>
-        <Input
-          id="pr-title"
-          maxLength={200}
-          placeholder={c.market.partPlaceholder}
-          value={d.title}
-          onChange={(e) => set("title", e.target.value)}
-          className="font-normal"
-        />
-      </label>
-      )}
 
-      <div className="flex flex-wrap gap-2">
-        <span role="radiogroup" aria-label={c.market.acceptUsed} className="contents">
-          {chip(!d.acceptUsed, c.market.newOnly, () => set("acceptUsed", false), "radio")}
-          {chip(d.acceptUsed, c.market.acceptUsed, () => set("acceptUsed", true), "radio")}
-        </span>
-        <span className="flex h-11 items-center rounded-md border-[1.5px] border-border-strong bg-card text-[13px] font-semibold">
-          <button
-            type="button"
-            aria-label={c.market.less}
-            disabled={d.quantity <= 1}
-            onClick={() => set("quantity", Math.max(1, d.quantity - 1))}
-            className="focus-ring grid h-full w-11 place-items-center rounded-md disabled:opacity-40"
-          >
-            <Minus aria-hidden className="size-4" strokeWidth={2} />
-          </button>
-          <span aria-live="polite" className="px-1 tabular">
-            {c.market.quantity(d.quantity)}
-          </span>
-          <button
-            type="button"
-            aria-label={c.market.more}
-            disabled={d.quantity >= 10000}
-            onClick={() => set("quantity", Math.min(10000, d.quantity + 1))}
-            className="focus-ring grid h-full w-11 place-items-center rounded-md disabled:opacity-40"
-          >
-            <Plus aria-hidden className="size-4" strokeWidth={2} />
-          </button>
-        </span>
-      </div>
+          <div className="flex flex-wrap gap-2">
+            <span role="radiogroup" aria-label={c.market.acceptUsed} className="contents">
+              {chip(!d.acceptUsed, c.market.newOnly, () => set("acceptUsed", false), "radio")}
+              {chip(d.acceptUsed, c.market.acceptUsed, () => set("acceptUsed", true), "radio")}
+            </span>
+            <span className="flex h-11 items-center rounded-md border-[1.5px] border-border-strong bg-card text-[13px] font-semibold">
+              <button
+                type="button"
+                aria-label={c.market.less}
+                disabled={d.quantity <= 1}
+                onClick={() => set("quantity", Math.max(1, d.quantity - 1))}
+                className="focus-ring grid h-full w-11 place-items-center rounded-md disabled:opacity-40"
+              >
+                <Minus aria-hidden className="size-4" strokeWidth={2} />
+              </button>
+              <span aria-live="polite" className="px-1 tabular">
+                {c.market.quantity(d.quantity)}
+              </span>
+              <button
+                type="button"
+                aria-label={c.market.more}
+                disabled={d.quantity >= 10000}
+                onClick={() => set("quantity", Math.min(10000, d.quantity + 1))}
+                className="focus-ring grid h-full w-11 place-items-center rounded-md disabled:opacity-40"
+              >
+                <Plus aria-hidden className="size-4" strokeWidth={2} />
+              </button>
+            </span>
+          </div>
+        </>
+      )}
       {d.acceptUsed && (
         <p className="m-0 text-[13px] text-muted-foreground">
           {c.form.usedHint}
@@ -599,7 +633,7 @@ export function PartRequestForm({ compact = false, sticky = false }: { compact?:
                 max={MAX_REQUEST_FILES}
                 onNeedLogin={() => {
                   if (user) return false;
-                  setNeedLogin(true);
+                  askSignIn();
                   return true;
                 }}
               />
@@ -630,6 +664,8 @@ export function PartRequestForm({ compact = false, sticky = false }: { compact?:
           </p>
         ) : null}
         <p className="m-0 text-center text-[13px] text-muted-foreground">{isPro ? c.market.proLine : c.market.freeLine}</p>
+        {/* A guest who would rather write than sign in: the same request, ready in WhatsApp. */}
+        {user ? null : <WhatsAppAsk look="button" parts={[{ name: d.catalogName || d.title, quantity: d.quantity, itemId: linked ? d.storeItemId : undefined }]} />}
       </div>
     </form>
 
@@ -640,7 +676,11 @@ export function PartRequestForm({ compact = false, sticky = false }: { compact?:
           embedded
           onSuccess={() => {
             setNeedLogin(false);
-            toast.success(c.market.signedIn);
+            // What they came to do is to send it: no second press.
+            if (sendAfterSignIn.current) {
+              sendAfterSignIn.current = false;
+              void submit(true);
+            } else toast.success(c.market.signedIn);
           }}
         />
       </Sheet>

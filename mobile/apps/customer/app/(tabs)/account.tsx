@@ -33,7 +33,7 @@ import {
   useSession,
   type IconName,
 } from '@montra/core';
-import { openSupport, openWebPage, supportWhatsapp } from '../../src/features/account/links';
+import { openWebPage, useSupportChat } from '../../src/features/account/links';
 import { usePendingAnswers } from '../../src/features/answers/pending';
 import { CountBadge } from '../../src/features/answers/CountBadge';
 import { GuestCard } from '../../src/features/account/GuestCard';
@@ -76,6 +76,7 @@ function Section({ title, rows }: { title: string; rows: Row[] }) {
 }
 
 export default function TabsAccountScreen() {
+  const chat = useSupportChat();
   const { t, locale } = useI18n();
   const signedIn = useSession((st) => st.status === 'signedIn');
   const user = useSession((st) => st.user);
@@ -148,7 +149,7 @@ export default function TabsAccountScreen() {
   const help: Row[] = [
     // Support tickets (same as the web /support); guests are asked to sign in there.
     { key: 'tickets', icon: 'chatbubbles-outline', title: t('account.support.title'), subtitle: t('account.support.menuHint'), onPress: () => router.push('/support') },
-    ...(supportWhatsapp() ? [{ key: 'help', icon: 'logo-whatsapp' as IconName, title: t('account.menu.help'), onPress: openSupport }] : []),
+    ...(chat ? [{ key: 'help', icon: 'logo-whatsapp' as IconName, title: t('account.menu.help'), onPress: () => chat() }] : []),
     { key: 'info', icon: 'book-outline', title: t('account.menu.info'), subtitle: t('account.menu.infoHint'), onPress: () => setInfoOpen(true) },
   ];
 

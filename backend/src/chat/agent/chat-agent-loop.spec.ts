@@ -93,7 +93,7 @@ describe('ChatService — account agent loop', () => {
 
 /** Found on the live assistant, 2026-12-24: a Chinese word in the reply, and products with prices that do not exist. */
 describe('ChatService — the answer is checked before it is sent', () => {
-  const tools = { searchParts: jest.fn(), partsNamed: jest.fn(), getPartDetails: jest.fn(), listCategories: jest.fn(), addToCart: jest.fn() } as any;
+  const tools = { searchParts: jest.fn(), partsNamed: jest.fn(), partAt: jest.fn(), getPartDetails: jest.fn(), listCategories: jest.fn(), addToCart: jest.fn() } as any;
   const llm = { generate: jest.fn() } as any;
   const persistence = { recordTurn: jest.fn(), loadHistory: jest.fn() };
   const part = { itemId: 'i1', name: 'Door lock', nameAr: 'كالون باب', price: 350, inStock: true, image: null, category: null };
@@ -255,6 +255,41 @@ describe('ChatService — the answer is checked before it is sent', () => {
       expect((await ask('الشحن بكام')).parts).toEqual([]);
       expect(tools.partsNamed).not.toHaveBeenCalled();
       expect(call(0).system).not.toContain('نتيجة البحث عن');
+    });
+  });
+
+  describe('a customer sent by a product’s own page', () => {
+    const message = 'السلام عليكم، أريد سعر: كالون باب\nالكمية: 3\nhttps://montralift.com/items/i1';
+
+    it('is answered about that product: no search, no question about which one, and its card under the reply', async () => {
+      tools.partAt.mockResolvedValue({ ...part, price: 0, inStock: false });
+      llm.generate.mockResolvedValue({ text: 'موجود في الكتالوج، وسعره بعرض سعر من التجار. أبعت لك طلب عروض؟ والتسليم في أنهي محافظة؟' });
+      const res = await ask(message, { channel: 'whatsapp' });
+      expect(tools.partAt).toHaveBeenCalledWith('i1');
+      expect(tools.partsNamed).not.toHaveBeenCalled();
+      expect(llm.generate).toHaveBeenCalledTimes(1);
+      expect(call(0).system).toContain('القطعة اللي العميل اختارها من الموقع');
+      expect(call(0).system).toContain('"itemId":"i1"');
+      expect(call(0).system).toContain('والكمية 3');
+      expect(call(0).system).toContain('بعرض سعر من التجار');
+      expect(res.parts.map((p) => p.itemId)).toEqual(['i1']);
+    });
+
+    it('its price may be quoted, and one that is not its own never is', async () => {
+      tools.partAt.mockResolvedValue(part);
+      llm.generate.mockResolvedValue({ text: 'كالون باب بـ 350 ج.م.' });
+      expect((await ask(message)).reply).toBe('كالون باب بـ 350 ج.م.');
+      llm.generate.mockResolvedValue({ text: 'كالون باب بـ 990 ج.م.' });
+      expect((await ask(message)).reply).toBe(PRICE_UNSURE_REPLY.ar.found);
+    });
+
+    it('a link that is no product of ours changes nothing', async () => {
+      tools.partAt.mockResolvedValue(null);
+      llm.generate.mockResolvedValue({ text: 'قولي اسم القطعة وأدورلك عليها.' });
+      const res = await ask(message);
+      expect(res.reply).toBe('قولي اسم القطعة وأدورلك عليها.');
+      expect(res.parts).toEqual([]);
+      expect(call(0).system).not.toContain('القطعة اللي العميل اختارها');
     });
   });
 

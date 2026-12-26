@@ -6,7 +6,8 @@ import { BreadcrumbJsonLd } from "@/components/seo/BreadcrumbJsonLd";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { withYear } from "@/content/categories/types";
 import { pricesHub } from "@/content/pages/prices-hub.data";
-import { fetchAllCategories, fetchAllItems } from "@/lib/catalog/server";
+import { choiceName, choicePath, choicePhrase, type Choice } from "@/lib/catalog/choices";
+import { fetchAllCategories, fetchAllItems, fetchShelves } from "@/lib/catalog/server";
 import { SITE_URL, productPath } from "@/lib/seo/site";
 import type { Category, Item } from "@/lib/types";
 import { arProducts } from "@/lib/i18n/plural";
@@ -64,14 +65,33 @@ function groupByCategory(categories: Category[], items: Item[]): Group[] {
     .filter((g) => g.rows.length > 0);
 }
 
+const MOST_LINKS = 10;
+/**
+ * The pages a price is asked for within a group, by origin, maker and size: its shelves in turn, each starting with what
+ * people search for in words of their own, then origins, then its fullest choices.
+ */
+function choicesOf(rows: Group["rows"], choices: Map<string, Choice[]>): { href: string; label: string }[] {
+  const lists = rows.map(({ category }) => {
+    const shelf = { slug: category.slug, name: category.name, nameAr: category.nameAr ?? null };
+    const rank = (c: Choice) => (choiceName(shelf, c) !== choicePhrase(shelf, c) ? 0 : c.kind === "origin" ? 1 : 2);
+    return [...(choices.get(category.slug) ?? [])]
+      .sort((a, b) => rank(a) - rank(b) || b.count - a.count)
+      .map((c) => ({ href: choicePath(category.slug, c), label: choiceName(shelf, c) }));
+  });
+  const out: { href: string; label: string }[] = [];
+  for (let i = 0; out.length < MOST_LINKS && lists.some((l) => l[i]); i++) for (const l of lists) if (l[i] && out.length < MOST_LINKS) out.push(l[i]);
+  return out;
+}
+
 export default async function PricesPage() {
-  const [categories, items] = await Promise.all([fetchAllCategories(), fetchAllItems()]);
+  const [categories, items, shelves] = await Promise.all([fetchAllCategories(), fetchAllItems(), fetchShelves()]);
   const groups = groupByCategory(categories, items);
   const priced = items
     .filter((i) => (i.finalPrice ?? 0) > 0)
     .sort((a, b) => b.finalPrice - a.finalPrice)
     .slice(0, 20);
   const siblingNames = Object.fromEntries(categories.map((c) => [c.slug, nameOf(c)]));
+  const choices = new Map(shelves.map((s) => [s.shelf, s.facets as Choice[]]));
   const updated = new Intl.DateTimeFormat("ar-EG-u-nu-latn", {
     dateStyle: "long",
     timeStyle: "short",
@@ -152,6 +172,7 @@ export default async function PricesPage() {
                 })}
               </tbody>
             </table>
+            <ByChoice links={choicesOf(g.rows, choices)} />
           </section>
         ))}
       </div>
@@ -182,5 +203,23 @@ export default async function PricesPage() {
         </div>
       </div>
     </PageContainer>
+  );
+}
+
+function ByChoice({ links }: { links: { href: string; label: string }[] }) {
+  if (!links.length) return null;
+  return (
+    <div className="mt-4">
+      <h3 className="text-sm font-medium text-muted-foreground">حسب المنشأ والماركة والمقاس</h3>
+      <ul className="mt-2 flex flex-wrap gap-2">
+        {links.map((l) => (
+          <li key={l.href}>
+            <Link href={l.href} className="focus-ring inline-flex min-h-11 items-center rounded-md border border-border-strong px-3 text-sm font-medium hover:border-action/50 hover:text-primary">
+              {l.label}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

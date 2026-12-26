@@ -55,6 +55,7 @@ import { useRequireAuth } from '../../src/lib/auth';
 import { CatalogCard } from '../../src/features/market/CatalogCard';
 import { PlacePicker } from '../../src/features/market/PlacePicker';
 import { VoiceNoteField } from '../../src/features/market/VoiceNoteField';
+import { WhatsAppAsk } from '../../src/features/market/WhatsAppAsk';
 import { explainDenied } from '../../src/features/market/permissions';
 import { setLastCountry } from '../../src/features/market/storage';
 import { usePhotoUploads } from '../../src/features/market/usePhotoUploads';
@@ -272,6 +273,14 @@ export default function ShopBatchQuoteScreen() {
           <Text variant="small" tone="muted" center>
             {tooMany ? t('store.batch.tooMany', { max: MAX_BATCH_ITEMS }) : t('store.batch.footerHint', { count: itemCount })}
           </Text>
+          {signedIn ? null : (
+            <WhatsAppAsk
+              parts={[
+                ...lines.map((l) => ({ name: productName(l, locale), quantity: l.quantity, itemId: l.itemId })),
+                ...draft.free.map((f) => ({ name: f.title, quantity: f.quantity })),
+              ]}
+            />
+          )}
         </View>
       }
     >

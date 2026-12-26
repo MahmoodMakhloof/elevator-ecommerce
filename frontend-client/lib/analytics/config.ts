@@ -35,6 +35,11 @@ export const ANALYTICS_ENABLED =
  * a typo'd event name is invisible until a report comes back empty.
  */
 export const CONVERSION_EVENTS = {
+  // Someone sent a request, whatever it asks for (`lead_type`): GA's own name for it, so its lead reports fill by
+  // themselves. The two before it are the steps where people leave: the form opened from a product, sign-in asked.
+  generateLead: "generate_lead",
+  requestStart: "request_start",
+  requestSignIn: "request_signin",
   rfqSubmitted: "rfq_submitted",
   quoteRequested: "quote_requested",
   bomUploaded: "bom_uploaded",

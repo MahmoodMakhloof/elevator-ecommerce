@@ -2,7 +2,7 @@ import type { CategoryContent } from "./types";
 
 export const gearedMachines: CategoryContent = {
   slug: "geared-machines",
-  h1Ar: "ماكينة أسانسير جير: إيطالي وتركي وإسباني",
+  h1Ar: "ماكينة أسانسير جير: ماكينات مصاعد إيطالية وتركية وإسبانية",
   metaTitleAr: "سعر ماكينة اسانسير {year}: موتور إيطالي وتركي | مونترا",
   metaDescriptionAr:
     "ماكينة اسانسير جير (موتور المصعد) من 6 إلى 30 حصان: مونتناري وسيكور وألبرتو ساسي وجيم والتركي. قارن القدرة والحمولة والسرعات واطلب السعر من التجار.",

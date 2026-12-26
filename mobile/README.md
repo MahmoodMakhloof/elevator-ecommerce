@@ -36,7 +36,7 @@ Expo Go works for most screens. Push notifications, `expo-updates` reloads and s
 | `EXPO_PUBLIC_API_URL` | `https://api.montralift.com/api/v1` | Include `/api/v1`. Staging: `https://test-api.montralift.com/api/v1`. For a local backend on a phone use your LAN IP, not `localhost`. |
 | `EXPO_PUBLIC_WEB_URL` | `https://montralift.com` | Storefront (Cabin Studio WebView, share links). |
 | `EXPO_PUBLIC_TRADER_WEB_URL` | `https://trader.montralift.com` | Trader portal links. |
-| `EXPO_PUBLIC_SUPPORT_WHATSAPP` | unset | Montra support WhatsApp number, E.164 (`+20 100 123 4567` or `201001234567`; non-digits are stripped). When unset, the customer Account tab hides «المساعدة عبر واتساب». Add it per profile in `eas.json` `env`. |
+| `EXPO_PUBLIC_SUPPORT_WHATSAPP` | unset | Not needed: the apps read Montra's WhatsApp number from the admin's setting (رقم واتساب, `GET /public/site-config`). A value here only answers until that is read. |
 | `EAS_PROJECT_ID` | placeholder | Read by `app.config.ts` into `extra.eas.projectId` and the updates URL. |
 
 `EXPO_PUBLIC_WEB_URL` also sets the host the customer app claims for app links (below).

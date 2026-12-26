@@ -28,6 +28,11 @@ export interface ShelfWords {
   nounFor?: Record<string, ArPluralForms>;
   /** The whole name where the choice names the part by itself: cabin → «كرسي كابينة أسانسير». By choice address. */
   full?: Record<string, string>;
+  /**
+   * Where a choice is asked for in other words than `ask`: «ماكينات مصاعد تركي». `name` opens the heading and names the page
+   * in the price list, `title` is what Google shows. By choice address.
+   */
+  asked?: Record<string, { name: string; title: string }>;
   /** By choice address, or by kind for the rest. {x} is the choice, {xf} the same for a feminine noun. */
   questions: Record<string, ChoiceQuestion[]>;
   /** Shelves bought with it. Their page of the same choice is linked where there is one, else the shelf. */
@@ -51,7 +56,17 @@ export const SHELF_WORDS: Record<string, ShelfWords> = {
     ask: "ماكينة أسانسير",
     also: "تُعرف أيضًا بماكينة المصعد وموتور الأسانسير",
     noun: MACHINE,
-    full: { sicor: "ماكينة أسانسير سيكور جير", thyssen: "ماكينة أسانسير تيسن جير", akis: "ماكينة أسانسير أكيس جير" },
+    full: {
+      sicor: "ماكينة أسانسير سيكور جير",
+      thyssen: "ماكينة أسانسير تيسن جير",
+      akis: "ماكينة أسانسير أكيس جير",
+      italian: "ماكينة أسانسير إيطالي جير",
+      turkish: "ماكينة أسانسير تركي جير",
+    },
+    asked: {
+      italian: { name: "ماكينات مصاعد إيطالية", title: "أسعار ماكينات المصاعد الإيطالية" },
+      turkish: { name: "ماكينات مصاعد تركي", title: "أسعار ماكينات مصاعد تركي" },
+    },
     questions: {
       origin: [
         {
@@ -521,6 +536,7 @@ export const SHELF_WORDS: Record<string, ShelfWords> = {
     tail: "نصف أوتوماتيك",
     also: "وهو باب الدور الذي يفتحه الراكب بيده",
     noun: DOOR,
+    asked: { turkish: { name: "أبواب مصاعد تركي", title: "أسعار أبواب مصاعد تركي" } },
     questions: {
       standard: [
         {

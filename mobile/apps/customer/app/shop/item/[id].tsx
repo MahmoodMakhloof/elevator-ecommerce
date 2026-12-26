@@ -49,6 +49,7 @@ import { ItemChoices } from '../../../src/features/store/components/ItemChoices'
 import { NeededFor } from '../../../src/features/store/components/NeededFor';
 import { RelatedItems } from '../../../src/features/store/components/RelatedItems';
 import { itemRequestParams } from '../../../src/features/market/itemRequest';
+import { WhatsAppAsk } from '../../../src/features/market/WhatsAppAsk';
 
 export default function ShopItemIdScreen() {
   const { t, locale } = useI18n();
@@ -122,7 +123,12 @@ export default function ShopItemIdScreen() {
           <Button label={t('store.quoteCart.addSecondary')} variant="outline" size="lg" icon="cart-outline" onPress={add} fullWidth />
         </View>
       </View>
-      <Button label={t('store.quoteCart.askPrimary')} variant="electric" size="lg" icon="pricetags-outline" onPress={askTraders} fullWidth />
+      <View style={styles.footer}>
+        <View style={styles.flex}>
+          <Button label={t('store.quoteCart.askPrimary')} variant="electric" size="lg" icon="pricetags-outline" onPress={askTraders} fullWidth />
+        </View>
+        <WhatsAppAsk square parts={[{ name, quantity: qty, itemId: item.id }]} />
+      </View>
     </View>
   ) : !store.available ? (
     <StoreUnavailableBanner />

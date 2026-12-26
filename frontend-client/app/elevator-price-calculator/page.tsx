@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import { CALCULATOR_PATH, CalculatorLanding } from "@/components/calculator/CalculatorLanding";
-import { withYear } from "@/content/categories/types";
 import { calculatorPage } from "@/content/calculator";
-import { fetchCalculatorConfig } from "@/lib/calculator/server";
+import { fetchCalculatorConfig, fetchHeadline } from "@/lib/calculator/server";
 import { fetchAllCategories } from "@/lib/catalog/server";
 import { SITE_URL } from "@/lib/seo/site";
 
@@ -15,12 +14,12 @@ export const revalidate = 300;
 const CANONICAL = `${SITE_URL}${CALCULATOR_PATH}`;
 
 export async function generateMetadata(): Promise<Metadata> {
-  const title = withYear(calculatorPage.metaTitleAr);
+  const { title, description } = await fetchHeadline(calculatorPage);
   return {
     title: { absolute: title },
-    description: calculatorPage.metaDescriptionAr,
+    description,
     alternates: { canonical: CANONICAL },
-    openGraph: { type: "website", title, description: calculatorPage.metaDescriptionAr, url: CANONICAL, locale: "ar_EG" },
+    openGraph: { type: "website", title, description, url: CANONICAL, locale: "ar_EG" },
   };
 }
 

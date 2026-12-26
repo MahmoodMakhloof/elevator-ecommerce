@@ -23,6 +23,8 @@ F cabin factory, P provider (verified technician / company), A admin.
 | Offers: per-line prices + total (a single-part request is one line; legacy «options» shown as one price, deprecated) | T, C, A | ✓ compare | ✓ | ✓ | ✓ | ✓ per-line prices, coverage, discount |
 | Offer file (≤ 1) | T, C, A | ✓ open | ✚ `OfferFile` in the offer form | ✓ open | ✓ | ✚ open |
 | Reveal contact / WhatsApp | C | ✓ | — | ✓ | — | ✓ (who was contacted) |
+| «اسأل عن السعر على واتساب» from a product, a request or the quote list: the message is written (parts, quantities, link) and the assistant answers about that product | G, C | ✓ `WhatsAppAsk` | — | ✓ `WhatsAppAsk` | — | ✓ «المحادثات»; the number in the settings |
+| The chosen product comes first on its request, with all that is asked about it in one card; a guest signs in at «أرسل» and it goes out by itself | G, C | ✓ `request/new` | — | ✓ `/market?from=item` | — | — |
 | Rating after reveal (24 h, integrity rules) | C, A | ✓ | — | ✓ `/market/rate/[offerId]` | — | ✓ market reviews |
 | Reports (offer / trader / request / customer) | C, T, A | ✓ | ✓ | ✓ | ✓ | ✓ `/market-reports` |
 | Edit / extend / repost / close / cancel | C, A | ✓ | — | ✓ | — | ✓ hide, close, re-dispatch, invite |

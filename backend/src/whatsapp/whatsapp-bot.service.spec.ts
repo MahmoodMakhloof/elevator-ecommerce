@@ -139,7 +139,7 @@ describe('WhatsAppBotService', () => {
     expect(input).toMatchObject({ conversationId: 'c1', kind: 'AI' });
     expect(input.proactive).toBeFalsy();
     expect(input.body).toContain('*لقيتلك* موتور:');
-    expect(input.body).toContain(`https://montralift.com/items/${encodeURIComponent('موتور-كوني')}`);
+    expect(input.body).toContain('https://montralift.com/items/i1');
   });
 
   it('hands off to a human once a chat hits 20 AI replies in an hour', async () => {

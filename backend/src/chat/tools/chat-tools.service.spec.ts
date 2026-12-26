@@ -119,6 +119,15 @@ describe('ChatToolsService', () => {
     });
   });
 
+  it('partAt finds the product of an address by its id or slug, and nothing the store hides', async () => {
+    pricing.getItemPrice.mockResolvedValue({ finalPrice: 0, stockAvailability: { totalStock: 0, lowestLeadTime: 999 } });
+    prisma.item.findFirst.mockResolvedValueOnce({ id: 'i1', slug: 'كالون-باب', name: 'Door lock', nameAr: 'كالون باب', images: ['/a.webp'], category: { nameAr: 'كوالين' } });
+    expect(await service.partAt('كالون-باب')).toEqual({ itemId: 'i1', name: 'Door lock', nameAr: 'كالون باب', price: 0, inStock: false, image: '/a.webp', category: 'كوالين', slug: 'كالون-باب' });
+    expect(prisma.item.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { isActive: true, OR: [{ id: 'كالون-باب' }, { slug: 'كالون-باب' }] } }));
+    prisma.item.findFirst.mockResolvedValueOnce(null);
+    expect(await service.partAt('nothing')).toBeNull();
+  });
+
   describe('getPartDetails', () => {
     it('returns the part with priced suppliers, or null when missing', async () => {
       prisma.item.findFirst.mockResolvedValue({

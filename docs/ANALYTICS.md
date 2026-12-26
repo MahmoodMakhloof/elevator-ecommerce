@@ -5,6 +5,20 @@ tracking (no third party). It is separate from the storefront's optional
 GA4/GTM/Clarity tags (`frontend-client/lib/analytics/config.ts`, SEO work) and from
 `activity_logs` (the admin audit trail).
 
+## Google Analytics (the website)
+
+Events are named in one place, `frontend-client/lib/analytics/config.ts`. The ones to judge a page or a channel by:
+
+| Event | When |
+| --- | --- |
+| `generate_lead` `{lead_type}` | a request the server took: `part`, `parts`, `technician`, `service`, `cabin`, `project`, `tender`, `contact` (a provider's or a used listing's number), `partner` |
+| `whatsapp_click`, `phone_click` | any WhatsApp or phone link, from every page |
+| `request_start` `{item_id}` → `request_signin` → `generate_lead` | the way from a product to a sent request: where people leave it |
+| `view_item`, `add_to_cart`, `order_created`, `purchase` | the store, with Google's own names |
+
+`trackLead(type)` (`lib/analytics/track.ts`) is called by the API functions themselves, so a new form that uses them is counted. To
+see them as conversions, mark `generate_lead`, `whatsapp_click` and `phone_click` as key events in Google Analytics (Admin → Events).
+
 ## North-star: confirmed deals per week
 
 **Confirmed deals per week** is the number of answers «اشتريت» (`BOUGHT`, open market + used market,

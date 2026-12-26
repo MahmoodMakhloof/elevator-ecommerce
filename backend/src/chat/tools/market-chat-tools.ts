@@ -36,7 +36,8 @@ export const MARKET_CHAT_TOOL_DECLARATIONS: ToolDeclaration[] = [
           items: {
             type: 'object',
             properties: {
-              name: { type: 'string', description: 'اسم القطعة كما قاله العميل' },
+              name: { type: 'string', description: 'اسم القطعة كما قاله العميل، أو اسمها في الكتالوج لو منه' },
+              itemId: { type: 'string', description: 'معرّف القطعة لو من الكتالوج (من نتيجة البحث أو من رابطها)' },
               quantity: { type: 'number', description: 'الكمية (افتراضي 1)' },
               brand: { type: 'string', description: 'الماركة إن وُجدت' },
               partNumber: { type: 'string', description: 'رقم القطعة المكتوب عليها إن وُجد' },
@@ -102,6 +103,8 @@ const str = (v: unknown, max: number): string | undefined => {
 
 export interface QuoteLineArg {
   name: string;
+  /** The catalogue product (id or slug), when the model has it. */
+  itemId?: string;
   quantity: number;
   brand?: string;
   partNumber?: string;
@@ -114,6 +117,7 @@ export function cleanQuoteLines(raw: unknown): QuoteLineArg[] {
   return raw
     .map((l: any) => ({
       name: str(l?.name, 200) ?? '',
+      itemId: str(l?.itemId, 200),
       quantity: Math.min(100_000, Math.max(1, Math.floor(Number(l?.quantity) || 1))),
       brand: str(l?.brand, 100),
       partNumber: str(l?.partNumber, 80),

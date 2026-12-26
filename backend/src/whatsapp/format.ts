@@ -17,7 +17,6 @@ export interface FormattablePart {
   nameAr?: string | null;
   /** 0 or null = no supplier offer yet (most of the catalog). */
   price: number | null;
-  slug?: string | null;
 }
 
 const ENTITIES: Record<string, string> = {
@@ -131,9 +130,9 @@ export function markdownToWhatsApp(text: string): string {
   return s.replace(/\n{3,}/g, '\n\n').trim();
 }
 
-export function productLink(part: Pick<FormattablePart, 'itemId' | 'slug'>, clientUrl: string): string {
-  const key = part.slug && part.slug.trim() ? part.slug.trim() : part.itemId;
-  return `${trimBase(clientUrl)}/items/${encodeURIComponent(key)}`;
+/** By id, which the site takes to the product's page: an Arabic address is hundreds of % signs in a chat. */
+export function productLink(part: Pick<FormattablePart, 'itemId'>, clientUrl: string): string {
+  return `${trimBase(clientUrl)}/items/${encodeURIComponent(part.itemId)}`;
 }
 
 /** Shown instead of a price for a part with no live offer (never "0 ج.م"). */

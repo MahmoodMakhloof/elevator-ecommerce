@@ -1,7 +1,7 @@
 "use client";
 
 import type { Item } from "@/lib/types";
-import type { ConversionEvent } from "./config";
+import { CONVERSION_EVENTS, type ConversionEvent } from "./config";
 import { trackUsage } from "./usage";
 
 /** GA4 e-commerce item — the shape GA's product reports aggregate on. */
@@ -63,3 +63,9 @@ export function trackEvent(event: ConversionEvent, params: EventParams = {}): vo
     // Analytics is best-effort. Swallow.
   }
 }
+
+/** What was asked for: a part, several, a technician, a cabin, a project's materials, a tender, a contact, or to join as a trader. */
+export type LeadType = "part" | "parts" | "technician" | "service" | "cabin" | "project" | "tender" | "contact" | "partner";
+
+/** A request that was really sent (after the server took it): the one number a page or a channel is judged by. */
+export const trackLead = (leadType: LeadType): void => trackEvent(CONVERSION_EVENTS.generateLead, { lead_type: leadType });
