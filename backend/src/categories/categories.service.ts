@@ -191,17 +191,17 @@ export class CategoriesService {
     return parents.map((cat) => this.rollUpItemCounts(cat));
   }
 
-  async findOne(id: string) {
-    const category = await this.prisma.category.findUnique({
-      where: { id },
-      include: {
-        parent: true,
-        children: true,
-        _count: {
-          select: { items: { where: { isActive: true } } },
-        },
-      },
-    });
+  /** By id, or by its address: the apps open a shelf from a guide, which knows shelves by slug. */
+  async findOne(idOrSlug: string) {
+    const _count = { select: { items: { where: { isActive: true } } } };
+    const include = {
+      parent: true,
+      children: { orderBy: { order: 'asc' as const }, include: { _count } },
+      _count,
+    };
+    const category =
+      (await this.prisma.category.findUnique({ where: { id: idOrSlug }, include })) ??
+      (await this.prisma.category.findUnique({ where: { slug: idOrSlug }, include }));
 
     if (!category) {
       throw new NotFoundException("Category not found");

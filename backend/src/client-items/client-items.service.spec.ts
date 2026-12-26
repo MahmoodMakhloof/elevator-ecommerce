@@ -55,6 +55,40 @@ describe('ClientItemsService', () => {
     );
   });
 
+  describe('findParts', () => {
+    const shelf = (slug: string) => ({ id: `id-${slug}`, slug, name: slug, nameAr: slug, image: null });
+    beforeEach(() => {
+      prisma.category.findMany.mockImplementation((q: any) => Promise.resolve(q.where.slug ? q.where.slug.in.filter((s: string) => s !== 'gone').map(shelf) : []));
+      prisma.item.findMany.mockImplementation((q: any) => Promise.resolve(q.where.id ? q.where.id.in.map(dbItem) : [{ id: 'a' }, { id: 'b' }, { id: 'c' }]));
+      pricingEngine.getItemPrice.mockResolvedValue({ finalPrice: 10, stockAvailability: { totalStock: 1, lowestLeadTime: 1 } });
+      ranking.rank.mockResolvedValue(rankingOf(['c', 'a', 'b']));
+    });
+
+    it('answers in the order asked, the best placed first, and says how many there are', async () => {
+      const [cams, none, gone, ropes] = await service.findParts([{ shelf: 'door-cams', words: [] }, null, { shelf: 'gone', words: [] }, { shelf: 'rope-attachments', words: ['شداد'] }], 2);
+      expect(cams).toMatchObject({ shelf: { slug: 'door-cams' }, total: 3 });
+      expect(cams?.items.map((x) => x.id)).toEqual(['c', 'a']);
+      expect(none).toBeNull();
+      expect(gone).toBeNull();
+      expect(ropes?.shelf.slug).toBe('rope-attachments');
+      expect(prisma.item.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { isActive: true, categoryId: { in: ['id-rope-attachments'] }, AND: [{ nameAr: { contains: 'شداد' } }] } }),
+      );
+    });
+
+    it('reads a part asked twice once, and sends no description or supplier', async () => {
+      const [x, y] = await service.findParts([{ shelf: 'relays', words: [] }, { shelf: 'relays', words: [] }], 1);
+      expect(x).toBe(y);
+      expect(pricingEngine.getItemPrice).toHaveBeenCalledTimes(1);
+      expect(Object.keys(x!.items[0]).sort()).toEqual(['category', 'finalPrice', 'id', 'images', 'name', 'nameAr', 'slug', 'stockAvailability']);
+    });
+
+    it('reads no shelf when nothing is asked', async () => {
+      expect(await service.findParts([], 3)).toEqual([]);
+      expect(prisma.category.findMany).not.toHaveBeenCalled();
+    });
+  });
+
   describe('findAll', () => {
     it('applies categoryId filter and page/limit skip-take math', async () => {
       prisma.item.findMany.mockResolvedValue([]);

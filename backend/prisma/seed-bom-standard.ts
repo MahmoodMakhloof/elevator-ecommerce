@@ -102,9 +102,9 @@ export const LINES: LineDef[] = [
     quantityFormula: "doorType == 'SEMI_AUTOMATIC' ? stops : 0",
     alternatives: [
       // Loose parts (bridge, fork) carry no origin; complete locks/cams do.
-      { label: 'كالون/كامة كاملة (تركي أو مصري)', categorySlug: 'door-locks-and-cams',
+      { label: 'كالون/كامة كاملة (تركي أو مصري)', categorySlug: 'door-locks',
         specs: [{ key: 'المنشأ', op: 'in', value: ['تركي', 'مصري'] }] },
-      anyIn('door-locks-and-cams'),
+      anyIn('door-locks'),
     ],
   },
   {
@@ -300,17 +300,17 @@ export const LINES: LineDef[] = [
     label: 'بوتونيرة الكابينة', productRole: 'car_operating_panel', bomCategory: 'CABIN_FIXTURES', unit: 'PCS',
     quantityFormula: '1',
     alternatives: [
-      { label: 'بوتونيرة كابينة', categorySlug: 'call-stations-and-cops', specs: [{ key: 'النوع', op: 'eq', value: 'بوتونيرة كابينة' }] },
-      anyIn('call-stations-and-cops'),
+      { label: 'بوتونيرة كابينة', categorySlug: 'car-operating-panels', specs: [{ key: 'النوع', op: 'eq', value: 'بوتونيرة كابينة' }] },
+      anyIn('car-operating-panels'),
     ],
   },
   {
     label: 'طلبات الأدوار', productRole: 'landing_call_station', bomCategory: 'CABIN_FIXTURES', unit: 'PCS',
     quantityFormula: 'stops',
     alternatives: [
-      { label: 'طلب / علبة طلبات دور', categorySlug: 'call-stations-and-cops',
+      { label: 'طلب / علبة طلبات دور', categorySlug: 'hall-call-stations',
         specs: [{ key: 'النوع', op: 'in', value: ['طلب لطش', 'علبة طلبات لاتش', 'طلب دور', 'علبة طلبات'] }] },
-      anyIn('call-stations-and-cops'),
+      anyIn('hall-call-stations'),
       anyIn('push-buttons-and-indicators', 'زراير ومبينات'),
     ],
   },
@@ -343,7 +343,7 @@ export const LINES: LineDef[] = [
 
 /** Categories the coverage report ignores by default (not part of a traction BOM). */
 export const DEFAULT_EXCLUSION_SLUGS = [
-  'contactors', 'circuit-breakers', 'relays', 'overload-relays', 'transformers-and-chargers', 'batteries',
+  'contactors', 'circuit-breakers', 'relays', 'overload-relays', 'phase-protection', 'transformers-and-bridges', 'batteries-and-chargers',
   'control-cards', 'sheaves-and-pulleys', 'hydraulic-units', 'door-parts', 'passenger-cabins', 'decorative-cabins',
   'panoramic-cabins', 'freight-cabins', 'cabin-flooring', 'cabin-accessories', 'access-control', 'folding-doors',
   'home-lifts',

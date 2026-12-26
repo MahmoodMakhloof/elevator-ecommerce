@@ -3,43 +3,40 @@
  *
  * Static, reviewed content: what each kind of elevator part does, which specs
  * matter, what to ask before recommending one, and how it usually fails.
- * Grounded in the catalog taxonomy (scripts/catalog-import/taxonomy.ts) and the
+ * Grounded in the catalogue's division by the parts of the lift and the
  * maintenance guides (maintenance-guides.generated.ts).
  *
  * Rules (enforced by part-knowledge.spec.ts):
  *  - no digits anywhere: no prices, no model codes, no setting values;
- *  - `category` is one of the nine taxonomy roots;
+ *  - `category` is one of the seven places of the lift;
  *  - every guide slug exists in MAINTENANCE_GUIDES;
  *  - keys, names and aliases are unique across the whole list.
  *
  * OWNER REVIEWS CONTENT BEFORE MERGE.
  */
 
+/** The places of the lift the catalogue is divided by (migration 20261226120000_catalogue_by_part), in store order. */
 export const PART_CATEGORY_ROOTS = [
-  'doors',
-  'rails-and-frame',
   'machines-and-traction',
   'control-systems',
-  'electrical-components',
-  'safety-components',
-  'cables-and-wiring',
+  'doors',
   'cabins-and-fixtures',
-  'home-lifts',
+  'rails-and-frame',
+  'cables-and-wiring',
+  'complete-lifts',
 ] as const;
 
 export type PartCategoryRoot = (typeof PART_CATEGORY_ROOTS)[number];
 
-/** Arabic root names, in taxonomy order (same as CATALOG_CATEGORIES). */
+/** Arabic root names, in the same order (same as CATALOG_CATEGORIES). */
 export const PART_CATEGORY_NAMES_AR: Record<PartCategoryRoot, string> = {
+  'machines-and-traction': 'غرفة الماكينة',
+  'control-systems': 'لوحة التحكم',
   doors: 'الأبواب',
-  'rails-and-frame': 'الدلائل والهيكل',
-  'machines-and-traction': 'الماكينات والجر',
-  'control-systems': 'أنظمة التحكم',
-  'electrical-components': 'المكونات الكهربائية',
-  'safety-components': 'مكونات الأمان',
-  'cables-and-wiring': 'الكابلات والأسلاك',
-  'cabins-and-fixtures': 'الكبائن والتجهيزات',
-  'home-lifts': 'المصاعد المنزلية',
+  'cabins-and-fixtures': 'الكابينة والطلبات',
+  'rails-and-frame': 'البئر والحفرة',
+  'cables-and-wiring': 'الكابلات والتركيب',
+  'complete-lifts': 'مصاعد كاملة',
 };
 
 export interface PartKnowledgeEntry {
@@ -272,7 +269,7 @@ export const PART_KNOWLEDGE: PartKnowledgeEntry[] = [
     key: 'hydraulic-unit',
     nameAr: 'وحدة هيدروليك',
     aliases: ['باور يونت', 'مكبس المصعد', 'hydraulic power unit'],
-    category: 'machines-and-traction',
+    category: 'complete-lifts',
     whatItDoes:
       'في المصعد الهيدروليك: موتور وطلمبة وتنك زيت وبلوك صمامات بيدفعوا الزيت للمكبس عشان يرفع الكابينة. منتشر في المصاعد المنزلية والمسافات القصيرة.',
     keySpecs: ['الحمولة والمشوار', 'قدرة الموتور', 'حجم التنك', 'نوع بلوك الصمامات'],
@@ -348,7 +345,7 @@ export const PART_KNOWLEDGE: PartKnowledgeEntry[] = [
     key: 'contactor',
     nameAr: 'الكونتاكتور',
     aliases: ['كونتاكتور', 'contactor'],
-    category: 'electrical-components',
+    category: 'control-systems',
     whatItDoes:
       'مفتاح كهربائي كبير بيوصل ويفصل تيار الموتور بأمر من اللوحة. في المصعد بيبقى فيه أكتر من واحد للاتجاه والسرعة.',
     keySpecs: ['جهد الملف', 'تيار التشغيل', 'عدد التلامسات المساعدة', 'مقاس التثبيت'],
@@ -360,7 +357,7 @@ export const PART_KNOWLEDGE: PartKnowledgeEntry[] = [
     key: 'circuit-breaker',
     nameAr: 'قاطع التيار',
     aliases: ['بريكر', 'سكينة', 'MCB', 'circuit breaker'],
-    category: 'electrical-components',
+    category: 'control-systems',
     whatItDoes: 'بيحمي الدائرة من زيادة التيار والقصر بفصلها. اختيار البديل بيعتمد على الدائرة مش على الرقم القديم بس.',
     keySpecs: ['التيار المقنن', 'عدد الأقطاب', 'منحنى الفصل', 'سعة القطع'],
     askBeforeRecommending: ['صورة القاطع وبياناته (من فني الصيانة)', 'الدائرة اللي بيحميها (من فني الصيانة)', 'بيفصل امتى بالظبط (اسأل فني الصيانة)'],
@@ -371,7 +368,7 @@ export const PART_KNOWLEDGE: PartKnowledgeEntry[] = [
     key: 'relay',
     nameAr: 'الريلاي',
     aliases: ['ريليه', 'relay'],
-    category: 'electrical-components',
+    category: 'control-systems',
     whatItDoes: 'مفتاح صغير بملف بيستخدم في دوائر التحكم والإشارات جوه اللوحة.',
     keySpecs: ['جهد الملف', 'عدد التلامسات ونوعها', 'نوع القاعدة'],
     askBeforeRecommending: ['صورة الريلاي والقاعدة (من فني الصيانة)', 'جهد الملف (من فني الصيانة)', 'مكانه في اللوحة (من فني الصيانة)'],
@@ -382,7 +379,7 @@ export const PART_KNOWLEDGE: PartKnowledgeEntry[] = [
     key: 'overload-relay',
     nameAr: 'الأوفرلود',
     aliases: ['أوفرلود حراري', 'overload relay'],
-    category: 'electrical-components',
+    category: 'control-systems',
     whatItDoes:
       'بيحمي الموتور من زيادة التيار والسخونة بفصل التشغيل. مش هو حساس وزن الركاب — ده جهاز تاني خالص.',
     keySpecs: ['مدى ضبط التيار', 'فئة الفصل', 'التوافق مع الكونتاكتور', 'مكانه في الدائرة'],
@@ -394,7 +391,7 @@ export const PART_KNOWLEDGE: PartKnowledgeEntry[] = [
     key: 'transformer',
     nameAr: 'المحول',
     aliases: ['ترانس', 'محول التحكم', 'transformer'],
-    category: 'electrical-components',
+    category: 'control-systems',
     whatItDoes: 'بيحوّل جهد التغذية لجهود التحكم اللي محتاجاها اللوحة والفرامل والأبواب.',
     keySpecs: ['جهد الدخل', 'جهود الخرج', 'القدرة'],
     askBeforeRecommending: ['صورة ملصق المحول (من فني الصيانة)', 'الجهود المطلوبة (من فني الصيانة)', 'الأحمال اللي عليه (من فني الصيانة)'],
@@ -405,7 +402,7 @@ export const PART_KNOWLEDGE: PartKnowledgeEntry[] = [
     key: 'rectifier-bridge',
     nameAr: 'البريدج',
     aliases: ['المقوّم', 'بريدج دايود', 'bridge rectifier'],
-    category: 'electrical-components',
+    category: 'control-systems',
     whatItDoes: 'بيحوّل التيار المتردد لتيار مستمر لدوائر زي ملف الفرامل والكامة.',
     keySpecs: ['التيار المقنن', 'جهد التحمل', 'طريقة التثبيت'],
     askBeforeRecommending: ['صورة البريدج (من فني الصيانة)', 'الدائرة اللي بيغذيها (من فني الصيانة)', 'اسأل فني الصيانة: الفيوز بيتحرق؟'],
@@ -416,7 +413,7 @@ export const PART_KNOWLEDGE: PartKnowledgeEntry[] = [
     key: 'phase-monitor',
     nameAr: 'مراقب الفازات',
     aliases: ['فاز سيكونس', 'phase monitor'],
-    category: 'electrical-components',
+    category: 'control-systems',
     whatItDoes:
       'بيراقب ترتيب الفازات وفقدها وعدم اتزانها، ويمنع التشغيل لو فيه مشكلة عشان يحمي الموتور ويمنع الحركة في الاتجاه الغلط.',
     keySpecs: ['جهد التشغيل', 'الوظائف (ترتيب، فقد، اتزان)', 'طريقة التثبيت'],
@@ -428,7 +425,7 @@ export const PART_KNOWLEDGE: PartKnowledgeEntry[] = [
     key: 'battery',
     nameAr: 'بطاريات وشواحن',
     aliases: ['بطارية الطوارئ', 'شاحن البطارية', 'battery'],
-    category: 'electrical-components',
+    category: 'control-systems',
     whatItDoes: 'بطاريات جهاز الإنقاذ وإضاءة وجرس الطوارئ، والشاحن اللي بيحافظ عليها مشحونة.',
     keySpecs: ['الجهد والسعة', 'المقاس', 'نوع البطارية'],
     askBeforeRecommending: ['صورة ملصق البطارية القديمة (من فني الصيانة)', 'الجهاز اللي بتغذيه', 'العدد المطلوب'],
@@ -441,7 +438,7 @@ export const PART_KNOWLEDGE: PartKnowledgeEntry[] = [
     key: 'overspeed-governor',
     nameAr: 'منظم السرعة',
     aliases: ['الجفرنير', 'جفرنور', 'governor'],
-    category: 'safety-components',
+    category: 'machines-and-traction',
     whatItDoes:
       'بيراقب سرعة الكابينة بحبل خاص، ولو زادت عن الحد بيفصل الدائرة ويشغّل الباراشوت. ضبطه ومعايرته للمختص بس. لو الباراشوت اتفعّل، ماتحركش الكابينة، وفني مؤهل بس هو اللي يفكّه ويعيد ضبطه.',
     keySpecs: ['السرعة المقننة للمصعد', 'قطر البكرة والحبل', 'اتجاه العمل', 'نوع جهاز الشد'],
@@ -453,7 +450,7 @@ export const PART_KNOWLEDGE: PartKnowledgeEntry[] = [
     key: 'safety-gear',
     nameAr: 'الباراشوت',
     aliases: ['جهاز الإمساك', 'براشوت', 'safety gear'],
-    category: 'safety-components',
+    category: 'machines-and-traction',
     whatItDoes: 'جهاز تحت الكابينة بيمسك في الدلائل ويوقفها لو منظم السرعة شغّله. تفعيله معناه إن فيه مشكلة لازم تتشخص. لو الباراشوت اتفعّل، ماتحركش الكابينة، وفني مؤهل بس هو اللي يفكّه ويعيد ضبطه.',
     keySpecs: ['تدريجي ولا لحظي حسب السرعة', 'مقاس الدليل', 'الحمولة المسموحة'],
     askBeforeRecommending: ['سرعة المصعد وحمولته (من فني الصيانة)', 'مقاس الدلائل (من فني الصيانة)', 'صورة الجهاز (من فني الصيانة)'],
@@ -464,7 +461,7 @@ export const PART_KNOWLEDGE: PartKnowledgeEntry[] = [
     key: 'photocell-light-curtain',
     nameAr: 'الفوتوسيل والستارة الضوئية',
     aliases: ['فوتوسيل', 'ستارة ضوئية', 'light curtain'],
-    category: 'safety-components',
+    category: 'doors',
     whatItDoes: 'بتحس بأي حد أو حاجة في فتحة الباب وتمنع الباب يقفل عليه.',
     keySpecs: ['الطول المناسب لارتفاع الباب', 'جهد التشغيل', 'نوع الخرج', 'فوتوسيل نقطة ولا ستارة كاملة'],
     askBeforeRecommending: ['ارتفاع الباب', 'نوع موتور الباب', 'صورة الموجود'],
@@ -475,7 +472,7 @@ export const PART_KNOWLEDGE: PartKnowledgeEntry[] = [
     key: 'limit-switch',
     nameAr: 'نهاية المشوار',
     aliases: ['ليمت سويتش', 'مفتاح نهاية', 'limit switch'],
-    category: 'safety-components',
+    category: 'rails-and-frame',
     whatItDoes: 'مفاتيح فوق وتحت في البئر بتوقف المصعد لو عدّى آخر دور، وبعضها بيبطّأ الحركة قبل النهاية.',
     keySpecs: ['نوع الذراع أو البكرة', 'عدد التلامسات', 'درجة الحماية'],
     askBeforeRecommending: ['صورة المفتاح (من فني الصيانة)', 'مكانه في البئر (من فني الصيانة)', 'العطل الظاهر (اسأل فني الصيانة)'],
@@ -486,7 +483,7 @@ export const PART_KNOWLEDGE: PartKnowledgeEntry[] = [
     key: 'magnetic-switch',
     nameAr: 'المفاتيح المغناطيسية',
     aliases: ['سويتش مغناطيسي', 'حساس التسوية', 'magnetic switch'],
-    category: 'safety-components',
+    category: 'rails-and-frame',
     whatItDoes: 'حساسات على الكابينة بتقرا مغناطيس في البئر عشان تعرف الموضع وتظبط الوقوف على مستوى الدور.',
     keySpecs: ['نوع الحساس (عادي مفتوح أو مقفول، ثنائي الاستقرار)', 'جهد التشغيل', 'طريقة التثبيت'],
     askBeforeRecommending: ['صورة الحساس (من فني الصيانة)', 'ماركة اللوحة (اسأل فني الصيانة)', 'المشكلة في الوقوف ولا في العد (اسأل فني الصيانة)'],
@@ -497,7 +494,7 @@ export const PART_KNOWLEDGE: PartKnowledgeEntry[] = [
     key: 'buffer',
     nameAr: 'مخمّد الحفرة',
     aliases: ['بافر', 'سوستة الحفرة', 'buffer'],
-    category: 'safety-components',
+    category: 'rails-and-frame',
     whatItDoes: 'في قاع البئر تحت الكابينة والتقل، بيمتص الصدمة لو عدّوا آخر نقطة. فيه نوع بسوستة ونوع زيت.',
     keySpecs: ['نوع المخمد (سوستة أو زيت أو بولي يوريثان)', 'السرعة والحمولة المناسبة', 'الارتفاع'],
     askBeforeRecommending: ['سرعة المصعد وحمولته (من فني الصيانة)', 'للكابينة ولا التقل (اسأل فني الصيانة)', 'صورة الموجود (من فني الصيانة)'],
@@ -508,7 +505,7 @@ export const PART_KNOWLEDGE: PartKnowledgeEntry[] = [
     key: 'load-weighing-device',
     nameAr: 'حساس الحمولة',
     aliases: ['لود سيل', 'حساس الوزن', 'load weighing'],
-    category: 'safety-components',
+    category: 'cabins-and-fixtures',
     whatItDoes: 'بيقيس وزن الركاب في الكابينة ويمنع الحركة ويشغّل إنذار لو الحمولة زادت عن المسموح.',
     keySpecs: ['نوع الحساس ومكان تركيبه', 'الحمولة المقننة للمصعد', 'نوع الخرج للوحة'],
     askBeforeRecommending: ['حمولة المصعد', 'مكان الحساس الحالي', 'الإنذار بيطلع امتى'],
@@ -626,7 +623,7 @@ export const PART_KNOWLEDGE: PartKnowledgeEntry[] = [
     key: 'home-lift',
     nameAr: 'مصعد منزلي',
     aliases: ['هوم ليفت', 'أسانسير فيلا', 'home lift'],
-    category: 'home-lifts',
+    category: 'complete-lifts',
     whatItDoes:
       'مصعد صغير للفلل والبيوت، غالباً هيدروليك أو بماكينة صغيرة، وبيحتاج مساحة وحفرة أقل من المصعد العادي.',
     keySpecs: ['عدد الأدوار', 'المساحة المتاحة للبئر', 'الحمولة', 'فيه حفرة ولا لأ'],

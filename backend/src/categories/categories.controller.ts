@@ -68,7 +68,7 @@ export class CategoriesController {
 
   @Public()
   @Get(':id')
-  @ApiOperation({ summary: 'Get category by ID' })
+  @ApiOperation({ summary: 'Get category by ID or slug' })
   findOne(@Param('id') id: string) {
     return this.categoriesService.findOne(id);
   }

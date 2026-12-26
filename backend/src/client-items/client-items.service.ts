@@ -6,6 +6,7 @@ import { DecimalLike, toDecimal } from '../common/money.util';
 import { CartLineAvailability } from './dto/check-availability.dto';
 import { CatalogSearchService } from './catalog-search.service';
 import { CatalogRankingService } from './catalog-ranking.service';
+import type { WantedPart } from './wanted-parts';
 
 export interface ClientItemDto {
   id: string;
@@ -44,6 +45,13 @@ export interface ClientItemDto {
     isAvailable: boolean;
   };
   // Supplier info is HIDDEN from client
+}
+
+/** One part a fault names: its shelf, how many products fit, and the first few. Null when the store has no such shelf. */
+export interface WantedPartResult {
+  shelf: { id: string; slug: string; name: string; nameAr: string | null; image: string | null };
+  total: number;
+  items: Pick<ClientItemDto, 'id' | 'slug' | 'name' | 'nameAr' | 'images' | 'finalPrice' | 'regularPrice' | 'proDiscountType' | 'stockAvailability' | 'category'>[];
 }
 
 @Injectable()
@@ -287,6 +295,57 @@ export class ClientItemsService {
     const allowedIds = new Set(allowed.map((r) => r.id));
     const ordered = rankedIds.filter((id) => allowedIds.has(id));
     return this.findPageOfIds(ordered, extra, filters, pro);
+  }
+
+  /**
+   * The products behind the parts a fault names, in the order asked: what can be bought now first, then what has a
+   * price, as in the catalogue. The same part asked twice is read once.
+   */
+  async findParts(wanted: (WantedPart | null)[], per: number, clientId?: string): Promise<(WantedPartResult | null)[]> {
+    const slugs = [...new Set(wanted.flatMap((w) => (w ? [w.shelf] : [])))];
+    if (!slugs.length) return wanted.map(() => null);
+    const [shelves, pro] = await Promise.all([
+      this.prisma.category.findMany({
+        where: { slug: { in: slugs }, isActive: true },
+        select: { id: true, slug: true, name: true, nameAr: true, image: true },
+      }),
+      clientId ? this.pricingEngine.getProPricingContext(clientId) : null,
+    ]);
+    const bySlug = new Map(shelves.map((s) => [s.slug, s]));
+    const read = async (w: WantedPart): Promise<WantedPartResult | null> => {
+      const shelf = bySlug.get(w.shelf);
+      if (!shelf) return null;
+      const where = {
+        isActive: true,
+        categoryId: { in: await this.categoryWithDescendants(shelf.id) },
+        ...(w.words.length ? { AND: w.words.map((word) => ({ nameAr: { contains: word } })) } : {}),
+      };
+      const page = await this.findRankedPage(where, { page: 1, limit: per }, pro);
+      return {
+        shelf,
+        total: page.total,
+        items: page.items.map((x) => ({
+          id: x.id,
+          slug: x.slug,
+          name: x.name,
+          nameAr: x.nameAr,
+          images: x.images?.slice(0, 1),
+          finalPrice: x.finalPrice,
+          ...(x.regularPrice !== undefined ? { regularPrice: x.regularPrice, proDiscountType: x.proDiscountType } : {}),
+          stockAvailability: x.stockAvailability,
+          category: x.category,
+        })),
+      };
+    };
+    const once = new Map<string, Promise<WantedPartResult | null>>();
+    return Promise.all(
+      wanted.map((w) => {
+        if (!w) return null;
+        const key = [w.shelf, ...w.words].join('~');
+        if (!once.has(key)) once.set(key, read(w));
+        return once.get(key)!;
+      }),
+    );
   }
 
   /**

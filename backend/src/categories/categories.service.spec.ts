@@ -138,6 +138,12 @@ describe('CategoriesService', () => {
       prisma.category.findUnique.mockResolvedValue(null);
       await expect(service.findOne('missing')).rejects.toBeInstanceOf(NotFoundException);
     });
+
+    it('answers by id, and by slug when no id matches', async () => {
+      prisma.category.findUnique.mockImplementation(async ({ where }: any) => (where.id === 'c1' || where.slug === 'door-cams' ? { id: 'c1' } : null));
+      await expect(service.findOne('c1')).resolves.toEqual({ id: 'c1' });
+      await expect(service.findOne('door-cams')).resolves.toEqual({ id: 'c1' });
+    });
   });
 
   describe('update', () => {

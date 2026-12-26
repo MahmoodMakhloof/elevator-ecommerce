@@ -1,14 +1,12 @@
-/** The nine catalog taxonomy roots (scripts/catalog-import/taxonomy.ts), in display order. */
+/** The seven places of the lift the catalogue is divided by, in store order. */
 export const CATALOG_CATEGORIES = [
+  'غرفة الماكينة',
+  'لوحة التحكم',
   'الأبواب',
-  'الدلائل والهيكل',
-  'الماكينات والجر',
-  'أنظمة التحكم',
-  'المكونات الكهربائية',
-  'مكونات الأمان',
-  'الكابلات والأسلاك',
-  'الكبائن والتجهيزات',
-  'المصاعد المنزلية',
+  'الكابينة والطلبات',
+  'البئر والحفرة',
+  'الكابلات والتركيب',
+  'مصاعد كاملة',
 ] as const;
 
 /** General scope only. Diagnostic knowledge comes from the generated guide registry. */
