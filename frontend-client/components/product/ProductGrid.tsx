@@ -51,7 +51,7 @@ export function ProductGrid({ items, priorityCount = 0, columns = "default", emp
         action={
           <div className="flex w-full max-w-sm flex-col gap-2">
             <Button variant="electric" size="lg" asChild className="h-auto min-h-11 whitespace-normal py-2">
-              <Link href={q ? `/market?title=${encodeURIComponent(q)}` : "/market"}>
+              <Link href={q ? `/market?title=${encodeURIComponent(q)}` : "/market"} rel={q ? "nofollow" : undefined}>
                 {q ? (ar ? `اطلب عرض سعر لـ «${q}»` : `Request a quote for "${q}"`) : ar ? "اطلب عرض سعر" : "Request a quote"}
               </Link>
             </Button>

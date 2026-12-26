@@ -81,7 +81,8 @@ the backend reads the site's own `sitemap.xml`, takes the pages whose `lastmod` 
 
 - **Prices of a lift** (`/elevator-price-calculator`, `/elevator-price/*`): the title and description carry the least and the usual
   price from the admin's rate card, the same table the page prints (`frontend-client/lib/calculator/headline.ts`). Nothing is typed;
-  with no priced card the written title in `content/calculator` stands.
+  with no priced card, or one nobody has reviewed for 60 days, the written title in `content/calculator` stands.
+  The table's floors and cabin sizes lead to their own pages (`floorsPath`, `personsPath`): add a page and its row links to it.
 - **The year:** a maker's title in the admin and a price article's title were typed with their year. `lib/seo/this-year.ts` moves a
   passed year to the current one when the page is shown, so write the year once and leave it.
 - **Words people use:** where most ask in other words than the shelf's own, `asked` in `content/categories/choices.ts` heads and
@@ -91,6 +92,8 @@ the backend reads the site's own `sitemap.xml`, takes the pages whose `lastmod` 
 
 - `/market?from=…` and `/market?title=…` (the request form filled in, one address for each product) answer
   `X-Robots-Tag: noindex, follow` (`next.config.ts`). They must stay crawlable in `robots.ts`, or Google never reads that.
+  Links to a filled form carry `rel="nofollow"`. Once Search Console → الفهرسة → الصفحات shows none of them as indexed,
+  `Disallow: /market?` in `robots.ts` saves the crawl as well.
 - Addresses of the earlier site on this domain (`/ar`, `/en`, `/ar/terms`, `/en/product`…) redirect for good to today's pages.
 
 The sitemap also names each page's own picture (a product's photo at its `/trimmed/…` address, a shelf's and a guide's 3D

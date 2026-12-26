@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { floorsPath, personsPath } from "@/content/calculator";
 import { fetchPriceTable } from "@/lib/calculator/server";
 import {
   TABLE_FLOORS,
@@ -25,9 +26,19 @@ function Range({ cell }: { cell: PriceTableRow | null }) {
   if (!cell) return <span className="text-muted-foreground">بعروض الأسعار</span>;
   return (
     <span className="whitespace-nowrap tabular-nums">
-      <span className="block">{n(cell.low)}</span>
+      <span className="block">{n(cell.low)}</span>{" "}
       <span className="block text-xs text-muted-foreground md:text-sm">إلى {n(cell.high)}</span>
     </span>
+  );
+}
+
+/** A row's or a column's name, leading to the page about it where there is one. The whole cell is the target. */
+function Named({ href, children }: { href: string | null; children: React.ReactNode }) {
+  if (!href) return children;
+  return (
+    <Link href={href} className="focus-ring -my-3 block rounded-sm py-3 text-primary hover:underline">
+      {children}
+    </Link>
   );
 }
 
@@ -66,6 +77,11 @@ export async function ElevatorPriceTable({
     ? new Date(table.updatedAt).toLocaleDateString("ar-EG-u-nu-latn", { day: "numeric", month: "long", year: "numeric" })
     : null;
 
+  // The pages about a floor count or a cabin size are about apartment buildings.
+  const flats = buildingType === "RESIDENTIAL";
+  const toFloors = (f: number) => (flats ? floorsPath(f) : null);
+  const toPersons = (c: Capacity) => (flats ? personsPath(CAPACITY_PERSONS[c]) : null);
+
   let title: string;
   let head: React.ReactNode;
   let body: React.ReactNode;
@@ -86,8 +102,10 @@ export async function ElevatorPriceTable({
     body = tableCapacities(rows).map((c) => (
       <tr key={c} className="border-t">
         <th scope="row" className={`${td} text-start font-medium`}>
-          {arPeople(CAPACITY_PERSONS[c])}
-          <span className="block text-xs font-normal text-muted-foreground">{c} كجم</span>
+          <Named href={toPersons(c)}>
+            {arPeople(CAPACITY_PERSONS[c])}{" "}
+            <span className="block text-xs font-normal text-muted-foreground">{c} كجم</span>
+          </Named>
         </th>
         {tiers.map((t) => (
           <td key={t} className={td}><Range cell={cellFor(rows, focusFloors, t, c)} /></td>
@@ -103,7 +121,7 @@ export async function ElevatorPriceTable({
     head = (
       <tr>
         <th scope="col" className={th}>
-          الأدوار
+          الأدوار{" "}
           <span className="block font-normal text-muted-foreground">فوق الأرضي</span>
         </th>
         {tiers.map((t) => (
@@ -113,7 +131,9 @@ export async function ElevatorPriceTable({
     );
     body = tableFloors(own).map((f) => (
       <tr key={f} className="border-t">
-        <th scope="row" className={`${td} text-start font-medium`}>{arFloors(f)}</th>
+        <th scope="row" className={`${td} text-start font-medium`}>
+          <Named href={toFloors(f)}>{arFloors(f)}</Named>
+        </th>
         {tiers.map((t) => (
           <td key={t} className={td}><Range cell={cellFor(own, f, t, focusCapacity)} /></td>
         ))}
@@ -129,20 +149,24 @@ export async function ElevatorPriceTable({
     head = (
       <tr>
         <th scope="col" className={th}>
-          الأدوار
+          الأدوار{" "}
           <span className="block font-normal text-muted-foreground">فوق الأرضي</span>
         </th>
         {caps.map((c) => (
           <th key={c} scope="col" className={th}>
-            {arPeople(CAPACITY_PERSONS[c])}
-            <span className="block font-normal text-muted-foreground">{c} كجم</span>
+            <Named href={toPersons(c)}>
+              {arPeople(CAPACITY_PERSONS[c])}{" "}
+              <span className="block font-normal text-muted-foreground">{c} كجم</span>
+            </Named>
           </th>
         ))}
       </tr>
     );
     body = tableFloors(own).map((f) => (
       <tr key={f} className="border-t">
-        <th scope="row" className={`${td} text-start font-medium`}>{arFloors(f)}</th>
+        <th scope="row" className={`${td} text-start font-medium`}>
+          <Named href={toFloors(f)}>{arFloors(f)}</Named>
+        </th>
         {caps.map((c) => (
           <td key={c} className={td}><Range cell={cellFor(own, f, tier, c)} /></td>
         ))}

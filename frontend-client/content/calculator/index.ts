@@ -35,3 +35,11 @@ export const scenarioBySlug = (slug: string): CalculatorPageContent | undefined 
   PRICE_SCENARIOS.find((s) => s.slug === slug);
 
 export const scenarioPath = (slug: string) => `/elevator-price/${slug}`;
+
+const pathOf = (slug: string): string | null => (scenarioBySlug(slug) ? scenarioPath(slug) : null);
+
+/** The page of a building of `floors` floors, where there is one: the price table's rows lead to it. */
+export const floorsPath = (floors: number): string | null => pathOf(`${floors}-floors-building`);
+
+/** The page of a cabin for `persons` people, where there is one: the price table's columns lead to it. */
+export const personsPath = (persons: number): string | null => pathOf(`${persons}-persons`);

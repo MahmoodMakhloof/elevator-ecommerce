@@ -2,7 +2,7 @@ import "server-only";
 import { fetchFromApi } from "@/lib/api/server";
 import type { CalculatorPageContent } from "@/content/calculator/types";
 import { estimateSearch } from "./estimate";
-import { headlineFloors, priceHeadline, type Headline } from "./headline";
+import { headlineFloors, isReviewed, priceHeadline, type Headline } from "./headline";
 import type {
   CalculatorBuildingType,
   CalculatorConfig,
@@ -54,9 +54,9 @@ export async function fetchPriceTable(
   }
 }
 
-/** The page's title and description with today's figures from its own table (headline.ts). */
+/** The page's title and description, with the figures of its own table while the rate card is freshly reviewed (headline.ts). */
 export async function fetchHeadline(content: CalculatorPageContent): Promise<Headline> {
   const floors = headlineFloors(content);
   const table = floors ? await fetchPriceTable(content.preset.buildingType, floors) : null;
-  return priceHeadline(content, table?.rows ?? []);
+  return priceHeadline(content, table && isReviewed(table.updatedAt) ? table.rows : []);
 }

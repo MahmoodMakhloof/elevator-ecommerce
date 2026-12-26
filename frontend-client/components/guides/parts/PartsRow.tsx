@@ -25,7 +25,7 @@ export function PartsRow({ entries, en, className }: { entries: PartEntry[]; en?
         if (!items.length)
           return [
             <li key={e.key} className="shrink-0">
-              <Link href={e.askHref} className={card}>
+              <Link href={e.askHref} rel="nofollow" className={card}>
                 <span className="flex h-24 w-full items-center justify-center bg-accent text-accent-foreground sm:h-40">
                   <Send className="size-8 rtl:-scale-x-100" strokeWidth={1.5} aria-hidden />
                 </span>
