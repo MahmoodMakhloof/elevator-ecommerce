@@ -156,7 +156,7 @@ test("simple flow: start screen → reference → finish → price → order", a
   await expect(page.getByRole("heading", { name: "What are you designing?" })).toBeVisible();
   await page.getByRole("button", { name: /Passenger lift/ }).click();
 
-  // The start screen covers the (inert) workspace, whose References panel lists the same cards.
+  // The start screen covers the (inert) workspace, whose «Ready designs» panel lists the same cards.
   const start = page.getByRole("region", { name: "Start from a reference" });
   await expect(start).toBeVisible();
   // Only the two passenger references are offered for a passenger lift.
@@ -185,7 +185,7 @@ test("simple flow: start screen → reference → finish → price → order", a
 
 test("pro flow: an oversize car blocks ordering until undone", async ({ page }) => {
   await page.goto("/studio?mode=pro");
-  await page.getByRole("button", { name: "Size" }).click();
+  await page.getByRole("button", { name: "Size", exact: true }).click();
 
   await page.getByRole("combobox", { name: "Rated load" }).click();
   await page.getByRole("option", { name: /^630 kg/ }).click();
@@ -214,7 +214,7 @@ test("pro flow: an oversize car blocks ordering until undone", async ({ page }) 
 
 test("type switch: a home lift caps the width at 1400 mm", async ({ page }) => {
   await page.goto("/studio?mode=pro");
-  await page.getByRole("button", { name: "Size" }).click();
+  await page.getByRole("button", { name: "Size", exact: true }).click();
   await expect(page.getByLabel("Width", { exact: true })).toHaveAttribute("max", "2500");
 
   await page.getByRole("combobox", { name: "Elevator type" }).click();
@@ -289,10 +289,10 @@ test("the old designer URL redirects to the studio", async ({ page }) => {
   await expect(page).toHaveURL(/\/studio$/);
 });
 
-test("a ?tool=references link opens References without the start screen, for that visit only", async ({ page }) => {
+test("a ?tool=references link opens the ready designs without the start screen, for that visit only", async ({ page }) => {
   // A first-time visitor (not onboarded), arriving from the home page's "Browse ready designs".
   await page.goto("/studio?tool=references");
-  await expect(page.locator("[data-studio-rail] button[aria-pressed='true']")).toHaveAccessibleName(/References/);
+  await expect(page.locator("[data-studio-rail] button[aria-pressed='true']")).toHaveAccessibleName(/Ready designs/);
   await expect(page.getByRole("heading", { name: "Classic Residence" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "What are you designing?" })).toHaveCount(0);
   // The deep link did not mark them onboarded: a plain visit still offers the start screen.
@@ -436,7 +436,7 @@ test("placement: a mirror moved over the door is flagged, blocks ordering, and o
 
   const mirrorWall = page.getByRole("radiogroup", { name: "Wall" }).first();
   await mirrorWall.getByRole("radio", { name: "Front" }).click();
-  await expect(page.getByText(/door/i).first()).toBeVisible();
+  await expect(page.getByText(/mirror covers a door/i).first()).toBeVisible();
   await expect(order).toHaveAttribute("aria-disabled", "true");
 
   await page.getByRole("button", { name: "Fix" }).first().click();
@@ -652,6 +652,11 @@ test.describe("on a phone", () => {
     const canvas = page.locator("[data-studio-canvas]");
     await expect(page.locator("[data-studio-sheet='peek']")).toBeVisible();
     expect((await canvas.boundingBox())!.height).toBeGreaterThan(640);
+    // The two actions used all the time are on the top row, not in a menu; the price is on the sheet's line.
+    const top = page.locator("header").first();
+    await expect(top.getByRole("button", { name: "Order", exact: true })).toBeVisible();
+    await expect(top.getByRole("button", { name: "Undo", exact: true })).toBeVisible();
+    await expect(page.locator("[data-studio-sheet]").getByText(/45,000/)).toBeVisible();
     await page.waitForTimeout(1200);
 
     await tapPart(page, "FLOOR", "touch");
@@ -676,7 +681,7 @@ test("a ready style in Simple dresses the whole cabin, and one Undo takes it all
   await page.goto("/studio");
   await expect(page.getByTestId("cabin-studio-canvas")).toBeVisible();
 
-  // Simple mode opens on References, ready styles first.
+  // Simple mode opens on the ready designs, ready styles first.
   const themes = page.getByRole("region", { name: "Ready styles" });
   await expect(themes).toBeVisible();
   const classic = themes.getByRole("button", { name: "Apply style: Classic wood" });
@@ -801,9 +806,34 @@ test("Ctrl+K finds a finish, opens its panel and applies it; ? shows the shortcu
   await expect(page.getByRole("tab", { name: "Front" })).toHaveAttribute("aria-selected", "true");
 });
 
-test("first visit: a short tour follows the start screen, never blocks the studio, and does not come back", async ({ page }) => {
+test("first visit: nothing covers the tools, the bar under the panel leads to the next step, and the tour runs on request", async ({ page }) => {
   await page.goto("/studio");
   await page.getByRole("button", { name: "Skip", exact: true }).click();
+  await expect(page.getByTestId("cabin-studio-canvas")).toBeVisible();
+  // The cabin itself says what to do; no card is laid over the tools.
+  await expect(page.locator("[data-quick-hint]")).toBeVisible();
+  await expect(page.locator("[data-studio-tour]")).toHaveCount(0);
+
+  const bar = page.locator("[data-studio-next]");
+  await bar.getByRole("button", { name: "Next: Car size" }).click();
+  await expect(page.locator("#studio-inspector-title")).toHaveText("Size");
+  await bar.getByRole("button", { name: "Next: Door placement" }).click();
+  await expect(page.locator("#studio-inspector-title")).toHaveText("Doors");
+  await bar.getByRole("button", { name: "Next: Wall finish" }).click();
+  await bar.getByRole("button", { name: "Next: Flooring" }).click();
+  await bar.getByRole("button", { name: "Next: Ceiling & light" }).click();
+  // Every step done: the bar's button becomes the order.
+  await bar.getByRole("button", { name: "Review & order" }).click();
+  await expect(page).toHaveURL(/\/design-cabin\/review$/);
+  // What is ordered is there to see: its own picture, its finishes, and the price.
+  await expect(page.getByRole("img", { name: "Your design" })).toBeVisible();
+  await expect(page.getByText("CARRARA_MARBLE")).toBeVisible();
+
+  await page.goto("/studio?tool=size");
+  await expect(page.getByTestId("cabin-studio-canvas")).toBeVisible();
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.press("?");
+  await page.getByRole("button", { name: "Quick tour of the studio" }).click();
   const tour = page.getByRole("dialog", { name: "This is your cabin" });
   await expect(tour).toBeVisible();
   // The studio stays usable underneath.
@@ -813,11 +843,20 @@ test("first visit: a short tour follows the start screen, never blocks the studi
   await expect(page.getByRole("dialog", { name: "Your tools" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.locator("[data-studio-tour]")).toHaveCount(0);
-  // The steps checklist ticks what was opened.
-  await expect(page.getByRole("button", { name: "Wall finish — done" })).toBeVisible();
-  await page.reload();
+});
+
+test("no instant price: the studio says the price comes by offers, and the review shows the design with the way to ask", async ({ page }) => {
+  await page.route("**/cabin/quote", (route) => route.fulfill({ status: 422, json: { message: "No manufacturer can build this design right now." } }));
+  await onboarded(page);
+  await page.goto("/studio");
   await expect(page.getByTestId("cabin-studio-canvas")).toBeVisible();
-  await expect(page.locator("[data-studio-tour]")).toHaveCount(0);
+  await expect(page.locator("header").first().getByText("Price from factory offers")).toBeVisible();
+  await expect(page.getByText(/No manufacturer can build/)).toHaveCount(0);
+  await page.getByRole("button", { name: "Order", exact: true }).click();
+  await expect(page).toHaveURL(/\/design-cabin\/review$/);
+  await expect(page.getByRole("img", { name: "Your design" })).toBeVisible();
+  await expect(page.getByText("CARRARA_MARBLE")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Log in to ask for quotes" })).toBeVisible();
 });
 
 /* ------------------------------------------------------------------ immersive */
@@ -1120,7 +1159,8 @@ test.describe("in the Montra app (studio WebView)", () => {
     await onboarded(page);
     await page.goto("/studio");
 
-    const failed = page.getByTestId("studio-price-failed");
+    // On the top bar here; on a phone it is on the editor sheet's line.
+    const failed = page.getByTestId("studio-price-failed").filter({ visible: true });
     await expect(failed).toBeVisible();
     await expect(failed).toContainText("Couldn't get a price right now.");
     await expect(page.getByText("Pricing…")).toHaveCount(0);

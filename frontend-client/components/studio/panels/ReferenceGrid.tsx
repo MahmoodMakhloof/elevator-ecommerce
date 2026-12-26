@@ -287,8 +287,11 @@ function ModelCard({
           <Users className="size-3.5" aria-hidden />
           {fill(t("refs.persons"), { n: persons })}
           <span aria-hidden>·</span>
-          <span dir="ltr" className="tabular-nums">
-            {model.widthMm} × {model.depthMm} {t("unit.mm")}
+          <span className="tabular-nums">
+            <bdi dir="ltr">
+              {model.widthMm} × {model.depthMm}
+            </bdi>{" "}
+            {t("unit.mm")}
           </span>
         </p>
         <div className={cn("grid gap-1.5", pro && "grid-cols-2")}>

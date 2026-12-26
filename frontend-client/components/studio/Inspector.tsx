@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { AccessoriesPanel } from "./panels/AccessoriesPanel";
 import { CopPanel } from "./panels/CopPanel";
 import { DoorsPanel } from "./panels/DoorsPanel";
-import { EngineeringPanel, EngineeringPill } from "./panels/EngineeringPanel";
+import { EngineeringPanel } from "./panels/EngineeringPanel";
 import { FinishPanel } from "./panels/FinishPanel";
 import { LayoutPanel } from "./panels/LayoutPanel";
 import { LightingSection } from "./panels/LightingSection";
@@ -17,7 +17,7 @@ import { LandingPanel } from "./panels/LandingPanel";
 import { CeilingProSection, FloorProSection } from "./panels/SurfaceProSections";
 import { toolDef } from "./tools";
 import { CompliancePanel } from "./ease/CompliancePanel";
-import { NextSteps, PanelTip } from "./ease/Guidance";
+import { NextBar, PanelTip } from "./ease/Guidance";
 
 /** The panel for one tool. */
 function ToolPanel({ tool }: { tool: StudioTool }) {
@@ -90,18 +90,13 @@ export function Inspector({ className }: { className?: string }) {
           </p>
         </div>
       </header>
-      {/* Simple mode: the always-visible steps, and a tip on top of the panel (components/studio/ease). */}
-      {!pro && <NextSteps />}
       <div className="flex-1 p-5 max-lg:p-4 max-lg:pb-[calc(1rem+env(safe-area-inset-bottom))]">
-        {!pro && <PanelTip key={"tip-" + active} tool={active} />}
         {/* Keyed so a panel's local state (a custom load field, a style filter) resets per tool. */}
         <ToolPanel key={active} tool={active} />
+        {!pro && <PanelTip key={"tip-" + active} tool={active} />}
       </div>
-      {!pro && (
-        <footer className="sticky bottom-0 z-10 border-t border-border bg-card/95 px-5 py-3 backdrop-blur max-lg:px-4 max-lg:py-2 max-lg:pb-[max(env(safe-area-inset-bottom),0.5rem)]">
-          <EngineeringPill />
-        </footer>
-      )}
+      {/* Simple mode: the car's capacity and the one next step (components/studio/ease). */}
+      {!pro && <NextBar />}
     </aside>
   );
 }

@@ -27,6 +27,8 @@ export interface ToolDef {
   icon: LucideIcon;
   label: StudioKey;
   hint: StudioKey;
+  /** Under the icon in the desktop rail, where the whole name has no room. */
+  short?: StudioKey;
   /** Only offered in Pro mode. */
   pro?: boolean;
 }
@@ -42,7 +44,7 @@ export const TOOLS: ToolDef[] = [
   { id: "cop", icon: PanelsTopLeft, label: "tool.cop", hint: "hint.cop" },
   { id: "accessories", icon: Gem, label: "tool.accessories", hint: "hint.accessories" },
   { id: "layout", icon: Move3d, label: "tool.layout", hint: "hint.layout" },
-  { id: "compliance", icon: ShieldCheck, label: "tool.compliance", hint: "hint.compliance" },
+  { id: "compliance", icon: ShieldCheck, label: "tool.compliance", short: "tool.complianceShort", hint: "hint.compliance" },
   { id: "landing", icon: DoorClosed, label: "tool.landing", hint: "hint.landing" },
   { id: "engineering", icon: DraftingCompass, label: "tool.engineering", hint: "hint.engineering", pro: true },
 ];

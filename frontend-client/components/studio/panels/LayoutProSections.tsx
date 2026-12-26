@@ -255,7 +255,7 @@ export function FeaturePanelsSection({ layout, pro }: { layout: CabinLayout; pro
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-[13px] font-medium text-text-muted">{t("layout.panel")}</h3>
         {pro ? (
-          <span className="text-xs tabular-nums text-muted-foreground" dir="ltr">
+          <span className="text-xs tabular-nums text-muted-foreground">
             {panels.length} / {FEATURE_PANELS_MAX}
           </span>
         ) : (

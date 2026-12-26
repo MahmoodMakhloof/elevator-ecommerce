@@ -26,7 +26,13 @@ const STEPS: TourStep[] = [
     body: "tour.themes.body",
     prepare: () => useStudioUiStore.getState().setTool("references"),
   },
-  { target: "[data-studio-next]", title: "tour.next.title", body: "tour.next.body" },
+  {
+    target: "[data-studio-next]",
+    title: "tour.next.title",
+    body: "tour.next.body",
+    // Phones: the bar is part of the sheet, which has to be open.
+    prepare: () => useStudioUiStore.getState().setTool("size"),
+  },
   { target: "[data-studio-topbar], header", title: "tour.order.title", body: "tour.order.body" },
 ];
 
@@ -37,7 +43,7 @@ const boxOf = (el: Element): Box => {
 };
 
 /**
- * The first-visit coach marks: five short steps, each outlining one part of
+ * The coach marks, started from the shortcuts, the search or the phone's «المزيد»: five short steps, each outlining one part of
  * the studio. Unobtrusive by design — no backdrop, nothing blocked, focus left
  * where it is (the card is announced instead); Esc or × ends it for good.
  */

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Eye } from "lucide-react";
 import { useStudioText } from "@/lib/cabin/studio-i18n";
 import type { Cabin3DHandle } from "@/components/cabin/Cabin3DView";
@@ -21,9 +22,10 @@ import { useStoresHydrated } from "./useStoresHydrated";
 import { AuthGateDialog } from "./AuthGateDialog";
 import { ShareDialog } from "./ShareDialog";
 import { openSheetTab, useStudioExport } from "./ExportMenu";
-import { authDecision } from "@/lib/cabin/saved-designs";
+import { saveLook } from "@/lib/cabin/design-look";
+import { authDecision, designHash } from "@/lib/cabin/saved-designs";
 import { useAuthStore } from "@/lib/store/auth.store";
-import { StudioAppOrderContext, useStudioActions, type SharedLink } from "./useStudioActions";
+import { StudioOrderContext, useStudioActions, type SharedLink } from "./useStudioActions";
 import { useInMontraApp } from "@/lib/studio/app-bridge";
 import { EaseLayer } from "./ease/EaseLayer";
 import { useImmersiveStore } from "@/lib/cabin/three/immersive.store";
@@ -37,8 +39,8 @@ export interface StudioShellProps {
   gateBackTo?: string;
 }
 
-/** The phone's quick editor: title, one row of finishes, one row of actions. */
-const QUICK_STRIP_PX = 224;
+/** The phone's quick editor: title, one row of finishes and, but for the floor, one row of actions. */
+const quickStripPx = (key: string | undefined) => (key === "FLOOR" ? 176 : 240);
 
 /** True when a key press belongs to a text field, not to the studio. */
 function isTyping(target: EventTarget | null): boolean {
@@ -86,13 +88,13 @@ export function StudioSkeleton({ readOnly = false }: { readOnly?: boolean }) {
         className={cn(
           "flex min-h-0 flex-1 flex-col overflow-hidden",
           "lg:grid",
-          readOnly ? "lg:grid-cols-1" : "lg:grid-cols-[64px_minmax(0,1fr)_360px]",
+          readOnly ? "lg:grid-cols-1" : "lg:grid-cols-[88px_minmax(0,1fr)_360px]",
         )}
       >
         {!readOnly && (
           <div className="order-2 flex h-[70px] shrink-0 gap-1 border-y border-border bg-card px-2 py-1.5 max-lg:hidden lg:order-none lg:h-auto lg:flex-col lg:items-center lg:gap-1.5 lg:border-y-0 lg:border-e lg:py-3">
             {Array.from({ length: 8 }, (_, i) => (
-              <Bone key={i} className="h-14 w-16 shrink-0 lg:size-11" />
+              <Bone key={i} className="h-14 w-16 shrink-0 lg:h-13 lg:w-20" />
             ))}
           </div>
         )}
@@ -135,6 +137,7 @@ function SharedBanner() {
 function StudioWorkspace({ readOnly = false, onOpenCopy, gateBackTo }: StudioShellProps) {
   const view3d = useRef<Cabin3DHandle>(null);
   const t = useStudioText();
+  const router = useRouter();
   const [shareLink, setShareLink] = useState<SharedLink | null>(null);
   const pro = useStudioUiStore((s) => s.mode === "pro");
   const onboarded = useStudioUiStore((s) => s.onboarded);
@@ -169,7 +172,9 @@ function StudioWorkspace({ readOnly = false, onOpenCopy, gateBackTo }: StudioShe
   }
   const sheetLayout = compact && !readOnly;
   // A tapped part: its short editor takes the sheet's place, and the sheet rests again after it.
-  const quickOpen = useStudioUiStore((s) => !!s.quick) && sheetLayout;
+  const quickKey = useStudioUiStore((s) => s.quick?.key);
+  const quickOpen = !!quickKey && sheetLayout;
+  const stripPx = quickStripPx(quickKey);
   const [wasQuick, setWasQuick] = useState(false);
   if (wasQuick !== quickOpen) {
     setWasQuick(quickOpen);
@@ -178,8 +183,13 @@ function StudioWorkspace({ readOnly = false, onOpenCopy, gateBackTo }: StudioShe
   const actions = useStudioActions();
   const { save, requireAuth, orderInApp } = actions;
   const inApp = useInMontraApp();
-  // Inside the Montra app, Order saves and hands the design to the app; on the website it stays null.
-  const appOrder = useMemo(() => (inApp && !readOnly ? () => void orderInApp() : null), [inApp, readOnly, orderInApp]);
+  // Inside the Montra app, Order saves and hands the design to the app; on the website it opens the review,
+  // with a picture of the cabin as it stands.
+  const order = useCallback(() => {
+    if (inApp) return void orderInApp();
+    saveLook(designHash(useCabinDesignStore.getState().buildInput(), ""), view3d.current?.snapshot({ width: 960, height: 720, walls: "xray" }));
+    router.push("/design-cabin/review");
+  }, [inApp, orderInApp, router]);
   const exporter = useStudioExport(view3d);
   const saveRef = useRef(save);
   useEffect(() => {
@@ -220,7 +230,7 @@ function StudioWorkspace({ readOnly = false, onOpenCopy, gateBackTo }: StudioShe
   }, [readOnly, showStart]);
 
   return (
-    <StudioAppOrderContext.Provider value={appOrder}>
+    <StudioOrderContext.Provider value={order}>
       <div className="fixed inset-0 flex flex-col bg-background text-foreground">
         <StudioTopBar
           readOnly={readOnly}
@@ -252,18 +262,19 @@ function StudioWorkspace({ readOnly = false, onOpenCopy, gateBackTo }: StudioShe
             // The start screen covers the workspace; nothing behind it is reachable until it closes.
             inert={showStart || undefined}
             // The canvas fills what the sheet leaves at its settled peek/half height (full covers it on purpose).
-            style={sheetLayout ? ({ "--studio-sheet": `${quickOpen ? QUICK_STRIP_PX : heights[Math.min(snap, 1)]}px` } as React.CSSProperties) : undefined}
+            style={sheetLayout ? ({ "--studio-sheet": `${quickOpen ? stripPx : heights[Math.min(snap, 1)]}px` } as React.CSSProperties) : undefined}
             className={cn(
               // Phones: the 3D view stays on screen above the editor sheet, so every change is seen as it is made.
               "relative flex min-h-0 flex-1 flex-col overflow-hidden max-lg:bg-surface",
               "lg:grid",
-              readOnly ? "lg:grid-cols-1" : "lg:grid-cols-[64px_minmax(0,1fr)_360px]",
+              readOnly ? "lg:grid-cols-1" : "lg:grid-cols-[88px_minmax(0,1fr)_360px]",
             )}
           >
             <StudioCanvas
               viewRef={view3d}
               readOnly={readOnly}
               defer3D={showStart}
+              sheetOpen={sheetLayout && snap !== PEEK}
               onPhoto={() => requireAuth("export", () => useImmersiveStore.getState().setPhotoOpen(true))}
               onRequestShareLink={readOnly ? undefined : async () => (await actions.share())?.url ?? null}
               className={cn(
@@ -274,7 +285,7 @@ function StudioWorkspace({ readOnly = false, onOpenCopy, gateBackTo }: StudioShe
                   : "h-[calc(100%-var(--studio-sheet,50dvh))] min-h-[140px] shrink-0 lg:col-start-2 lg:row-start-1",
               )}
             />
-            {quickOpen && <QuickEditor compact style={{ height: QUICK_STRIP_PX }} />}
+            {quickOpen && <QuickEditor compact style={{ height: stripPx }} />}
             {!readOnly && !quickOpen && (
               <StudioSheet
                 compact={sheetLayout}
@@ -305,6 +316,6 @@ function StudioWorkspace({ readOnly = false, onOpenCopy, gateBackTo }: StudioShe
         {/* Shortcuts, command palette, tour, compare, canvas toolbar (components/studio/ease). */}
         {!readOnly && <EaseLayer onSave={() => void save()} />}
       </div>
-    </StudioAppOrderContext.Provider>
+    </StudioOrderContext.Provider>
   );
 }

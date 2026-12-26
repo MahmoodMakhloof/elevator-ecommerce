@@ -1,7 +1,6 @@
 "use client";
 
-import { AlertOctagon, AlertTriangle, CheckCircle2, Info } from "lucide-react";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { AlertOctagon, AlertTriangle, CheckCircle2, Factory, Info } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useI18n } from "@/lib/i18n";
 import type { CheckLevel } from "@/lib/cabin/engineering";
@@ -45,7 +44,7 @@ export function EngineeringPanel() {
               {tile.label}
               {tile.note && <span className="rounded bg-accent px-1 text-xs text-primary">{tile.note}</span>}
             </dt>
-            <dd className={cn("mt-0.5 text-lg font-semibold tabular-nums text-foreground", tile.tone)} dir="ltr">
+            <dd className={cn("mt-0.5 text-lg font-semibold tabular-nums text-foreground", tile.tone)}>
               {tile.value}
               {tile.unit && <span className="ms-1 text-xs font-normal text-muted-foreground">{tile.unit}</span>}
             </dd>
@@ -57,17 +56,15 @@ export function EngineeringPanel() {
   );
 }
 
-/** The checks, the quote error (if any) and the advisory disclaimer. Shared by Pro's panel and Simple's dialog. */
+/** The checks, a word on the price when none comes by itself, and the disclaimer. Shared by Pro's panel and Simple's dialog. */
 export function CheckList() {
   const t = useStudioText();
   const { locale } = useI18n();
   const { checks } = useEngineering();
-  const quoteErrorRaw = useCabinDesignStore((s) => s.quoteError);
-  // A rate-limited quote shows localized "retrying shortly" text, never the raw 429 message.
-  // A price that never came back (QUOTE_FAILED) says nothing about the design: the top bar's
-  // price pill shows it with Retry, so the checks list stays about the design itself.
-  const quoteError =
-    quoteErrorRaw === QUOTE_THROTTLED ? t("price.throttled") : quoteErrorRaw === QUOTE_FAILED ? null : quoteErrorRaw;
+  const quoteError = useCabinDesignStore((s) => s.quoteError);
+  // Only «no factory prices this one automatically» is said here, and as news about the price, not as a fault of the
+  // design. A price that never came back (or was rate-limited) is the price line's own business, with its Retry.
+  const byOffers = !!quoteError && quoteError !== QUOTE_THROTTLED && quoteError !== QUOTE_FAILED;
 
   return (
     <div className="space-y-3">
@@ -92,12 +89,14 @@ export function CheckList() {
           );
         })}
       </ul>
-      {quoteError && (
-        <Alert variant="destructive" className="p-3 [&>svg]:start-3 [&>svg]:top-3">
-          <AlertOctagon className="size-4" aria-hidden />
-          <AlertTitle className="text-xs font-semibold">{t("eng.quoteError")}</AlertTitle>
-          <AlertDescription className="text-xs">{quoteError}</AlertDescription>
-        </Alert>
+      {byOffers && (
+        <div className="flex items-start gap-2.5 rounded-md border border-border bg-surface p-2.5">
+          <Factory className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            <span className="font-semibold text-foreground">{t("price.offers")}. </span>
+            {t("price.offersHint")}
+          </p>
+        </div>
       )}
       <p className="flex items-start gap-1.5 text-xs leading-relaxed text-muted-foreground">
         <Info className="mt-px size-3.5 shrink-0" aria-hidden />
@@ -118,24 +117,19 @@ export function EngineeringPill() {
         <button
           type="button"
           className={cn(
-            "flex w-full items-center justify-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            ok
-              ? "border-success/30 bg-success-soft text-success hover:border-success/50"
-              : worst === "error"
-                ? "border-destructive/30 bg-destructive-soft text-destructive hover:border-destructive/50"
-                : "border-warning/30 bg-warning-soft text-warning hover:border-warning/50",
+            "-ms-2 inline-flex h-10 min-w-0 items-center gap-1.5 rounded-md px-2 text-[13px] font-medium transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            ok ? "text-success" : worst === "error" ? "text-destructive" : "text-warning",
           )}
         >
           {ok ? (
             <>
-              {fill(t("eng.pillOk"), { n: persons })}
-              <span aria-hidden className="h-3 w-px bg-current opacity-30" />
-              <CheckCircle2 className="size-3.5" aria-hidden />
+              <CheckCircle2 className="size-4 shrink-0" aria-hidden />
+              <span className="truncate">{fill(t("eng.pillOk"), { n: persons })}</span>
             </>
           ) : (
             <>
-              <AlertTriangle className="size-3.5" aria-hidden />
-              {t("eng.pillReview")}
+              <AlertTriangle className="size-4 shrink-0" aria-hidden />
+              <span className="truncate">{t("eng.pillReview")}</span>
             </>
           )}
         </button>

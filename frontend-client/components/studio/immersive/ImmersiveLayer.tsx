@@ -128,7 +128,7 @@ export function ImmersiveLayer({ showControls, readOnly = false, onPhoto, onRequ
           aria-label={t("imm.tools")}
           data-immersive-tools
           // Phones: these live in the canvas toolbar and its "More" sheet (MobileCanvasToolbar).
-          className="pointer-events-none absolute top-[52px] start-3 z-10 flex min-[1700px]:top-3 flex-row items-center gap-1.5 max-lg:hidden"
+          className="pointer-events-none absolute top-[52px] start-3 z-10 flex xl:top-3 flex-row items-center gap-1.5 max-lg:hidden"
         >
           <button
             type="button"

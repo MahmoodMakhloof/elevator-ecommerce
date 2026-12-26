@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Users } from "lucide-react";
+import { Check } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { personsForLoad } from "@/lib/cabin/engineering";
 import { useStudioText } from "@/lib/cabin/studio-i18n";
@@ -70,9 +70,11 @@ function SimpleSize() {
             sizeChange(() => applySizePreset(profile.sizePresets[i])),
           )
         }
-        className="grid grid-cols-1 gap-2">
+        className="grid grid-cols-2 gap-2">
         {profile.sizePresets.map((p, i) => {
           const on = matches(p, dimensions);
+          const name = nameOf(p);
+          const persons = personsForLoad(p.ratedLoadKg);
           return (
             <button
               key={p.code}
@@ -82,30 +84,30 @@ function SimpleSize() {
               tabIndex={rovingTabIndex(i, activeIndex)}
               onClick={() => sizeChange(() => applySizePreset(p))}
               className={cn(
-                "flex items-center gap-3 rounded-lg border p-3 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "relative flex items-center gap-2.5 rounded-lg border p-2.5 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 on ? "border-primary bg-accent/60 ring-1 ring-primary" : "border-border hover:border-border-strong hover:bg-muted/50",
               )}
             >
               <PresetGlyph preset={p} limits={profile.limits} on={on} />
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-semibold text-foreground">{nameOf(p)}</span>
-                <span className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <Users className="size-3.5" aria-hidden />
-                  {fill(t("fit.persons"), { n: personsForLoad(p.ratedLoadKg) })}
+              <span className="min-w-0 flex-1 text-xs tabular-nums text-muted-foreground">
+                <span className="block text-[13px] font-semibold text-foreground">{name}</span>
+                <span className="mt-0.5 block whitespace-nowrap">
+                  <bdi dir="ltr">
+                    {p.widthMm} × {p.depthMm}
+                  </bdi>{" "}
+                  {t("unit.mm")}
                 </span>
-                <span className="mt-0.5 block text-xs tabular-nums text-muted-foreground" dir="ltr">
-                  {p.widthMm} × {p.depthMm} {t("unit.mm")} · {p.ratedLoadKg} {t("unit.kg")}
+                <span className="block">
+                  {p.ratedLoadKg} {t("unit.kg")}
+                  {/* Most presets are named by their persons already. */}
+                  {!new RegExp(`(^|\\D)${persons}(\\D|$)`).test(name) && <> · {fill(t("refs.persons"), { n: persons })}</>}
                 </span>
               </span>
-              <span
-                aria-hidden
-                className={cn(
-                  "flex size-5 shrink-0 items-center justify-center rounded-full border",
-                  on ? "border-primary bg-primary text-primary-foreground" : "border-border-strong",
-                )}
-              >
-                {on && <Check className="size-3" strokeWidth={3} />}
-              </span>
+              {on && (
+                <span aria-hidden className="absolute end-1.5 top-1.5 flex size-4 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                  <Check className="size-2.5" strokeWidth={3.5} />
+                </span>
+              )}
             </button>
           );
         })}
@@ -126,12 +128,12 @@ function SimpleSize() {
 
 /** A tiny floor-plan rectangle: the preset's footprint, to scale within the type's limits. */
 function PresetGlyph({ preset, limits, on }: { preset: Preset; limits: ElevatorTypeProfile["limits"]; on: boolean }) {
-  const box = 40;
+  const box = 34;
   const scale = box / Math.max(limits.maxWidthMm, limits.maxDepthMm);
   const w = Math.max(8, preset.widthMm * scale);
   const d = Math.max(8, preset.depthMm * scale);
   return (
-    <span aria-hidden className="flex size-12 shrink-0 items-center justify-center rounded-md bg-muted">
+    <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-md bg-muted">
       <span
         className={cn("block rounded-[3px] border-2", on ? "border-primary bg-primary/15" : "border-foreground/40 bg-card")}
         style={{ width: w, height: d }}
@@ -253,7 +255,7 @@ function RatedLoad() {
           <SelectItem value="auto">{fill(t("size.loadAuto"), { n: recommendedLoadKg })}</SelectItem>
           {profile.loadSteps.map((kg) => (
             <SelectItem key={kg} value={String(kg)}>
-              <span dir="ltr" className="tabular-nums">
+              <span className="tabular-nums">
                 {kg} {t("unit.kg")}
               </span>
               <span className="ms-2 text-muted-foreground">· {fill(t("refs.persons"), { n: personsForLoad(kg) })}</span>
@@ -273,7 +275,7 @@ function RatedLoad() {
           // On auto the field shows the recommended load: typing that same value pins it.
           alwaysCommit={ratedLoadKg === null}
           onCommit={(v) => setRatedLoad(v)}
-          hint={`${MIN_LOAD}–${MAX_LOAD} ${t("unit.kg")}`}
+          hint={`${fill(t("size.range"), { min: MIN_LOAD, max: MAX_LOAD })} ${t("unit.kg")}`}
         />
       )}
     </PanelSection>
@@ -294,7 +296,7 @@ function SizeReadout() {
       {tiles.map((tile) => (
         <div key={tile.label} className="rounded-md border border-border bg-muted/40 px-2.5 py-2">
           <dt className="text-xs text-muted-foreground">{tile.label}</dt>
-          <dd className={cn("mt-0.5 text-sm font-semibold tabular-nums", tile.warn ? "text-destructive" : "text-foreground")} dir="ltr">
+          <dd className={cn("mt-0.5 text-sm font-semibold tabular-nums", tile.warn ? "text-destructive" : "text-foreground")}>
             {tile.value}
           </dd>
         </div>

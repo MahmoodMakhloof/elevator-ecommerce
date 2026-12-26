@@ -6,6 +6,7 @@ import {
   ArrowLeftRight,
   Box,
   Camera,
+  Compass,
   DoorOpen,
   Ellipsis,
   Eye,
@@ -167,7 +168,8 @@ export function MobileCanvasToolbar({ show3d, readOnly = false, onPhoto }: Mobil
   if (walkIn) return null;
   const has3d = show3d && !!controls && !!studio;
   const issues = readOnly ? 0 : checks.filter((c) => c.status === "warn" || c.status === "fail").length;
-  const failing = !readOnly && checks.some((c) => c.status === "fail");
+  const failures = readOnly ? 0 : checks.filter((c) => c.status === "fail").length;
+  const failing = failures > 0;
   const hasMore = has3d || !readOnly;
   if (!has3d && !hasMore) return null;
 
@@ -177,7 +179,7 @@ export function MobileCanvasToolbar({ show3d, readOnly = false, onPhoto }: Mobil
   };
   const ease = useStudioEaseStore.getState;
   const imm = useImmersiveStore.getState;
-  const moreLabel = issues ? fill(t("m.moreIssues"), { n: issues }) : t("m.more");
+  const moreLabel = failing ? fill(t("m.moreIssues"), { n: failures }) : t("m.more");
 
   return (
     <>
@@ -219,15 +221,13 @@ export function MobileCanvasToolbar({ show3d, readOnly = false, onPhoto }: Mobil
                   className={cn(ROUND, "text-foreground hover:bg-muted")}
                 >
                   <Ellipsis className="size-5" strokeWidth={1.75} aria-hidden />
-                  {issues > 0 && (
+                  {/* Advice waits in the sheet; only what a design must fix is counted on the button. */}
+                  {failing && (
                     <span
                       aria-hidden
-                      className={cn(
-                        "absolute -top-0.5 -end-0.5 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-xs font-semibold tabular-nums ring-2 ring-card",
-                        failing ? "bg-destructive text-destructive-foreground" : "bg-warning text-warning-foreground",
-                      )}
+                      className="absolute -top-0.5 -end-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-xs font-semibold tabular-nums text-destructive-foreground ring-2 ring-card"
                     >
-                      {issues}
+                      {failures}
                     </span>
                   )}
                 </button>
@@ -293,6 +293,7 @@ export function MobileCanvasToolbar({ show3d, readOnly = false, onPhoto }: Mobil
                           disabled={!saved}
                           onClick={after(() => ease().setCompareOpen(true))}
                         />
+                        <Row icon={Compass} label={t("keys.tour")} onClick={after(() => ease().startTour())} />
                         {!coarse && (
                           <Row icon={Keyboard} label={t("keys.title")} onClick={after(() => ease().setShortcutsOpen(true))} />
                         )}
