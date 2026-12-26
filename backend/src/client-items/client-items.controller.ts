@@ -89,7 +89,7 @@ export class ClientItemsController {
   @Public()
   @Get('sitemap')
   @ApiOperation({
-    summary: 'Every active item as { id, slug, updatedAt } for the sitemap (public, no pricing)',
+    summary: 'Every active item as { id, slug, updatedAt, image } for the sitemap (public, no pricing)',
   })
   async sitemap() {
     return { items: await this.clientItemsService.findAllForSitemap() };

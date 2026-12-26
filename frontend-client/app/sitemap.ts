@@ -79,6 +79,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Brand landing pages ("ماكينة مونتناري"): the hub plus every brand with a
   // range big enough to index — the smaller ones are noindex.
   const brands = await fetchBrands()
+  // A maker's page is news when one of its products is: the latest of its choices on the shelves.
+  const brandChanged = new Map<string, string>()
+  for (const f of shelves.flatMap((s) => s.facets))
+    if (f.kind === 'brand' && f.updatedAt && f.updatedAt > (brandChanged.get(f.slug) ?? '')) brandChanged.set(f.slug, f.updatedAt)
   const brandEntries = brands.length
     ? [
         { url: `${SITE}/brands`, changeFrequency: 'weekly' as const, priority: 0.7 },
@@ -86,6 +90,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
           .filter((b) => b.productCount >= MIN_INDEXABLE_PRODUCTS)
           .map((b) => ({
             url: `${SITE}/brands/${encodeURIComponent(b.slug)}`,
+            ...(brandChanged.has(b.slug) ? { lastModified: brandChanged.get(b.slug)! } : {}),
             changeFrequency: 'weekly' as const,
             priority: 0.8,
           })),
@@ -113,6 +118,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...(it.updatedAt ? { lastModified: it.updatedAt } : {}),
     changeFrequency: 'weekly' as const,
     priority: 0.6,
+    // The product's photo, at the address the page itself gives: people look for a part by its picture.
+    ...(it.image?.includes('/uploads/') ? { images: [publicImageUrl(it.image, SITE)] } : {}),
   }))
 
   // Projects gallery: listed only while it has published projects (the page

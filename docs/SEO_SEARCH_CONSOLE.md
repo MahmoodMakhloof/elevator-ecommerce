@@ -76,3 +76,6 @@ the backend reads the site's own `sitemap.xml`, takes the pages whose `lastmod` 
   `frontend-client/public/<key>.txt`. It is public by design. To change it, change the file and `INDEXNOW_KEY` together (a test holds them equal).
 - So `lastmod` has to be true: it is the product's, the shelf's or the choice's last real change, not the day of the build.
 - Engines being away is logged as a warning, and the next day tries again.
+
+The sitemap also names each page's own picture (a product's photo at its `/trimmed/…` address, a shelf's and a guide's 3D
+picture), for the picture results: the API host's own copies carry `noindex`.

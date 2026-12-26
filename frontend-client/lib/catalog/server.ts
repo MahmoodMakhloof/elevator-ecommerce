@@ -55,16 +55,16 @@ export async function fetchAllItems(): Promise<Item[]> {
 }
 
 /**
- * Lightweight item list for the sitemap — slug/id + updatedAt only, from the
- * dedicated no-pricing endpoint. (The paged listing caps at 50, which silently
- * dropped ~1,050 products from the sitemap.)
+ * Lightweight item list for the sitemap — slug/id, updatedAt and the first
+ * picture, from the dedicated no-pricing endpoint. (The paged listing caps at
+ * 50, which silently dropped ~1,050 products from the sitemap.)
  */
 export async function fetchAllItemsForSitemap(): Promise<
-  { id: string; slug?: string; updatedAt?: string }[]
+  { id: string; slug?: string; updatedAt?: string; image?: string | null }[]
 > {
   try {
     const res = await fetchFromApi<{
-      items: { id: string; slug?: string; updatedAt?: string }[];
+      items: { id: string; slug?: string; updatedAt?: string; image?: string | null }[];
     }>(`/client/items/sitemap`, undefined, { revalidate: 3600 });
     return Array.isArray(res.items) ? res.items : [];
   } catch {

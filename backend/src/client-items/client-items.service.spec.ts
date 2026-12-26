@@ -92,6 +92,18 @@ describe('ClientItemsService', () => {
     });
   });
 
+  it('lists every product for the sitemap with its first picture', async () => {
+    const updatedAt = new Date('2026-12-26T10:00:00Z');
+    prisma.item.findMany.mockResolvedValue([
+      { id: 'a', slug: 'سيكور', updatedAt, images: ['/uploads/1.webp', '/uploads/2.webp'] },
+      { id: 'b', slug: null, updatedAt, images: null },
+    ]);
+    expect(await service.findAllForSitemap()).toEqual([
+      { id: 'a', slug: 'سيكور', updatedAt, image: '/uploads/1.webp' },
+      { id: 'b', slug: null, updatedAt, image: null },
+    ]);
+  });
+
   describe('findParts', () => {
     const shelf = (slug: string) => ({ id: `id-${slug}`, slug, name: slug, nameAr: slug, image: null });
     beforeEach(() => {

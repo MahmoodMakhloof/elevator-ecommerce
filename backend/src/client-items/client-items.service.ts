@@ -370,13 +370,15 @@ export class ClientItemsService {
    * sitemap needs none), so it stays one cheap query however large the
    * catalogue grows — the paginated list above is capped at 50 per page.
    */
-  async findAllForSitemap(): Promise<{ id: string; slug: string | null; updatedAt: Date }[]> {
-    return this.prisma.item.findMany({
+  async findAllForSitemap(): Promise<{ id: string; slug: string | null; updatedAt: Date; image: string | null }[]> {
+    const items = await this.prisma.item.findMany({
       where: { isActive: true },
-      select: { id: true, slug: true, updatedAt: true },
+      select: { id: true, slug: true, updatedAt: true, images: true },
       orderBy: { createdAt: 'desc' },
       take: 50_000, // the sitemap protocol's own per-file ceiling
     });
+    // Its first picture goes with the page, for the picture results of a search.
+    return items.map(({ images, ...item }) => ({ ...item, image: Array.isArray(images) && typeof images[0] === 'string' ? images[0] : null }));
   }
 
   /**
