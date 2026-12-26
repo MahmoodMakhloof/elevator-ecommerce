@@ -370,6 +370,17 @@ export const common = {
     openFailed: 'Could not open the link',
     title: 'Maintenance guide',
     partCard: 'See how the part works in 3D',
+    /** The block on the home screens. */
+    home: {
+      open: 'Open the guide',
+      enter: 'Step into the lift',
+      faults: 'Start from the fault',
+      other: 'Something else',
+      technician: { title: 'Maintenance guide', lead: 'The whole lift in 3D', body: 'Run each part and take it apart: why it fails and in what order to check it.' },
+      company: { title: 'Maintenance guide for your team', lead: 'The whole lift in 3D', body: 'How each part works, its faults and the order to check them, ready for any technician you have.' },
+      owner: { title: 'Something wrong with your lift?', lead: 'Find the cause first', body: 'Choose what you see, then answer yes or no until you reach the cause.' },
+      trader: { title: 'Maintenance guide', lead: 'Every part: where it sits and how it works', body: 'Know what the customer asks for before you price it.' },
+    },
     hub: {
       searchPlaceholder: 'Part name, symptom or code',
       clear: 'Clear search',

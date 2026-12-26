@@ -10,6 +10,9 @@ export const dashboard = {
   /** Kept for the interpolate() doc example. */
   welcomeBack: "أهلًا بك يا {name}",
   subtitleSupplier: "هذا ملخص طلباتك ومنتجاتك.",
+  guideTitle: "كل قطعة: أين تركب وكيف تعمل",
+  guideBody: "افهم ما يطلبه العميل قبل أن تسعّره، على مصعد كامل ثلاثي الأبعاد.",
+  guideOpen: "افتح دليل الصيانة",
   subtitleFactory: "هذا ملخص عروض وطلبات الكبائن الخاصة بك.",
 
   periodLabel: "الفترة",

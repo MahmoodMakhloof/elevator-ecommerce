@@ -57,6 +57,8 @@ export const account = {
     COMPANY: { none: 'شركة · غير موثّقة', pending: 'شركة · التوثيق قيد المراجعة', rejected: 'شركة · التوثيق يحتاج إلى تعديل' },
   },
   verifyCard: {
+    /** The button of the one-line card on the Home. */
+    short: { none: 'وثّق', pending: 'أضف أعمالك', rejected: 'عدّل' },
     TECHNICIAN: {
       title: 'وثّق حسابك لتصلك طلبات العملاء',
       jobs: 'طلبات صيانة وتركيب قريبة منك',

@@ -55,6 +55,7 @@ export const roleHome = {
   hero: {
     jobs: 'Job requests',
     part: 'Ask for a part',
+    guide: 'Maintenance guide',
     faults: 'Fault codes',
     store: 'Store',
     multi: 'Multi-item request',
@@ -67,7 +68,9 @@ export const roleHome = {
     titleCOMPANY: 'Tools for your company',
     cabin: { tag: 'Cabin Studio', title: 'Design the cabin with your customer, a verified factory makes it' },
     used: { tag: 'Used market', title: 'Buy and sell used parts and equipment' },
-    guides: { tag: 'Maintenance guides', title: 'Inspection and maintenance steps, and fault fixes', a11y: 'A guide page with a check mark' },
+    calculator: { tag: 'Price calculator', title: 'An estimate for a whole lift to show your customer' },
+    bom: { tag: 'Bill of materials', title: 'From the lift’s specs to a list of parts' },
+    faults: { tag: 'Fault codes', title: 'What a code means and what to check first' },
   },
   discover: {
     categories: 'Categories',
@@ -107,7 +110,6 @@ export const roleHome = {
       calculator: 'Elevator price calculator',
       bom: 'Spec to bill of materials',
       faults: 'Fault codes',
-      guides: 'Maintenance guides',
       open: 'Open the tool',
     },
     free: 'Free for customers, no service fees.',

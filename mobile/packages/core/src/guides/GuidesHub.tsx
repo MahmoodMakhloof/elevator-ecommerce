@@ -5,8 +5,8 @@
  *  - الأدوات: the safety chain and its drill, the visit list.
  * The same content and the same order as the website's /guides.
  */
-import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { FlatList, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useI18n } from '../i18n/I18nProvider';
@@ -15,8 +15,6 @@ import { Divider } from '../ui/Divider';
 import { EmptyState } from '../ui/EmptyState';
 import { Icon } from '../ui/Icon';
 import type { IconName } from '../ui/iconMap';
-import { SearchField } from '../ui/SearchField';
-import { SegmentedTabs } from '../ui/SegmentedTabs';
 import { Text } from '../ui/Text';
 import { useTheme } from '../ui/theme';
 import { Block, PROSE } from './ArticleParts';
@@ -28,40 +26,52 @@ import { quickOf } from './content/quick';
 import { SAFETY_GUIDE_SLUG, VISIT_GUIDE_SLUG } from './content/tech';
 import { HYDRAULIC_SLUG, PLACE_CARDS, partCard, shortName, type PartCard } from './guideNames';
 import { LIFT_ASPECT } from './GuideScreens';
+import { HubBar } from './HubBar';
 import { GuideNavContext, useGuideNav, type GuideNav } from './nav';
 import type { Pin } from './stage/protocol';
 import { StageView } from './stage/StageView';
 import { useStage } from './stage/useStage';
 
-type Way = 'parts' | 'faults' | 'tools';
+const WAYS = ['parts', 'faults', 'tools'] as const;
+export type GuideWay = (typeof WAYS)[number];
 
-export function GuidesHubScreen({ nav, technician = false }: { nav: GuideNav; /** The reader works on lifts: the lift comes first. */ technician?: boolean }) {
+export function GuidesHubScreen({ nav, start }: { nav: GuideNav; /** The way in it opens on; the lift itself unless a link says otherwise. */ start?: string }) {
   const c = useTheme().colors;
-  const { t, locale } = useI18n();
-  const [query, setQuery] = useState('');
-  const [way, setWay] = useState<Way>(technician ? 'parts' : 'faults');
-  const searching = query.trim().length > 0;
+  const { t } = useI18n();
+  const insets = useSafeAreaInsets();
+  const [way, setWay] = useState<GuideWay>(WAYS.find((k) => k === start) ?? 'parts');
+  /** The lift is loaded the first time it is looked at, then stays where it was left while another list is read. */
+  const lift = useRef(false);
+  lift.current ||= way === 'parts';
+  /** What is being searched for; null while the tabs are on show. */
+  const [query, setQuery] = useState<string | null>(null);
+  /** The lift has the whole screen. */
+  const [full, setFull] = useState(false);
+  const term = query?.trim() ?? '';
   return (
     <GuideNavContext.Provider value={nav}>
       <View style={[styles.flex, { backgroundColor: c.background }]}>
-        <View style={styles.top}>
-          <SearchField value={query} onChangeText={setQuery} placeholder={t('common.guides.hub.searchPlaceholder')} clearLabel={t('common.guides.hub.clear')} />
-          {searching ? null : (
-            <SegmentedTabs
-              options={(['parts', 'faults', 'tools'] as const).map((key) => ({ key, label: t(`common.guides.hub.${key}`) }))}
-              value={way}
-              onChange={setWay}
-            />
-          )}
-          {locale !== 'ar' ? (
-            <Text variant="caption" tone="muted">
-              {t('common.guides.hub.contentLanguage')}
-            </Text>
-          ) : null}
+        <View style={{ paddingTop: insets.top, backgroundColor: c.card }}>
+          {full ? null : <HubBar tabs={WAYS.map((key) => ({ key, label: t(`common.guides.hub.${key}`) }))} value={way} onChange={setWay} query={query} onQuery={setQuery} />}
         </View>
-        {searching ? <Results query={query} /> : way === 'parts' ? <LiftMap /> : way === 'faults' ? <FaultWay /> : <ToolWay />}
+        {lift.current ? (
+          <View style={[styles.flex, term || way !== 'parts' ? styles.away : null]}>
+            <LiftMap onFull={setFull} />
+          </View>
+        ) : null}
+        {term ? <Results term={term} /> : way === 'faults' ? <FaultWay /> : way === 'tools' ? <ToolWay /> : null}
       </View>
     </GuideNavContext.Provider>
+  );
+}
+
+/** For a reader in another language: the lessons themselves are Arabic. */
+function LanguageNote() {
+  const { t, locale } = useI18n();
+  return locale === 'ar' ? null : (
+    <Text variant="caption" tone="muted">
+      {t('common.guides.hub.contentLanguage')}
+    </Text>
   );
 }
 
@@ -96,10 +106,9 @@ function Row({ first, icon, thumb, title, text, warn, onPress }: { first?: boole
 
 const codeLike = (q: string) => /^[A-Za-z0-9.\-\s]{1,8}$/.test(q) && /[A-Za-z0-9]/.test(q);
 
-function Results({ query }: { query: string }) {
+function Results({ term }: { term: string }) {
   const { t } = useI18n();
   const nav = useGuideNav();
-  const term = query.trim();
   const hits = useMemo(() => (term.length > 1 ? searchGuides(ALL_GUIDES, term) : []), [term]);
   const code = codeLike(term);
   if (!code && !hits.length)
@@ -124,15 +133,20 @@ function Results({ query }: { query: string }) {
 }
 
 const LIFT = { ...ELEVATOR_MODEL };
+/** The places, second in the list, stay under the bar. */
+const STICKY = [1];
 const PLACE_PINS: Pin[] = PLACE_CARDS.map((p, i) => ({ key: { 'machine-room': 'motor', panel: 'panel', shaft: 'weight', car: 'cabin', landing: 'door_2', pit: 'buffer_2' }[p.key], label: p.nameAr, n: i + 1 }));
 
-function LiftMap() {
-  const theme = useTheme();
-  const c = theme.colors;
+/** The lift, then its parts by place, in one list: scrolling gives the parts the whole screen and the places stay on top. */
+function LiftMap({ onFull }: { onFull: (full: boolean) => void }) {
   const { t } = useI18n();
   const nav = useGuideNav();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
+  const list = useRef<ScrollView>(null);
+  /** The list's own height: what the lift takes in full screen. */
+  const [room, setRoom] = useState(0);
+  const [full, setFull] = useState(false);
   const stage = useStage(LIFT, { tap, place: (k) => go(k as PlaceKey) });
   const place = stage.view as PlaceKey | null;
   const here = PLACE_CARDS.find((p) => p.key === place);
@@ -149,10 +163,22 @@ function LiftMap() {
     stage.pins(pins);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the stage changes with every report of the page
   }, [there, pins]);
+  // In the list a finger moving up or down scrolls it and one moving sideways turns the lift; alone it takes every drag.
+  useEffect(() => {
+    if (there) stage.free(full);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [there, full]);
 
+  const top = (animated: boolean) => list.current?.scrollTo({ y: 0, animated });
   function go(key: PlaceKey | null) {
     if (key) stage.visit(key);
     else stage.reset();
+    top(true);
+  }
+  function fill(on: boolean) {
+    if (on) top(false);
+    setFull(on);
+    onFull(on);
   }
   function tap(node: string | null) {
     const at = node ? partAt(node) : undefined;
@@ -166,10 +192,12 @@ function LiftMap() {
   const shown = here ? [here] : PLACE_CARDS;
   const hydraulic = partCard(HYDRAULIC_SLUG);
   return (
-    <View style={styles.flex}>
+    <ScrollView ref={list} style={styles.flex} stickyHeaderIndices={STICKY} scrollEnabled={!full} onLayout={(e) => setRoom(e.nativeEvent.layout.height)}>
       <StageView
         stage={stage}
-        height={Math.round(Math.min(width * 1.1, height * 0.44))}
+        height={Math.round(Math.min(width * 1.1, height * 0.42))}
+        room={room}
+        onFull={fill}
         aspect={LIFT_ASPECT}
         pins={pins}
         onPlace={{ items: PLACE_PINS, choose: (label) => go(PLACE_CARDS.find((p) => p.nameAr === label)?.key ?? null) }}
@@ -195,27 +223,9 @@ function LiftMap() {
           ) : null
         }
       />
-      <View style={[styles.placesBar, { backgroundColor: c.card, borderBottomColor: c.border }]}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.places}>
-          {[null, ...PLACE_CARDS.map((p) => p.key)].map((k) => {
-            const on = place === k;
-            return (
-              <Pressable
-                key={k ?? 'all'}
-                onPress={() => go(k)}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: on }}
-                style={({ pressed }) => [styles.place, { borderRadius: theme.radius.full, borderColor: on ? c.action : c.borderStrong, backgroundColor: on ? c.action : pressed ? c.muted : c.card }]}
-              >
-                <Text variant="label" style={{ color: on ? c.onAction : c.text }}>
-                  {k ? PLACE_CARDS.find((p) => p.key === k)?.nameAr : t('common.guides.hub.whole')}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-      </View>
-      <ScrollView key={place ?? 'all'} style={styles.flex} contentContainerStyle={[styles.content, { paddingBottom: 24 + insets.bottom }]}>
+      <Places place={place} onChoose={go} />
+      <View style={[styles.content, { paddingBottom: 24 + insets.bottom }]}>
+        <LanguageNote />
         {shown.map((p) => (
           <View key={p.key} style={styles.gap8}>
             <Text variant="subheading" accessibilityRole="header">
@@ -234,7 +244,55 @@ function LiftMap() {
             <Row first thumb={hydraulic.thumb} title={hydraulic.nameAr} text={t('common.guides.hub.hydraulic')} onPress={() => nav.openGuide(HYDRAULIC_SLUG)} />
           </Block>
         ) : null}
-      </ScrollView>
+      </View>
+    </ScrollView>
+  );
+}
+
+const STOPS: (PlaceKey | null)[] = [null, ...PLACE_CARDS.map((p) => p.key)];
+
+/** The lift's places in one row, the chosen one always in sight. */
+function Places({ place, onChoose }: { place: PlaceKey | null; onChoose: (key: PlaceKey | null) => void }) {
+  const theme = useTheme();
+  const c = theme.colors;
+  const { t } = useI18n();
+  const row = useRef<FlatList<PlaceKey | null>>(null);
+  const was = useRef(place);
+  useEffect(() => {
+    if (was.current === place) return;
+    was.current = place;
+    row.current?.scrollToIndex({ index: Math.max(0, STOPS.indexOf(place)), viewPosition: 0.5, animated: true });
+  }, [place]);
+  return (
+    <View style={[styles.placesBar, { backgroundColor: c.card, borderBottomColor: c.border }]}>
+      <FlatList
+        ref={row}
+        horizontal
+        data={STOPS}
+        keyExtractor={(k) => k ?? 'all'}
+        extraData={place}
+        initialNumToRender={STOPS.length}
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.places}
+        // Not measured yet: the row is at its start, where the first choice stands.
+        onScrollToIndexFailed={() => undefined}
+        renderItem={({ item: k }) => {
+          const on = place === k;
+          return (
+            <Pressable
+              onPress={() => onChoose(k)}
+              hitSlop={6}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: on }}
+              style={({ pressed }) => [styles.place, { borderRadius: theme.radius.full, borderColor: on ? c.action : c.borderStrong, backgroundColor: on ? c.action : pressed ? c.muted : c.card }]}
+            >
+              <Text variant="label" style={{ color: on ? c.onAction : c.text }}>
+                {k ? PLACE_CARDS.find((p) => p.key === k)?.nameAr : t('common.guides.hub.whole')}
+              </Text>
+            </Pressable>
+          );
+        }}
+      />
     </View>
   );
 }
@@ -267,6 +325,7 @@ function FaultWay() {
   const insets = useSafeAreaInsets();
   return (
     <ScrollView contentContainerStyle={[styles.content, { paddingBottom: 24 + insets.bottom }]}>
+      <LanguageNote />
       <Block padded={false}>
         <Row first icon="call-outline" warn title={TRAPPED_NOW.titleAr} text={TRAPPED_NOW.lineAr} onPress={() => nav.openGuide(GUIDE_ENTRAPMENT_SLUG)} />
       </Block>
@@ -293,6 +352,7 @@ function ToolWay() {
   const insets = useSafeAreaInsets();
   return (
     <ScrollView contentContainerStyle={[styles.content, { paddingBottom: 24 + insets.bottom }]}>
+      <LanguageNote />
       <View style={styles.gap8}>
         <Text variant="subheading" accessibilityRole="header">
           {t('common.guides.hub.audienceTech')}
@@ -322,16 +382,16 @@ function ToolWay() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
+  away: { display: 'none' },
   gap8: { gap: 8 },
-  top: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12, gap: 10 },
   content: { padding: 16, gap: 24 },
   row: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10 },
   badge: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   rowThumb: { width: 56, height: 42 },
   caption: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   placesBar: { borderBottomWidth: StyleSheet.hairlineWidth },
-  places: { paddingHorizontal: 16, paddingVertical: 10, gap: 8 },
-  place: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 16, borderWidth: 1.5 },
+  places: { paddingHorizontal: 16, paddingVertical: 8, gap: 8 },
+  place: { minHeight: 36, justifyContent: 'center', paddingHorizontal: 16, borderWidth: 1.5 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   part: { borderWidth: 1, overflow: 'hidden' },
   partThumb: { width: '100%' },

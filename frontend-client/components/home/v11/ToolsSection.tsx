@@ -2,13 +2,13 @@
 
 /**
  * «أدوات مجانية تساعدك قبل أن تطلب» (v12): the free tools a visitor can use
- * before any request: the price calculator, the spec → bill of materials tool,
- * the fault codes and the maintenance guides (with three real guides as
- * links). Then the directory band: browse verified technicians and companies
+ * before any request: the price calculator, the spec → bill of materials tool
+ * and the fault codes (the maintenance guide has its own block, GuideSection).
+ * Then the directory band: browse verified technicians and companies
  * before asking.
  */
 import Link from "next/link";
-import { BadgeCheck, BookOpen, Building2, Calculator, ChevronLeft, ChevronRight, Cpu, ListChecks, PanelsTopLeft, Search, Wrench, type LucideIcon } from "lucide-react";
+import { BadgeCheck, Building2, Calculator, ChevronLeft, ChevronRight, Cpu, ListChecks, PanelsTopLeft, Search, Wrench, type LucideIcon } from "lucide-react";
 import { usePilot } from "@/components/providers/site-config-provider";
 import { proRole } from "@/lib/home/pro";
 import { useHomeCopy } from "@/lib/i18n/home";
@@ -18,22 +18,16 @@ import { cn } from "@/lib/utils";
 import { ToolArt } from "./DesignArt";
 import { Band, SectionHead, goClass, liftClass } from "./parts";
 
-const ART = { calc: "calc", bom: "bom", faults: "codes", guides: "guide" } as const;
+const ART = { calc: "calc", bom: "bom", faults: "codes" } as const;
 
-export interface HomeGuideLink {
-  slug: string;
-  title: string;
-}
-
-type ToolKey = "calc" | "bom" | "faults" | "guides";
+type ToolKey = "calc" | "bom" | "faults";
 const TOOLS: Array<{ key: ToolKey; href: string; icon: LucideIcon }> = [
   { key: "calc", href: "/elevator-price-calculator", icon: Calculator },
   { key: "bom", href: "/projects/tool", icon: ListChecks },
   { key: "faults", href: "/fault-codes", icon: Cpu },
-  { key: "guides", href: "/guides", icon: BookOpen },
 ];
 
-export function ToolsSection({ guides }: { guides: HomeGuideLink[] }) {
+export function ToolsSection() {
   const c = useHomeCopy();
   const pilot = usePilot();
   const Arrow = c.ar ? ChevronLeft : ChevronRight;
@@ -44,7 +38,7 @@ export function ToolsSection({ guides }: { guides: HomeGuideLink[] }) {
     <Band id="tools" labelledBy="tools-title" className="bg-background">
       <SectionHead id="tools-title" title={trade ? c.tools.trade[trade] : c.tools.title} lead={trade ? undefined : c.tools.lead} />
       {/* Design canvas: white cards with their picture on a light band; phones swipe a row. */}
-      <ul className="-mx-5 m-0 flex list-none gap-3 overflow-x-auto px-5 pb-1 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-4 lg:gap-5">
+      <ul className="-mx-5 m-0 flex list-none gap-3 overflow-x-auto px-5 pb-1 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 sm:pb-0 lg:gap-5">
         {tools.map(({ key, href }, i) => {
           const copy = c.tools[key];
           return (
@@ -68,21 +62,6 @@ export function ToolsSection({ guides }: { guides: HomeGuideLink[] }) {
           );
         })}
       </ul>
-      {guides.length > 0 && isHrefOpen(pilot, "/guides") ? (
-        <ul aria-label={c.tools.guides.title} className="m-0 flex list-none flex-wrap gap-2 p-0">
-          {guides.map((g) => (
-            <li key={g.slug}>
-              <Link
-                href={`/guides/${encodeURIComponent(g.slug)}`}
-                className="focus-ring press inline-flex min-h-11 items-center gap-2 rounded-md border border-border-strong bg-card px-4 text-sm font-medium hover:border-action hover:text-action-text"
-              >
-                <BookOpen aria-hidden className="size-4 text-action-text" strokeWidth={1.75} />
-                {g.title}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      ) : null}
     </Band>
   );
 }

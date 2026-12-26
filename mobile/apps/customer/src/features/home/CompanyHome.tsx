@@ -6,7 +6,8 @@
  * company with a provider profile, and the project requests still waiting. Its own open tender
  * is the one ink surface. Verified and with a service profile, two tiles lead to the work only a
  * company gets: tenders to bid on and maintenance contracts (without the profile, the way to it).
- * Then the catalogue (categories, featured, brands) and the tools a company uses (HomeFeatures).
+ * Then the maintenance guide for its technicians (HomeGuide), the catalogue (categories, featured, brands) and the
+ * other tools a company uses (HomeFeatures).
  * Project requests and the open tender come from GET /home/company (API v2 §5) when present,
  * else from the lists the app already loads. «نشاط الفريق» is not shown: the API has no team
  * model yet (team: null).
@@ -16,6 +17,7 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-n
 import { router } from 'expo-router';
 import {
   Badge,
+  HomeGuide,
   Icon,
   Text,
   contractsApi,
@@ -36,6 +38,7 @@ import { motionLoading } from './HomeActivity';
 import { HomeOffers, entriesOf, entryOfProject } from './HomeOffers';
 import { NearbyJobs } from './NearbyJobs';
 import { VerifyCard } from '../account/VerifyCard';
+import { homeGuide } from '../services/guideNav';
 import { AnswersBanner, DraftBanner } from './HomeBanners';
 import { HomeDiscover } from './HomeDiscover';
 import { HomeFeatures } from './HomeFeatures';
@@ -116,7 +119,7 @@ export function CompanyHome({ home, hasDraft }: { home: RoleHome; hasDraft: bool
       <View style={styles.body}>
         {hasDraft ? <DraftBanner /> : null}
         <HomeOffers loading={loading} entries={offers} />
-        <VerifyCard pro={home.pro} quiet={offers.length > 0} />
+        <VerifyCard pro={home.pro} quiet={offers.length > 0} compact />
         {provider ? <NearbyJobs tech={home.tech} hideEmpty /> : null}
         {!loading && (waiting.length || !offers.length) ? (
           <View style={styles.gap}>
@@ -190,10 +193,11 @@ export function CompanyHome({ home, hasDraft }: { home: RoleHome; hasDraft: bool
           </View>
         ) : null}
 
+        <HomeGuide reader="company" go={homeGuide} inset={16} />
         {/* Under the hero's content, as on the web (owner, 2026-12-19). */}
         <AnswersBanner />
         <HomeDiscover inset={16} />
-        <HomeFeatures role="COMPANY" inset={16} />
+        <HomeFeatures role="COMPANY" />
       </View>
     </ScrollView>
   );

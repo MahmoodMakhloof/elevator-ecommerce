@@ -58,6 +58,7 @@ export function StageFrame({
   caption,
   inline,
   embedded,
+  pan,
   onPlay,
   children,
   aspect = 4 / 3,
@@ -73,6 +74,8 @@ export function StageFrame({
   inline?: boolean
   /** Inside the app, where the frame is the whole page: every gesture is the model's and the app has its own full screen. */
   embedded?: boolean
+  /** Embedded in a list that scrolls: up-and-down drags are the list's. */
+  pan?: boolean
   /** Replaces the plain start of the movement (a page may also open its captions). */
   onPlay?: () => void
   /** Drawn over the model instead of the numbers (the lift's place names). */
@@ -118,14 +121,15 @@ export function StageFrame({
     }
     for (const { b, x, y } of apart(seen, GAP)) b.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`
   }, [])
+  // What stands over the model instead of the numbers follows pieces of its own.
   const covered = !!children
   useEffect(() => (covered ? undefined : onSpots(place)), [onSpots, place, covered])
   useEffect(() => {
-    if (live) act((v) => v.setPins(pinKeys ? pinKeys.split(',') : []))
-  }, [live, act, pinKeys])
+    if (live && !covered) act((v) => v.setPins(pinKeys ? pinKeys.split(',') : []))
+  }, [live, act, pinKeys, covered])
 
   useEffect(() => {
-    if (live) act((v) => v.setImmersive(full || !!embedded))
+    if (live) act((v) => v.setImmersive(full || (!!embedded && !pan)))
     if (!full) return
     const was = document.body.style.overflow
     document.body.style.overflow = 'hidden'
@@ -135,7 +139,7 @@ export function StageFrame({
       document.body.style.overflow = was
       window.removeEventListener('keydown', onKey)
     }
-  }, [full, embedded, live, act])
+  }, [full, embedded, pan, live, act])
 
   const busy = stage.picked || stage.open || stage.run || stage.lit || stage.view
   const running = !!stage.run && stage.run.clip === motion?.clip

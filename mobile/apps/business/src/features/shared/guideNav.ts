@@ -3,7 +3,7 @@
 import type { ComponentType } from 'react';
 import { TurboModuleRegistry } from 'react-native';
 import { router } from 'expo-router';
-import type { GuideNav, GuideWebProps } from '@montra/core';
+import type { GuideNav, GuideWebProps, HomeGuideLinks } from '@montra/core';
 
 /**
  * The WebView joined this app after its first installs, and those still take updates over the air: there the native half
@@ -25,4 +25,10 @@ export const guideNav: GuideNav = {
   openHub: () => router.replace('/guides'),
   openFaults: (q) => router.push(q ? { pathname: '/fault-codes', params: { q } } : '/fault-codes'),
   openCode: (x) => router.push({ pathname: '/fault-codes/[brand]/[model]/[code]', params: { brand: x.brand, model: x.model, code: x.code } }),
+};
+
+/** The block on the home screens (HomeGuide). */
+export const homeGuide: HomeGuideLinks = {
+  hub: (way) => router.push(way ? { pathname: '/guides', params: { way } } : '/guides'),
+  guide: (slug) => guideNav.openGuide(slug),
 };

@@ -1,22 +1,26 @@
 /**
- * S-Tech — the technician's Home: what earns first. RoleHero (greeting, «فني موثّق» + PRO,
- * one field for parts and fault codes with «المساعد» beside it, the same four shortcuts
- * before and after the verification, the number of waiting jobs on the first), then the
- * offers on my requests (HomeOffers) and «شغل قريب منك», both on the first screen; not
- * verified yet, one VerifyCard takes the jobs' place. Under them «بانتظار إجابتك» and the
- * tools a technician uses (HomeFeatures).
+ * S-Tech — the technician's Home. RoleHero (greeting, «فني موثّق» + PRO, one field for parts and fault codes with
+ * «المساعد» beside it, and the four things he opens every day: jobs with their number, the guide, the fault codes, asking
+ * for a part), then what earns first: the offers on my requests (HomeOffers), one line about the verification while there
+ * is none, and «شغل قريب منك». Under them the maintenance guide (HomeGuide: the lift in 3D and its parts), «بانتظار
+ * إجابتك», the parts to buy by category and the other tools (HomeFeatures).
  */
 
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { Badge, Text, isServiceProvider, localizedName, useI18n, useSession, useTheme } from '@montra/core';
+import { Badge, HomeGuide, Text, isServiceProvider, localizedName, useI18n, useSession, useTheme } from '@montra/core';
 import { VerifyCard } from '../account/VerifyCard';
 import { motionLoading } from './HomeActivity';
 import { HomeOffers, entriesOf } from './HomeOffers';
 import { RoleHero } from './RoleHero';
+import { homeGuide } from '../services/guideNav';
 import { AnswersBanner, DraftBanner } from './HomeBanners';
+import { HomeDiscover, type DiscoverBlock } from './HomeDiscover';
 import { HomeFeatures } from './HomeFeatures';
 import { NearbyJobs } from './NearbyJobs';
 import { firstName, greetingKey, type RoleHome } from './useRoleHome';
+
+/** He buys by part: the categories, then what is chosen for the store's front. */
+const PARTS: DiscoverBlock[] = ['categories', 'featured'];
 
 export function TechHome({ home, hasDraft }: { home: RoleHome; hasDraft: boolean }) {
   const theme = useTheme();
@@ -50,9 +54,9 @@ export function TechHome({ home, hasDraft }: { home: RoleHome; hasDraft: boolean
         }
         actions={[
           { href: '/provider', label: h('jobs'), icon: 'construct-outline', count: home.tech.data?.nearbyJobs?.items.filter((j) => !j.offered).length },
-          { href: '/request/new', label: h('part'), icon: 'camera-outline' },
+          { href: '/guides', label: h('guide'), icon: 'book-outline' },
           { href: '/fault-codes', label: h('faults'), icon: 'hardware-chip-outline' },
-          { href: '/shop', label: h('store'), icon: 'storefront-outline' },
+          { href: '/request/new', label: h('part'), icon: 'camera-outline' },
         ]}
         searchPlaceholder={h('searchTech')}
       />
@@ -60,10 +64,12 @@ export function TechHome({ home, hasDraft }: { home: RoleHome; hasDraft: boolean
       <View style={styles.body}>
         {hasDraft ? <DraftBanner /> : null}
         <HomeOffers loading={motionLoading(home) || home.tech.loading} entries={offers} waiting={home.motion.running[0]} />
-        <VerifyCard pro={home.pro} quiet={offers.length > 0} />
+        <VerifyCard pro={home.pro} quiet={offers.length > 0} compact />
         {verified || isServiceProvider(user) ? <NearbyJobs tech={home.tech} /> : null}
+        <HomeGuide reader="technician" go={homeGuide} inset={16} />
         <AnswersBanner />
-        <HomeFeatures role="TECHNICIAN" inset={16} />
+        <HomeDiscover blocks={PARTS} inset={16} />
+        <HomeFeatures role="TECHNICIAN" />
       </View>
     </ScrollView>
   );

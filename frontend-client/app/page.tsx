@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { HomeContent } from "@/components/home/HomeContent";
-import type { HomeGuideLink } from "@/components/home/v11/ToolsSection";
+import type { HomeGuide } from "@/components/home/v11/GuideSection";
 import type { TrustStats } from "@/components/home/v11/TrustSection";
 import { JsonLd } from "@/components/seo/JsonLd";
-import { ALL_GUIDES } from "@/content/guides";
+import { partCard } from "@/components/guides/guide-data";
+import { GUIDE_SYMPTOMS, HOME_PARTS } from "@/content/guides/hub";
 import { fetchFromApi } from "@/lib/api/server";
 import { fetchBrands, fetchCategories } from "@/lib/catalog/server";
 import { faqJsonLd, homeFaq } from "@/lib/home/faq";
@@ -60,12 +61,14 @@ async function safeFetch<T>(path: string, fallback: T): Promise<T> {
   }
 }
 
-/** Three symptom guides (what an owner searches when the lift stops), then any. */
-function homeGuides(): HomeGuideLink[] {
-  const symptom = ALL_GUIDES.filter((g) => g.category === "symptom");
-  const pick = (symptom.length >= 3 ? symptom : ALL_GUIDES).slice(0, 3);
-  return pick.map((g) => ({ slug: g.slug, title: g.titleAr }));
-}
+/** The guide's block: names and pictures only, never the articles. */
+const GUIDE: HomeGuide = {
+  parts: HOME_PARTS.flatMap((slug) => {
+    const p = partCard(slug);
+    return p ? [{ slug, name: p.nameAr, thumb: p.thumb }] : [];
+  }),
+  complaints: GUIDE_SYMPTOMS.filter((s) => ["notMoving", "doorWontClose", "stuckBetween", "loudNoise", "vibration", "buttons"].includes(s.key)).map((s) => ({ slug: s.slug, label: s.labelAr })),
+};
 
 export default async function HomePage() {
   const [featured, itemsTotal, categories, allBrands, clients, reviews, traders, providers, siteConfig] = await Promise.all([
@@ -101,7 +104,7 @@ export default async function HomePage() {
         stats={stats}
         clients={clients.map((c) => ({ ...c, logo: absoluteUploadUrl(c.logo, apiBase) ?? "" })).filter((c) => c.logo)}
         reviews={reviews}
-        guides={homeGuides()}
+        guide={GUIDE}
       />
     </>
   );

@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { ALL_GUIDES, guideBySlug } from './index'
 import { cardOf, shareCards } from './cards'
+import { HOME_PARTS } from './hub'
 import { ELEVATOR_MODEL, GUIDE_LESSONS, SAFETY_LESSON } from './lessons'
 import type { Show } from './lesson-types'
 import { GUIDE_PLACES, PART_ORDER, VISIT_PLACES, neighbours, placeOf, spotOn } from './places'
@@ -16,6 +17,11 @@ const dir = join(process.cwd(), 'public/models/guides')
 type Data = { parts: Record<string, unknown>; clips: Record<string, { seconds: number }>; views?: Record<string, unknown>; v: string }
 const model = (key: string): Data => JSON.parse(readFileSync(join(dir, `${key}.json`), 'utf8'))
 const has = (m: Data, key: string) => Object.keys(m.parts).some((n) => n === key || n.split('_')[0] === key)
+
+it('the parts on the home screens are taught, and each stands there once', () => {
+  expect(HOME_PARTS.filter((slug) => !GUIDE_LESSONS[slug])).toEqual([])
+  expect(new Set(HOME_PARTS).size).toBe(HOME_PARTS.length)
+})
 
 describe('what the lessons say about the 3D parts', () => {
   for (const [slug, l] of Object.entries(GUIDE_LESSONS)) {

@@ -32,6 +32,9 @@ export const TRAPPED_NOW = {
   ],
 }
 
+/** The parts a technician meets most, on the home screens; the hub has them all. */
+export const HOME_PARTS = ['الانفرتر', 'كارتة-التشغيل', 'أقفال-الأبواب', 'فرامل-المصعد', 'أبواب-المصعد', 'الكونتاكتور', 'حساسات-المصعد', 'منظم-السرعة', 'محرك-المصعد', 'حبال-المصعد', 'الفاز-سيكونز', 'لوحة-الطلبات']
+
 /** For whoever owns or rides the lift, not for work on it. */
 export const OWNER_SLUGS = [GUIDE_ENTRAPMENT_SLUG, 'إرشادات-استخدام-المصعد', 'اشتراطات-الصيانة']
 

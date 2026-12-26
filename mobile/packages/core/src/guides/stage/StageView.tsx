@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { BackHandler, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { Image } from 'expo-image';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useI18n } from '../../i18n/I18nProvider';
 import { Icon } from '../../ui/Icon';
 import type { IconName } from '../../ui/iconMap';
@@ -35,6 +36,8 @@ export function StageView({
   caption,
   always,
   onPlace,
+  room,
+  onFull,
 }: {
   stage: Stage;
   height: number;
@@ -48,15 +51,26 @@ export function StageView({
   always?: boolean;
   /** Named places of the lift, for the picture. */
   onPlace?: { items: Pin[]; choose: (key: string) => void };
+  /** Standing in a list that scrolls: the height it grows to in full screen, where it cannot cover its parent. */
+  room?: number;
+  onFull?: (full: boolean) => void;
 }) {
   const theme = useTheme();
   const c = theme.colors;
   const { t } = useI18n();
   const { model, web, onMessage, gone } = stage;
   const { webView: Web } = useGuideNav();
+  const insets = useSafeAreaInsets();
   const [focused, setFocused] = useState(true);
   const [failed, setFailed] = useState(false);
-  const [full, setFull] = useState(false);
+  const [full, setWhole] = useState(false);
+  const setFull = useCallback(
+    (on: boolean) => {
+      setWhole(on);
+      onFull?.(on);
+    },
+    [onFull],
+  );
   const [box, setBox] = useState({ w: 0, h: 0 });
   const uri = modelPage(model.key);
 
@@ -77,7 +91,7 @@ export function StageView({
       return true;
     });
     return () => back.remove();
-  }, [full]);
+  }, [full, setFull]);
   const fail = () => {
     setFailed(true);
     gone();
@@ -89,8 +103,12 @@ export function StageView({
   const spots = (apart ? view?.openSpots : (close ?? view?.spots)) ?? {};
   const shape = close ? WIDE : aspect;
   const live = !!Web && !failed && focused;
+  /** In full screen the phone's own buttons lie over the lower edge. */
+  const edge = full ? insets.bottom : 0;
+  const frame = [StyleSheet.absoluteFill, { bottom: edge }];
   // The picture fits the frame whole; its numbers are placed on the picture, not the frame.
-  const pw = Math.min(box.w, box.h * shape);
+  const tall = box.h - edge;
+  const pw = Math.min(box.w, tall * shape);
   const ph = pw / shape;
   const words = full || always ? caption?.(full) : null;
   const named = !!onPlace && !stage.view;
@@ -100,7 +118,7 @@ export function StageView({
       ? spaced(
           (named ? onPlace.items : pins).flatMap((p) => {
             const at = spotOf(spots, p.key);
-            return at ? [{ p, x: (box.w - pw) / 2 + at[0] * pw, y: (box.h - ph) / 2 + at[1] * ph }] : [];
+            return at ? [{ p, x: (box.w - pw) / 2 + at[0] * pw, y: (tall - ph) / 2 + at[1] * ph }] : [];
           }),
           MARK + 2,
         )
@@ -108,12 +126,12 @@ export function StageView({
 
   return (
     <View
-      style={[full ? [StyleSheet.absoluteFill, styles.full] : { height }, { backgroundColor: c.photo }]}
+      style={[full ? (room ? { height: room } : [StyleSheet.absoluteFill, styles.full]) : { height }, { backgroundColor: c.photo }]}
       onLayout={(e: LayoutChangeEvent) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
     >
       <Image
         source={{ uri: partPoster(model.key, apart ? '-parts' : close ? `-${stage.view}` : '') }}
-        style={StyleSheet.absoluteFill}
+        style={frame}
         contentFit="contain"
         cachePolicy="disk"
         transition={150}
@@ -144,7 +162,7 @@ export function StageView({
         <Web
           ref={web}
           source={{ uri }}
-          style={[StyleSheet.absoluteFill, { backgroundColor: 'transparent', opacity: stage.there ? 1 : 0 }]}
+          style={[frame, { backgroundColor: 'transparent', opacity: stage.there ? 1 : 0 }]}
           onMessage={(e) => onMessage(e.nativeEvent.data)}
           onError={fail}
           onHttpError={(e) => e.nativeEvent.statusCode >= 400 && fail()}
@@ -171,7 +189,7 @@ export function StageView({
       </View>
       {/* Above the page's own row of buttons. */}
       {words ? (
-        <View pointerEvents="box-none" style={[styles.caption, { bottom: stage.there ? 56 : 8 }]}>
+        <View pointerEvents="box-none" style={[styles.caption, { bottom: edge + (stage.there ? 56 : 8) }]}>
           <View style={[styles.captionCard, { backgroundColor: c.card, borderRadius: theme.radius.md }, elevation(2)]}>{words}</View>
         </View>
       ) : null}
