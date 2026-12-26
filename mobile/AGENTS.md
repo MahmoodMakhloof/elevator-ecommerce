@@ -149,7 +149,7 @@ used  used/[id]  used/new?id=  used/mine  used/favorites  used/contacts  used/se
 guides  guides/[slug]   GUIDES «دليل الصيانة» (static content from packages/guides via scripts/sync-shared.mjs; HomeGuide block on every Home + Account «تعلّم» row)
 fault-codes?q=  fault-codes/[brand]/[model]/[code]   FAULT CODES «أكواد الأعطال»: shared screens in packages/core/src/faults (docs/FAULT_CODES.md; also in the business app)
 +native-intent       rewrites storefront app links: /items/<slug> → /shop/item/<slug>, /market/requests[/<id>] → /requests | /request/<id>,
-                     /market/rate/<offerId> → /request/offer/<offerId>, /cart/share/<token> → /shop/cart-share/<token>, /categories[/<slug>] → /shop/categories | /shop/category/<slug>
+                     /market/rate/<offerId> → /request/offer/<offerId>, /cart/share/<token> → /shop/cart-share/<token>, /categories[/<slug>[/<choice>]] → /shop/categories | /shop/category/<slug>[?facet=<choice>]
 ```
 
 Business (`apps/business/app`): `index.tsx` routes by role — TRADER → `/(trader)/inbox`,

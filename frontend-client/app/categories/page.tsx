@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
-import { fetchCategories } from "@/lib/catalog/server";
+import { ChoiceIndex } from "@/components/category/ChoiceIndex";
+import { PageContainer } from "@/components/layout/PageContainer";
+import { fetchCategories, fetchShelves } from "@/lib/catalog/server";
 import { CategoriesClient } from "@/components/category/CategoriesClient";
 import { CategoriesJsonLd } from "@/components/category/CategoriesJsonLd";
 import { SITE_URL } from "@/lib/seo/site";
@@ -21,12 +23,15 @@ export const metadata: Metadata = {
 };
 
 export default async function CategoriesPage() {
-  const categories = await fetchCategories();
+  const [categories, shelves] = await Promise.all([fetchCategories(), fetchShelves()]);
 
   return (
     <>
       {categories.length > 0 && <CategoriesJsonLd categories={categories} />}
       <CategoriesClient initialCategories={categories} />
+      <PageContainer>
+        <ChoiceIndex shelves={shelves} categories={categories} />
+      </PageContainer>
     </>
   );
 }

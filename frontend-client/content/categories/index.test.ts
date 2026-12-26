@@ -32,7 +32,7 @@ describe("category content quality gate", () => {
   });
 
   it("looks pages up by slug", () => {
-    expect(categoryContentBySlug("geared-machines")?.h1Ar).toContain("ماكينات مصاعد جير");
+    expect(categoryContentBySlug("geared-machines")?.h1Ar).toContain("ماكينة أسانسير جير");
     expect(categoryContentBySlug("nope")).toBeUndefined();
   });
 });

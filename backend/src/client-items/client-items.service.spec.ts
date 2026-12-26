@@ -24,6 +24,7 @@ describe('ClientItemsService', () => {
   };
   let catalogSearch: { search: jest.Mock };
   let ranking: { rank: jest.Mock };
+  let shelves: { idsOf: jest.Mock; similarIds: jest.Mock };
   let service: ClientItemsService;
 
   const rankingOf = (orderedIds: string[], inStockIds: string[] = []) => ({
@@ -47,12 +48,60 @@ describe('ClientItemsService', () => {
     pricingEngine.getCustomerItemPrice.mockImplementation((id: string, c?: string) => pricingEngine.getItemPrice(id, c));
     catalogSearch = { search: jest.fn() };
     ranking = { rank: jest.fn().mockResolvedValue(rankingOf([])) };
+    shelves = { idsOf: jest.fn().mockResolvedValue([]), similarIds: jest.fn().mockResolvedValue([]) };
     service = new ClientItemsService(
       prisma as any,
       pricingEngine as any,
       catalogSearch as any,
       ranking as any,
+      shelves as any,
     );
+  });
+
+  describe('choices of a shelf and near products', () => {
+    beforeEach(() => pricingEngine.getItemPrice.mockResolvedValue({ finalPrice: 0, stockAvailability: { totalStock: 0, lowestLeadTime: 1 } }));
+
+    it('keeps the products of the choices beside every other filter', async () => {
+      shelves.idsOf.mockResolvedValue(['b']);
+      prisma.item.findMany.mockResolvedValue([]);
+      await service.findAll({ page: 1, limit: 20, categoryId: 'c1', facets: ['italian'], inStock: false });
+      expect(shelves.idsOf).toHaveBeenCalledWith('c1', ['italian']);
+      expect(prisma.item.findMany.mock.calls[0][0].where).toEqual({ isActive: true, categoryId: { in: ['c1'] }, AND: [{ id: { in: ['b'] } }] });
+      // A search sets `id` itself; the choice must survive it.
+      catalogSearch.search.mockResolvedValue({ ids: ['a', 'b'] });
+      await service.findAll({ page: 1, limit: 20, categoryId: 'c1', facets: ['italian'], search: 'x' });
+      expect(prisma.item.findMany.mock.calls.at(-1)![0].where).toMatchObject({ AND: [{ id: { in: ['b'] } }], id: { in: ['a', 'b'] } });
+    });
+
+    it('asks nothing about choices when none is made', async () => {
+      prisma.item.findMany.mockResolvedValue([]);
+      await service.findAll({ page: 1, limit: 20, categoryId: 'c1' });
+      expect(shelves.idsOf).not.toHaveBeenCalled();
+    });
+
+    it('prices the near products in their order', async () => {
+      shelves.similarIds.mockResolvedValue(['b', 'a']);
+      prisma.item.findMany.mockResolvedValue([dbItem('a'), dbItem('b')]);
+      expect((await service.findSimilar('x', 8)).map((i) => i.id)).toEqual(['b', 'a']);
+      // Those with a picture stand first; the order holds otherwise.
+      shelves.similarIds.mockResolvedValue(['c', 'b', 'a']);
+      prisma.item.findMany.mockResolvedValue([dbItem('a'), dbItem('b'), { ...dbItem('c'), images: [] }]);
+      expect((await service.findSimilar('x', 8)).map((i) => i.id)).toEqual(['b', 'a', 'c']);
+      shelves.similarIds.mockResolvedValue([]);
+      expect(await service.findSimilar('alone', 8)).toEqual([]);
+    });
+  });
+
+  it('lists every product for the sitemap with its first picture', async () => {
+    const updatedAt = new Date('2026-12-26T10:00:00Z');
+    prisma.item.findMany.mockResolvedValue([
+      { id: 'a', slug: 'سيكور', updatedAt, images: ['/uploads/1.webp', '/uploads/2.webp'] },
+      { id: 'b', slug: null, updatedAt, images: null },
+    ]);
+    expect(await service.findAllForSitemap()).toEqual([
+      { id: 'a', slug: 'سيكور', updatedAt, image: '/uploads/1.webp' },
+      { id: 'b', slug: null, updatedAt, image: null },
+    ]);
   });
 
   describe('findParts', () => {

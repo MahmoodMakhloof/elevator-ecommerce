@@ -4,6 +4,7 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  NotFoundException,
   Param,
   Post,
   Query,
@@ -18,6 +19,8 @@ import { Public } from '../common/decorators/public.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { OptionalJwtAuthGuard } from '../common/guards/optional-jwt-auth.guard';
 import { catalogCacheHeaders, parseIdsParam } from './catalog-cache';
+import { parseFacets } from './shelf-facets';
+import { ShelfFacetsService } from './shelf-facets.service';
 import { parseWanted } from './wanted-parts';
 
 /** Sets the personalization-safe cache headers (see catalog-cache.ts). */
@@ -37,7 +40,10 @@ function clampInt(raw: string | undefined, fallback: number, min: number, max: n
 @ApiTags('Client Items (Public)')
 @Controller('client/items')
 export class ClientItemsController {
-  constructor(private readonly clientItemsService: ClientItemsService) {}
+  constructor(
+    private readonly clientItemsService: ClientItemsService,
+    private readonly shelves: ShelfFacetsService,
+  ) {}
 
   // Optional auth: a signed-in verified pro gets their pro price on every
   // listed item (resolved once per request, overlaid on the regular price);
@@ -60,6 +66,7 @@ export class ClientItemsController {
     @Query('ids') ids?: string,
     @CurrentUser('id') userId?: string,
     @Res({ passthrough: true }) res?: Response,
+    @Query('facet') facet?: string | string[],
   ) {
     setCatalogHeaders(res, userId);
     // Every listed item runs a pricing-engine query, so the page size is
@@ -67,6 +74,7 @@ export class ClientItemsController {
     // the whole catalogue. Bulk consumers (the sitemap) use /sitemap below.
     return this.clientItemsService.findAll({
       categoryId,
+      facets: parseFacets(facet),
       brand: brand?.slice(0, 100),
       search: search?.slice(0, 200),
       page: clampInt(page, 1, 1, 10_000),
@@ -81,10 +89,43 @@ export class ClientItemsController {
   @Public()
   @Get('sitemap')
   @ApiOperation({
-    summary: 'Every active item as { id, slug, updatedAt } for the sitemap (public, no pricing)',
+    summary: 'Every active item as { id, slug, updatedAt, image } for the sitemap (public, no pricing)',
   })
   async sitemap() {
     return { items: await this.clientItemsService.findAllForSitemap() };
+  }
+
+  // The choices of every shelf (by maker, origin, size): the site's sitemap and the links between its pages.
+  @Public()
+  @Get('shelves')
+  @ApiOperation({ summary: 'Every shelf that has choices, with how many products each keeps (public, no pricing)' })
+  async allShelves() {
+    return { shelves: await this.shelves.all() };
+  }
+
+  // One shelf whole: its choices and the name of every product on it. The page that lists them needs no price.
+  @Public()
+  @Get('shelves/:slug')
+  @ApiOperation({ summary: "A shelf's choices and the names of all its products (public, no pricing)" })
+  async shelf(@Param('slug') slug: string) {
+    const shelf = await this.shelves.shelf(slug);
+    if (!shelf) throw new NotFoundException('Shelf not found');
+    return shelf;
+  }
+
+  // What to look at next to a product: its maker's other sizes, and other makers' same size.
+  @Public()
+  @UseGuards(OptionalJwtAuthGuard)
+  @Get('similar/:id')
+  @ApiOperation({ summary: 'Products near this one, with pricing (public; pro price for signed-in verified pros)' })
+  async similar(
+    @Param('id') id: string,
+    @Query('limit') limit?: string,
+    @CurrentUser('id') userId?: string,
+    @Res({ passthrough: true }) res?: Response,
+  ) {
+    setCatalogHeaders(res, userId);
+    return { items: await this.clientItemsService.findSimilar(id, clampInt(limit, 8, 1, 12), userId) };
   }
 
   // What a fault needs, for the maintenance guide and the fault codes: a few products of each part it names.

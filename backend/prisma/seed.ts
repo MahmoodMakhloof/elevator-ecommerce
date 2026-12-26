@@ -479,6 +479,7 @@ async function main() {
     },
 
     // ========== DOORS (Automatic) ==========
+    // «النوع» is written as in the live catalogue: three cabin doors make a page of their own (client-items/shelf-facets.ts).
     {
       name: "Schindler Automatic Door 900mm",
       nameAr: "باب شيندلر أوتوماتيك 900 مم",
@@ -486,7 +487,7 @@ async function main() {
       descriptionAr: "نظام باب شيندلر أوتوماتيك كامل مع مستشعرات الأشعة تحت الحمراء وحافة السلامة",
       categoryId: automaticDoors.id,
       brand: "Schindler",
-      specifications: { doorType: "AUTOMATIC", width: "900mm", height: "2100mm", material: "Stainless Steel", origin: "EUROPE" },
+      specifications: { النوع: "باب كابينة (داخلي)", doorType: "AUTOMATIC", width: "900mm", height: "2100mm", material: "Stainless Steel", origin: "EUROPE" },
       images: ["https://images.unsplash.com/photo-1600607687644-c7171b42498b?w=800"],
     },
     {
@@ -496,7 +497,7 @@ async function main() {
       descriptionAr: "نظام باب كوني أوتوماتيك واسع للمباني التجارية ذات الحركة العالية",
       categoryId: automaticDoors.id,
       brand: "Kone",
-      specifications: { doorType: "AUTOMATIC", width: "1000mm", height: "2200mm", material: "Stainless Steel", origin: "ITALY" },
+      specifications: { النوع: "باب كابينة (داخلي)", doorType: "AUTOMATIC", width: "1000mm", height: "2200mm", material: "Stainless Steel", origin: "ITALY" },
       images: ["https://images.unsplash.com/photo-1600607687644-c7171b42498b?w=800"],
     },
     {
@@ -506,7 +507,7 @@ async function main() {
       descriptionAr: "باب أوتيس أوتوماتيك قياسي للاستخدام السكني والتجاري الخفيف",
       categoryId: automaticDoors.id,
       brand: "Otis",
-      specifications: { doorType: "AUTOMATIC", width: "800mm", height: "2000mm", material: "Painted Steel", origin: "USA" },
+      specifications: { النوع: "باب كابينة (داخلي)", doorType: "AUTOMATIC", width: "800mm", height: "2000mm", material: "Painted Steel", origin: "USA" },
       images: ["https://images.unsplash.com/photo-1600607687644-c7171b42498b?w=800"],
     },
     {

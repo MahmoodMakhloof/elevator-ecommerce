@@ -52,6 +52,7 @@ function SiteFooter({ showProjectsGallery }: { showProjectsGallery: boolean }) {
   // market (owner decision, 2026-12-06): verified providers send offers;
   // Montra does not do the work.
   const servicesLinks = open([
+    { label: locale === "ar" ? "كل خدمات المصاعد" : "All elevator services", href: "/services" },
     { label: locale === "ar" ? "توريد قطع الغيار" : "Spare parts supply", href: "/items" },
     { label: locale === "ar" ? "تركيب مصعد" : "New installation", href: "/services/installation" },
     { label: locale === "ar" ? "تكلفة تركيب الأسانسير" : "Elevator installation cost", href: "/elevator-price-calculator" },

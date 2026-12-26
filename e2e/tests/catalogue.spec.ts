@@ -3,6 +3,7 @@ import { MOVED_CATEGORIES } from '../../frontend-client/content/categories/moved
 import { WANTS } from '../../frontend-client/content/guides/buy'
 import { lessonOf } from '../../frontend-client/content/guides/lessons'
 import { SYMPTOM_TREES } from '../../frontend-client/content/guides/trees'
+import { API_URL } from '../playwright.config'
 
 /**
  * The catalogue the way a lift is, and the parts a fault asks for. The dev seed has its own few shelves, so these hold with
@@ -13,12 +14,36 @@ const guide = (slug: string) => `/guides/${encodeURIComponent(slug)}`
 test('a place shows its parts by picture, and a part shows its lesson', async ({ page }) => {
   await page.goto('/categories')
   await expect(page.locator('h1')).toHaveText('أقسام قطع غيار المصاعد')
-  const tile = page.locator('a[href="/categories/automatic-doors"]').last()
+  // Not the list by size and maker under the pictures, which names every shelf again.
+  const tile = page.locator('section:not([aria-labelledby="by-choice"]) a[href="/categories/automatic-doors"]').last()
   await expect(tile.locator('..').locator('..').locator('a[href="/categories/semi-automatic-doors"]')).toBeVisible()
   await tile.click()
   await expect(page).toHaveURL(/\/categories\/automatic-doors$/)
   await page.getByRole('link', { name: /افهم القطعة على مجسم 3D/ }).click()
   await expect(page).toHaveURL(new RegExp(guide('أبواب-المصعد')))
+})
+
+test('a shelf is divided the way it is asked for, and each part of it leads both ways', async ({ page }) => {
+  await page.goto('/categories/automatic-doors')
+  await page.getByRole('navigation', { name: 'اختر من القسم' }).locator('a[href="/categories/automatic-doors/cabin"]').click()
+  await expect(page).toHaveURL(/\/categories\/automatic-doors\/cabin$/)
+  await expect(page.locator('h1')).toHaveText('باب أسانسير داخلي أوتوماتيك')
+  // Every model stands in the comparison, each a link to its page; the page leads back to all like it.
+  const first = page.getByRole('region', { name: /^قارن/ }).getByRole('link').first()
+  const name = (await first.innerText()).trim()
+  await first.click()
+  await expect(page).toHaveURL(/\/items\//)
+  await expect(page.locator('h1')).toHaveText(name)
+  await page.getByRole('navigation', { name: 'تصفح ما يشبهها' }).getByRole('link', { name: /باب أسانسير داخلي أوتوماتيك/ }).click()
+  await expect(page).toHaveURL(/\/categories\/automatic-doors\/cabin$/)
+})
+
+test('a shelf names every product it holds, and an unknown choice leads to the shelf', async ({ page, request }) => {
+  const shelf = await (await request.get(`${API_URL}/client/items/shelves/automatic-doors`)).json()
+  await page.goto('/categories/automatic-doors/nothing-like-it')
+  await expect(page).toHaveURL(/\/categories\/automatic-doors$/)
+  const links = page.getByRole('region', { name: /^كل موديلات/ }).locator('a[href^="/items/"]')
+  await expect(links).toHaveCount(shelf.total)
 })
 
 test('every address the catalogue had before leads to where its goods are now', async ({ request }) => {

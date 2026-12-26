@@ -33,7 +33,8 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const url = `${SITE_URL}/used/${l.id}`;
   const indexable = l.status === "ACTIVE" || l.status === "RESERVED";
   return {
-    title: `${l.title} — سوق المستعمل | مونترا`,
+    // Absolute: the site's own suffix after this one said the name twice.
+    title: { absolute: `${l.title} — سوق المستعمل | مونترا` },
     description: describe(l),
     alternates: { canonical: url },
     robots: indexable ? undefined : { index: false, follow: true },

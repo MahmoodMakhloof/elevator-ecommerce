@@ -20,7 +20,7 @@ import { SESSION_HINT_SCRIPT } from "@/lib/home/session-hint";
 import { getSiteConfig } from "@/lib/site-config";
 import { fetchCompletedProjects, fetchReviewSummary } from "@/lib/trust/server";
 import { SiteConfigProvider } from "@/components/providers/site-config-provider";
-import { SITE_URL, SITE_NAME_AR, SITE_NAME_EN } from "@/lib/seo/site";
+import { ORG_NAME_AR, SITE_URL, SITE_NAME_AR, SITE_NAME_EN } from "@/lib/seo/site";
 import { Analytics, AnalyticsNoScript } from "@/components/analytics/Analytics";
 import { AttributionCapture } from "@/components/analytics/AttributionCapture";
 import {
@@ -61,8 +61,9 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
     default: TITLE_AR,
-    // Per-page titles render as "<page> | <brand>".
-    template: `%s | ${SITE_NAME_AR}`,
+    // Per-page titles render as "<page> | <brand>": the short name, as on the product and category pages, so the page's
+    // own words are not cut in a search result.
+    template: `%s | ${ORG_NAME_AR}`,
   },
   description: DESCRIPTION_AR,
   applicationName: SITE_NAME_AR,

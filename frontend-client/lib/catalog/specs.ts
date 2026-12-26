@@ -53,6 +53,9 @@ const isMachine = (item: SpecItemInput) =>
 /** Parser keys that never carry buyer-facing information. */
 const ARTIFACT_KEYS = new Set(["variant"]);
 
+/** The brand under any of its names: the page has its own line for it, which leads to the brand. */
+const BRAND_KEYS = new Set(["brand", "الماركة", "العلامةالتجارية"]);
+
 /** Arabic labels for descriptive keys (matched case/underscore-insensitively). */
 const KEY_LABELS: Record<string, Label> = {
   capacity: { ar: "السعة", en: "Capacity" },
@@ -164,7 +167,7 @@ export function realSpecs(
     // Restating the product name (the parser's `model`) or the brand already
     // on the page adds nothing.
     if (names.has(normText(value))) continue;
-    if (nk === "brand" && brand !== null) continue;
+    if (BRAND_KEYS.has(nk) && brand !== null) continue;
     if (brand !== null && normText(value) === brand) continue;
 
     let label: string;

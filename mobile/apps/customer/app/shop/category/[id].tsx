@@ -1,9 +1,10 @@
 /**
  * OWNER: agent "customer-store" — Category listing.
- * Params: `id` category id, or its slug (from a guide or a web link).
+ * Params: `id` category id, or its slug (from a guide or a web link); `facet` optional.
  *
  * A place of the lift shows its parts by picture, then the products of all of them (the items filter includes every
- * descendant server-side). A part shows the lesson that explains it, then its products.
+ * descendant server-side). A part shows the lesson that explains it, then its products, narrowed by its own choices
+ * (origin, power, size, maker). `facet`: a choice already made, from a product or a link («10-hp»).
  */
 
 import { useMemo, useState } from 'react';
@@ -21,16 +22,19 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default function ShopCategoryIdScreen() {
   const { t, locale } = useI18n();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, facet } = useLocalSearchParams<{ id: string; facet?: string }>();
   const asked = String(id ?? '');
   const category = useApi((signal) => storeApi.getCategory(asked, signal), [asked], { enabled: !!asked });
   // By id the products load at once; by slug they wait for the category.
   const categoryId = category.data?.id ?? (UUID.test(asked) ? asked : '');
-  const [filters, setFilters] = useState<CatalogFilterValue>(DEFAULT_FILTERS);
+  const [filters, setFilters] = useState<CatalogFilterValue>({ ...DEFAULT_FILTERS, choices: facet ? [String(facet)] : [] });
 
   const query = useMemo(() => ({ categoryId, ...filterQuery(filters) }), [categoryId, filters]);
   const paged = usePagedItems(query, !!categoryId);
   const children = (category.data?.children ?? []).filter((c) => c.isActive !== false);
+  const slug = category.data && children.length === 0 ? category.data.slug : undefined;
+  // Its choices only add to the screen: without them the products are still there.
+  const shelf = useApi((signal) => storeApi.getShelf(slug ?? '', signal), [slug], { enabled: !!slug });
   const title = category.data ? localizedName(category.data, locale) : t('store.screens.category');
 
   const header = (
@@ -42,7 +46,7 @@ export default function ShopCategoryIdScreen() {
           <PartGuideCard shelf={category.data?.slug} onOpen={(slug) => router.push({ pathname: '/guides/[slug]', params: { slug } })} />
         )}
       </View>
-      <CatalogFilters value={filters} onChange={setFilters} />
+      <CatalogFilters value={filters} onChange={setFilters} shelf={shelf.data} />
     </View>
   );
 
@@ -57,7 +61,7 @@ export default function ShopCategoryIdScreen() {
           header={header}
           empty={
             <View style={styles.empty}>
-              <EmptyState icon="cube-outline" title={t('store.category.empty')} message={filters.inStock ? t('store.category.emptyInStock') : undefined} />
+              <EmptyState icon="cube-outline" title={t('store.category.empty')} message={filters.inStock ? t('store.category.emptyInStock') : filters.choices.length || filters.brand ? t('store.category.emptyChoices') : undefined} />
               <RequestPartCta compact />
             </View>
           }

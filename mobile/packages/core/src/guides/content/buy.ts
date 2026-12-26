@@ -75,7 +75,9 @@ export const WANTS = {
   loadDevice: want('جهاز وزن حمولة', 'cabin-accessories', 'وزن'),
   // shaft and pit
   rail: want('دليل', 'guide-rails'),
-  fishplate: want('سبورتينة دليل', 'rail-brackets-and-fishplates', 'سبورتينة'),
+  // Two different pieces: the plate behind a joint of two rails, and the clip that holds a rail's foot on its bracket.
+  fishplate: want('فلانشة دليل', 'rail-brackets-and-fishplates', 'فلانشة'),
+  railClip: want('سبورتينة دليل', 'rail-brackets-and-fishplates', 'سبورتينة'),
   shoes: want('كرسي حركة', 'guide-shoes-and-liners', 'كرسي كابينة'),
   liners: want('حشو كراسي', 'guide-shoes-and-liners', 'حشو'),
   lubricator: want('مزيتة سكة', 'oils-and-lubricants', 'مزيتة'),

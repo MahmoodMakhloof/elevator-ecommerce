@@ -54,7 +54,9 @@ export function CategoryMarketSnapshot({
         أسعار {name} في مصر {year}
       </h2>
       <p className="mt-2 text-sm text-muted-foreground">
-        هذه الأرقام محدّثة تلقائيًا من كتالوج مونترا وقت فتح الصفحة.{" "}
+        {s.priced > 0
+          ? "هذه الأرقام محدّثة تلقائيًا من كتالوج مونترا وقت فتح الصفحة."
+          : "السعر يتغير مع الموديل والكمية وسعر العملة. افتح الموديل واطلب سعره، ويصلك الرد من تجار موثّقين."}{" "}
         <Link href="/prices" className="text-primary hover:underline">
           شاهد أسعار كل قطع غيار المصاعد
         </Link>

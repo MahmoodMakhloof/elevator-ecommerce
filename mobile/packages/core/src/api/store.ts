@@ -119,6 +119,8 @@ export interface ItemsQuery {
   search?: string;
   /** Includes the category's descendants. */
   categoryId?: string;
+  /** Choices of that shelf («italian,10-hp»): only the products that answer to every one (getShelf). */
+  facet?: string;
   /** Brand slug. */
   brand?: string;
   featured?: boolean;
@@ -143,6 +145,7 @@ export function listItems(q: ItemsQuery = {}, signal?: AbortSignal): Promise<Ite
       limit: q.limit,
       search: q.search?.trim() || undefined,
       categoryId: q.categoryId,
+      facet: q.facet,
       brand: q.brand,
       featured: q.featured ? 'true' : undefined,
       inStock: q.inStock ? 'true' : undefined,
@@ -164,6 +167,33 @@ export function getItem(idOrSlug: string, signal?: AbortSignal): Promise<StoreIt
     : `/client/items/slug/${encodeURIComponent(idOrSlug)}`;
   // Signed in when possible: a verified pro gets Montra's pro discount (optional auth server-side).
   return http.get<StoreItem>(path, undefined, { signal });
+}
+
+/** One way a shelf is asked for: a maker, an origin, a size (backend client-items/shelf-facets.ts). */
+export interface ShelfChoice {
+  kind: 'brand' | 'origin' | 'power' | 'speeds' | 'current' | 'diameter' | 'size' | 'load' | 'width' | 'design' | 'type' | 'poles' | 'series' | 'wires';
+  slug: string;
+  ar: string;
+  en: string;
+  count: number;
+}
+
+export interface Shelf {
+  shelf: { id: string; slug: string; name: string; nameAr: string | null };
+  total: number;
+  facets: ShelfChoice[];
+  /** Every product of the shelf by name, with its maker and the choices it answers to. */
+  models: { id: string; slug: string | null; name: string; nameAr: string | null; brand: BrandRef | null; facets: string[] }[];
+}
+
+/** A shelf's choices and the names of all its products (public, no prices). Not found while it is empty. */
+export function getShelf(slug: string, signal?: AbortSignal): Promise<Shelf> {
+  return http.get<Shelf>(`/client/items/shelves/${encodeURIComponent(slug)}`, undefined, { signal, auth: false });
+}
+
+/** The products nearest to one: its maker's other sizes, and other makers' same size. */
+export async function listSimilar(itemId: string, signal?: AbortSignal): Promise<StoreItem[]> {
+  return (await http.get<{ items: StoreItem[] }>(`/client/items/similar/${encodeURIComponent(itemId)}`, { limit: 8 }, { signal })).items ?? [];
 }
 
 export interface CartLineAvailability {

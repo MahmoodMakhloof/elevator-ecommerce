@@ -7,7 +7,6 @@ import Link from "next/link";
 import { Item } from "@/lib/types";
 import { apiClient } from "@/lib/api/client";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useCartStore } from "@/lib/store/cart.store";
 import { useFavoritesStore } from "@/lib/store/favorites.store";
 import { useI18n } from "@/lib/i18n";
@@ -57,12 +56,18 @@ export function ItemDetailClient({
   governorateCount = null,
   montraRating,
   belowBuy,
+  belowDetails,
+  belowRelated,
 }: {
   initialItem: Item;
   /** Related products read on the server (SEO: links in the HTML); refreshed on the client. */
   initialRelated?: Item[];
   /** Secondary routes rendered under the buy panel (used alternatives). */
   belowBuy?: ReactNode;
+  /** After the description and the specs: the faults this part repairs. */
+  belowDetails?: ReactNode;
+  /** After the near products: the pages of its size, origin and maker. */
+  belowRelated?: ReactNode;
   /** Governorates accepting parts orders (checkout's list); null = unknown. */
   governorateCount?: number | null;
   montraRating?: ReviewSummary | null;
@@ -80,7 +85,6 @@ export function ItemDetailClient({
   const [activeImage, setActiveImage] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [relatedItems, setRelatedItems] = useState<Item[]>(initialRelated ?? []);
-  const [loadingRelated, setLoadingRelated] = useState(false);
   const [mounted, setMounted] = useState(false);
   // Src of the gallery image that failed to load (swaps to the placeholder)
   const [brokenSrc, setBrokenSrc] = useState<string | null>(null);
@@ -137,42 +141,14 @@ export function ItemDetailClient({
     });
   }, [initialItem]);
 
-  // Re-seed from the server whenever the route (and thus initialItem) changes,
-  // and (re)load related products for the current item's category.
+  // Re-seed from the server whenever the route (and thus initialItem) changes.
   useEffect(() => {
     setItem(initialItem);
     setActiveImage(0);
     setQuantity(1);
     setBrokenSrc(null);
 
-    // The server already read them with this item (new route → new props).
-    if (initialRelated?.length) {
-      setRelatedItems(initialRelated);
-      return;
-    }
-    const categoryId = initialItem.category?.id;
-    if (!categoryId) {
-      setRelatedItems([]);
-      return;
-    }
-    let cancelled = false;
-    setLoadingRelated(true);
-    (async () => {
-      try {
-        const res = await apiClient.getItems({ categoryId, limit: 8 });
-        const related: Item[] = res.items ?? [];
-        if (!cancelled) {
-          setRelatedItems(related.filter((i) => i.id !== initialItem.id).slice(0, 6));
-        }
-      } catch {
-        // Related products are non-critical — fail silently.
-      } finally {
-        if (!cancelled) setLoadingRelated(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
+    setRelatedItems(initialRelated ?? []);
   }, [initialItem, initialRelated]);
 
   const handleAddToCart = () => {
@@ -539,8 +515,10 @@ export function ItemDetailClient({
         )}
       </section>
 
-      {/* Related Products */}
-      {(loadingRelated || relatedItems.length > 0) && (
+      {belowDetails}
+
+      {/* Near products */}
+      {relatedItems.length > 0 && (
         <section className="mt-12">
           <div className="mb-3 flex items-center justify-between gap-4">
             <h2 className="text-base font-bold text-foreground">{copy.product.related}</h2>
@@ -555,29 +533,17 @@ export function ItemDetailClient({
             )}
           </div>
 
-          {loadingRelated ? (
-            <div className="flex gap-3 overflow-hidden pb-4" aria-hidden>
-              {Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="w-[220px] shrink-0 overflow-hidden rounded-lg bg-card shadow-1">
-                  <Skeleton className="aspect-square w-full rounded-none" />
-                  <div className="space-y-2 p-3">
-                    <Skeleton className="h-4 w-3/4" />
-                    <Skeleton className="h-5 w-1/2" />
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-4 scrollbar-hide sm:mx-0 sm:px-0">
-              {relatedItems.map((relatedItem) => (
-                <div key={relatedItem.id} className="w-[220px] shrink-0 snap-start">
-                  <ProductCard item={relatedItem} sizes="220px" />
-                </div>
-              ))}
-            </div>
-          )}
+          <div className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-4 scrollbar-hide sm:mx-0 sm:px-0">
+            {relatedItems.map((relatedItem) => (
+              <div key={relatedItem.id} className="w-[220px] shrink-0 snap-start">
+                <ProductCard item={relatedItem} sizes="220px" />
+              </div>
+            ))}
+          </div>
         </section>
       )}
+
+      {belowRelated}
 
       {/* Sticky mobile buy bar — the price and the one action */}
       {!showBar ? null : unpriced ? (

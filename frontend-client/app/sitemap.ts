@@ -4,7 +4,8 @@ import { ELEVATOR_MODEL, lessonOf } from '@/content/guides/lessons'
 import { PRICE_SCENARIOS, scenarioPath } from '@/content/calculator'
 import { fetchBlogPosts } from '@/lib/blog/api'
 import { fullImageUrl } from '@/lib/blog/localize'
-import { fetchAllCategories, fetchAllItemsForSitemap, fetchBrands } from '@/lib/catalog/server'
+import { choicePath } from '@/lib/catalog/choices'
+import { fetchAllCategories, fetchAllItemsForSitemap, fetchBrands, fetchShelves } from '@/lib/catalog/server'
 import { MIN_INDEXABLE_PRODUCTS } from '@/lib/seo/brand'
 import { fetchCompletedProjects } from '@/lib/trust/server'
 import { fetchPublicTraderSlugs } from '@/lib/traders/server'
@@ -14,6 +15,7 @@ import { fetchFaultPaths } from '@/lib/fault-codes/api'
 import { faultSitemapEntries } from '@/lib/fault-codes/seo'
 import { fetchFromApi } from '@/lib/api/server'
 import { OPEN_PILOT, isHrefOpen, parsePilot } from '@/lib/pilot'
+import { publicImageUrl } from '@/lib/media/trimmed'
 import { SITE_URL } from '@/lib/seo/site'
 
 const SITE = SITE_URL
@@ -56,16 +58,31 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   // Category landing pages, top-level AND sub — the subcategories are where the
   // products and the high-intent queries are ("ماكينات جير", "كونتاكتورات").
-  const categories = await fetchAllCategories().catch(() => [])
+  const [categories, shelves] = await Promise.all([fetchAllCategories().catch(() => []), fetchShelves()])
+  // When a product of the shelf last changed: nothing else on its page is news.
+  const changed = new Map(shelves.map((s) => [s.shelf, s.updatedAt]))
   const categoryEntries = categories.map((c) => ({
     url: `${SITE}/categories/${encodeURIComponent(c.slug)}`,
+    ...(changed.has(c.slug) ? { lastModified: changed.get(c.slug)! } : {}),
     changeFrequency: 'weekly' as const,
     priority: 0.8,
+    // The part's own picture, rendered from our model of it.
+    ...(c.image?.includes('/images/categories/') ? { images: [publicImageUrl(c.image, SITE)] } : {}),
   }))
+  // The ways each shelf is asked for («ماكينة أسانسير إيطالي», «كونتاكتور 50 أمبير»). A maker with a page of its own is there already.
+  const choiceEntries = shelves.flatMap((s) =>
+    s.facets
+      .filter((f) => !f.brandPage)
+      .map((f) => ({ url: `${SITE}${choicePath(s.shelf, f)}`, lastModified: f.updatedAt, changeFrequency: 'weekly' as const, priority: 0.8 })),
+  )
 
   // Brand landing pages ("ماكينة مونتناري"): the hub plus every brand with a
   // range big enough to index — the smaller ones are noindex.
   const brands = await fetchBrands()
+  // A maker's page is news when one of its products is: the latest of its choices on the shelves.
+  const brandChanged = new Map<string, string>()
+  for (const f of shelves.flatMap((s) => s.facets))
+    if (f.kind === 'brand' && f.updatedAt && f.updatedAt > (brandChanged.get(f.slug) ?? '')) brandChanged.set(f.slug, f.updatedAt)
   const brandEntries = brands.length
     ? [
         { url: `${SITE}/brands`, changeFrequency: 'weekly' as const, priority: 0.7 },
@@ -73,6 +90,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
           .filter((b) => b.productCount >= MIN_INDEXABLE_PRODUCTS)
           .map((b) => ({
             url: `${SITE}/brands/${encodeURIComponent(b.slug)}`,
+            ...(brandChanged.has(b.slug) ? { lastModified: brandChanged.get(b.slug)! } : {}),
             changeFrequency: 'weekly' as const,
             priority: 0.8,
           })),
@@ -100,6 +118,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...(it.updatedAt ? { lastModified: it.updatedAt } : {}),
     changeFrequency: 'weekly' as const,
     priority: 0.6,
+    // The product's photo, at the address the page itself gives: people look for a part by its picture.
+    ...(it.image?.includes('/uploads/') ? { images: [publicImageUrl(it.image, SITE)] } : {}),
   }))
 
   // Projects gallery: listed only while it has published projects (the page
@@ -144,7 +164,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   // Pilot: sections hidden from the site are left out of the sitemap too (docs/PILOT.md).
   const pilot = await fetchFromApi<unknown>('/public/pilot', undefined, { revalidate: 300 }).then(parsePilot).catch(() => OPEN_PILOT)
-  const all = [...staticEntries, ...faultEntries, ...marketEntries, ...usedEntries, ...providerEntries, ...serviceEntries, ...calculatorEntries, ...categoryEntries, ...brandEntries, ...guideEntries, ...blogEntries, ...projectEntries, ...traderEntries, ...itemEntries]
+  const all = [...staticEntries, ...faultEntries, ...marketEntries, ...usedEntries, ...providerEntries, ...serviceEntries, ...calculatorEntries, ...categoryEntries, ...choiceEntries, ...brandEntries, ...guideEntries, ...blogEntries, ...projectEntries, ...traderEntries, ...itemEntries]
   return all.filter((e) => isHrefOpen(pilot, e.url.startsWith(SITE) ? e.url.slice(SITE.length) || '/' : e.url))
 }
 

@@ -65,3 +65,17 @@ repeat step 4 and replace the secret.
 ## API (ADMIN only)
 
 `GET /admin/seo/search-console/status` · `/pages?from&to` · `/gaps?from&to` · `POST /admin/seo/search-console/sync { days }` (1–90).
+
+## IndexNow (Bing, Copilot, Yandex)
+
+Google finds changes through the sitemap. Bing and the engines that read its index can be told: every day at **04:40 Cairo time**
+the backend reads the site's own `sitemap.xml`, takes the pages whose `lastmod` is from the last day, and sends them to
+`api.indexnow.org` (`backend/src/growth/indexnow.service.ts`; production only, nothing to set up).
+
+- There is no account and no secret. The protocol asks for a text file on the site whose name is the key:
+  `frontend-client/public/<key>.txt`. It is public by design. To change it, change the file and `INDEXNOW_KEY` together (a test holds them equal).
+- So `lastmod` has to be true: it is the product's, the shelf's or the choice's last real change, not the day of the build.
+- Engines being away is logged as a warning, and the next day tries again.
+
+The sitemap also names each page's own picture (a product's photo at its `/trimmed/…` address, a shelf's and a guide's 3D
+picture), for the picture results: the API host's own copies carry `noindex`.
