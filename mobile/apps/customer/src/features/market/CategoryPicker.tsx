@@ -6,7 +6,8 @@
 
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Button, Icon, Loading, Modal, Text, errorMessage, useApi, useI18n, useTheme } from '@montra/core';
+import { Button, Icon, Loading, Modal, Text, errorMessage, shelfPicture, useApi, useI18n, useTheme } from '@montra/core';
+import { ProductImage } from '../store/components/ProductImage';
 import { categoryName, findCategory, getCategories } from './categories';
 
 interface Props {
@@ -28,7 +29,7 @@ export function CategoryPicker({ value, onChange }: Props) {
     setOpen(false);
   };
 
-  const row = (id: string, label: string, indent: boolean) => {
+  const row = (id: string, label: string, indent: boolean, image?: string | null) => {
     const active = id === value;
     return (
       <Pressable
@@ -39,9 +40,10 @@ export function CategoryPicker({ value, onChange }: Props) {
         accessibilityState={{ selected: active }}
         style={({ pressed }) => [
           styles.row,
-          { paddingStart: indent ? 28 : 4, backgroundColor: pressed ? c.muted : 'transparent' },
+          { paddingStart: indent ? 12 : 4, backgroundColor: pressed ? c.muted : 'transparent' },
         ]}
       >
+        {indent ? <ProductImage uri={shelfPicture(image)} size={40} /> : null}
         <Text variant={indent ? 'body' : 'bodyStrong'} style={styles.flex}>
           {label}
         </Text>
@@ -84,7 +86,7 @@ export function CategoryPicker({ value, onChange }: Props) {
         {(data ?? []).map((parent) => (
           <View key={parent.id}>
             {row(parent.id, categoryName(parent, locale), false)}
-            {(parent.children ?? []).map((ch) => row(ch.id, categoryName(ch, locale), true))}
+            {(parent.children ?? []).map((ch) => row(ch.id, categoryName(ch, locale), true, ch.image))}
           </View>
         ))}
       </Modal>
@@ -96,6 +98,6 @@ const styles = StyleSheet.create({
   wrap: { gap: 6 },
   field: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, paddingHorizontal: 12 },
   flex: { flex: 1 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingEnd: 4 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingEnd: 4 },
   error: { gap: 8, alignItems: 'flex-start' },
 });

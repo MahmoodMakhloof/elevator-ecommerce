@@ -34,3 +34,17 @@ def build():
 - Bolts, springs and print are drawn `small`: they stay out of the shading map, which keeps the files light (100 to 600 KB).
 - No maker's name or logo on a model, and no copy of a maker's drawing.
 - Temporary files go to `/tmp/guide-models` (`GUIDE_TMP` moves them).
+
+## The catalogue's pictures
+
+`shelves.py` draws the 51 pictures of the store's places and shelves on white (`frontend-client/public/images/categories`), from
+the guide's own parts where there is one (`borrow`) and from the scenes in `shelves/`. `shelves/pictures.json` says which scene
+is whose.
+
+```bash
+python3 shelves.py                     # all of them (about 50 minutes on 2 cores)
+python3 shelves.py door-cams --draft   # one, quickly, to look at (/tmp/guide-models/shelf-door-cams.webp)
+python3 shelves.py door-cams           # the real one, and its small twin -s
+```
+
+The address of a picture carries a version (`?v=1` in the database): raise it when a picture changes.

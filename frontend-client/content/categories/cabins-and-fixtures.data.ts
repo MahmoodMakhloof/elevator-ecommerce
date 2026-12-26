@@ -74,5 +74,5 @@ export const cabinsAndFixtures: CategoryContent = {
     },
   ],
   relatedGuides: ["لوحة-الطلبات", "الأوفرلود", "إرشادات-استخدام-المصعد"],
-  relatedCategories: ["call-stations-and-cops", "push-buttons-and-indicators", "access-control", "cabin-accessories"],
+  relatedCategories: ["car-operating-panels", "hall-call-stations", "push-buttons-and-indicators", "access-control", "cabin-accessories"],
 };

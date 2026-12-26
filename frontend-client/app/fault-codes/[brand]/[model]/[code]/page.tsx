@@ -10,10 +10,12 @@ import { ShareCode } from "@/components/fault-codes/ShareCode";
 import { BreadcrumbJsonLd } from "@/components/seo/BreadcrumbJsonLd";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { guideHref, partCard } from "@/components/guides/guide-data";
+import { PartsRow } from "@/components/guides/parts/PartsRow";
 import { spotOn } from "@/content/guides/places";
 import { fetchFaultCode } from "@/lib/fault-codes/api";
 import { fcCopy } from "@/lib/fault-codes/copy";
 import { boardLabel, topicLabel } from "@/lib/fault-codes/reader";
+import { codeParts } from "@/lib/fault-codes/parts";
 import { faultRequestHref } from "@/lib/fault-codes/request";
 import { codeJsonLd, faultAlternates, faultPath, faultUrl, langOf } from "@/lib/fault-codes/seo";
 
@@ -55,7 +57,7 @@ export default async function FaultCodeDetail({ params, searchParams }: { params
   const path = faultPath(c.brand.slug, c.model.slug, c.codeSlug);
   const url = faultUrl(path, lang);
   const partName = (p: { name: string; nameAr: string | null }) => (!en && p.nameAr ? p.nameAr : p.name);
-  const base = { brand: c.brand.name, model: c.model.name, version: c.model.version, board, code: c.code, locale: lang };
+  const base = { brand: c.brand.name, model: c.model.name, version: c.model.version, board, code: c.code, locale: lang } as const;
   const note = en ? c.displayNoteEn || c.displayNoteAr : c.displayNoteAr;
   // On a card that writes its codes, a note («CAM TIMOUT ERR») is text, not a shape to draw.
   const drawn = [c, ...c.siblings].some((x) => x.segments);
@@ -71,6 +73,7 @@ export default async function FaultCodeDetail({ params, searchParams }: { params
   const row = [...c.siblings, c].sort((a, b) => a.code.localeCompare(b.code, "en", { numeric: true }));
   const at = row.findIndex((x) => x.codeSlug === c.codeSlug);
   const [prev, next] = [row[at - 1], row[at + 1]];
+  const parts = await codeParts(c, base, en);
   const firstItem = c.relatedItems[0];
   const firstCat = c.relatedCategories[0];
   const mainHref = faultRequestHref({
@@ -214,35 +217,11 @@ export default async function FaultCodeDetail({ params, searchParams }: { params
         </section>
       ) : null}
 
-      {c.relatedItems.length || c.relatedCategories.length ? (
+      {parts.length ? (
         <section>
           <SectionTitle>{t.relatedParts}</SectionTitle>
-          <ul className="grid gap-2 sm:grid-cols-2">
-            {c.relatedItems.map((it) => (
-              <li key={it.id} className="flex items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-3">
-                {it.slug ? (
-                  <Link href={`/items/${it.slug}`} className="font-semibold hover:underline">
-                    {partName(it)}
-                  </Link>
-                ) : (
-                  <span className="font-semibold">{partName(it)}</span>
-                )}
-                <Button asChild size="sm" variant="outline">
-                  <Link href={faultRequestHref({ ...base, part: partName(it), categoryId: it.categoryId })}>{t.requestPart}</Link>
-                </Button>
-              </li>
-            ))}
-            {c.relatedCategories.map((cat) => (
-              <li key={cat.id} className="flex items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-3">
-                <Link href={`/categories/${cat.slug}`} className="font-semibold hover:underline">
-                  {partName(cat)}
-                </Link>
-                <Button asChild size="sm" variant="outline">
-                  <Link href={faultRequestHref({ ...base, part: partName(cat), categoryId: cat.id })}>{t.requestPart}</Link>
-                </Button>
-              </li>
-            ))}
-          </ul>
+          <p className="mb-3 text-sm text-muted-foreground">{t.partsNote}</p>
+          <PartsRow entries={parts} en={en} />
         </section>
       ) : null}
 

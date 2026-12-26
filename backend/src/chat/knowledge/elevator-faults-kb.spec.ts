@@ -2,17 +2,15 @@ import { ELEVATOR_FAULTS_KB, CATALOG_CATEGORIES } from './elevator-faults-kb';
 import { PART_CATEGORY_NAMES_AR } from './part-knowledge';
 
 describe('elevator faults KB', () => {
-  it('lists the nine catalog taxonomy roots', () => {
+  it('lists the seven places of the catalogue', () => {
     expect([...CATALOG_CATEGORIES]).toEqual([
+      'غرفة الماكينة',
+      'لوحة التحكم',
       'الأبواب',
-      'الدلائل والهيكل',
-      'الماكينات والجر',
-      'أنظمة التحكم',
-      'المكونات الكهربائية',
-      'مكونات الأمان',
-      'الكابلات والأسلاك',
-      'الكبائن والتجهيزات',
-      'المصاعد المنزلية',
+      'الكابينة والطلبات',
+      'البئر والحفرة',
+      'الكابلات والتركيب',
+      'مصاعد كاملة',
     ]);
     expect([...CATALOG_CATEGORIES]).toEqual(Object.values(PART_CATEGORY_NAMES_AR));
   });

@@ -83,5 +83,5 @@ export const travellingCables: CategoryContent = {
     },
   ],
   relatedGuides: ["كارتة-التشغيل", "لوحة-الطلبات", "دوائر-الجهد", "المصعد-يقف-بين-الأدوار"],
-  relatedCategories: ["wires-and-rolls", "terminals-and-trunking", "control-panels", "control-cards", "call-stations-and-cops"],
+  relatedCategories: ["wires-and-rolls", "terminals-and-trunking", "control-panels", "control-cards", "car-operating-panels"],
 };

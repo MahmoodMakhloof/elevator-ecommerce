@@ -2,6 +2,7 @@
 // i18n-ignore-file: guide content is Arabic reference data (packages/guides), not UI copy.
 // From a complaint to its cause, one question at a time: what to look at, why it matters, and where the answer leads.
 // Every question can be answered by looking or measuring; none asks to bridge or bypass anything. Pure data.
+import type { WantKey } from './buy'
 import type { PlaceKey } from './places'
 
 export type TreeStep = {
@@ -17,7 +18,7 @@ export type TreeStep = {
   yes: string
   no: string
 }
-export type TreeEnd = { id: string; titleAr: string; textAr: string; slug?: string; to?: 'fault-codes'; stop?: boolean; place?: PlaceKey; nodes?: string[] }
+export type TreeEnd = { id: string; titleAr: string; textAr: string; slug?: string; to?: 'fault-codes'; stop?: boolean; place?: PlaceKey; nodes?: string[]; /** The parts to buy once it is proven (buy.ts). */ buy?: WantKey[] }
 export type SymptomTree = { start: string; steps: TreeStep[]; ends: TreeEnd[] }
 
 export const SYMPTOM_TREES: Record<string, SymptomTree> = {
@@ -36,15 +37,15 @@ export const SYMPTOM_TREES: Record<string, SymptomTree> = {
     ],
     ends: [
       { id: 'rescue', titleAr: 'الركاب أولًا', textAr: 'طمئنهم، واطلب منهم الابتعاد عن الباب، ونفذ إجراء الإنقاذ المعتمد. ثم عد إلى التشخيص.', slug: 'المصعد-يقف-بين-الأدوار', stop: true, place: 'car' },
-      { id: 'building', titleAr: 'المشكلة في كهرباء المبنى', textAr: 'فاز ناقص أو مقطوع قبل المفتاح. أبلغ المسؤول عن كهرباء المبنى، ولا تشغّل المصعد على فازين.', slug: 'الفاز-سيكونز', place: 'machine-room', nodes: ['mains'] },
-      { id: 'supply', titleAr: 'تغذية اللوحة', textAr: 'الكهرباء تصل ولا تدخل الكارت: قاطع، ثم المحول، ثم الفيوزات. ابدأ بالمحول: هل له دخل وخرج؟', slug: 'المحول', place: 'panel', nodes: ['transformer', 'breaker'] },
+      { id: 'building', titleAr: 'المشكلة في كهرباء المبنى', textAr: 'فاز ناقص أو مقطوع قبل المفتاح. أبلغ المسؤول عن كهرباء المبنى، ولا تشغّل المصعد على فازين.', slug: 'الفاز-سيكونز', place: 'machine-room', nodes: ['mains'], buy: ['phaseRelay'] },
+      { id: 'supply', titleAr: 'تغذية اللوحة', textAr: 'الكهرباء تصل ولا تدخل الكارت: قاطع، ثم المحول، ثم الفيوزات. ابدأ بالمحول: هل له دخل وخرج؟', slug: 'المحول', place: 'panel', nodes: ['transformer', 'breaker'], buy: ['transformer', 'breaker', 'fuse'] },
       { id: 'lookup', titleAr: 'ابدأ من الكود', textAr: 'ابحث عنه في مكتبة الأكواد لنفس نوع الكارت. المعنى يختلف من كارت لآخر.', to: 'fault-codes', place: 'panel', nodes: ['card'] },
-      { id: 'open', titleAr: 'دائرة الأمان مفتوحة', textAr: 'عرفت المنطقة من اللمبة. تتبّع نقاطها بالقياس من المنتصف، وليس نقطة نقطة.', slug: 'دائرة-الأمان', place: 'panel', nodes: ['card'] },
-      { id: 'buttons', titleAr: 'الطلب لا يصل', textAr: 'وضع صيانة، أو السلك المشترك للأزرار، أو كارت اللوحة.', slug: 'لوحة-الطلبات', place: 'car', nodes: ['cop'] },
-      { id: 'output', titleAr: 'الكارت لا يعطي الأمر، أو الأمر لا يصل', textAr: 'راقب لمبة خرج الاتجاه. تعمل: قِس على ملف الكونتاكتور. لا تعمل: راجع الحمل الزائد والنهايات ووضع التشغيل.', slug: 'الكونتاكتور', place: 'panel', nodes: ['contactor'] },
-      { id: 'brakeOff', titleAr: 'الفرامل لا تفتح', textAr: 'قِس جهد ملف الفرامل عند الأمر. غائب: البريدج والكونتاكتور. موجود: الملف أو الميكانيكا.', slug: 'فرامل-المصعد', place: 'machine-room', nodes: ['brake'] },
-      { id: 'phaseLost', titleAr: 'فاز ناقص عند المحرك', textAr: 'قِس الفازات عند روزتة المحرك. ناقص هناك وموجود عند المفتاح: ابحث في التلامسات والأطراف بينهما.', slug: 'محرك-المصعد', place: 'machine-room', nodes: ['motor'] },
-      { id: 'noPower', titleAr: 'لا خرج من الانفرتر', textAr: 'اقرأ سجل أعطاله، ثم راجع إشارة الاتجاه والسرعة والتمكين على أطراف التحكم.', slug: 'الانفرتر', place: 'panel', nodes: ['inverter'] },
+      { id: 'open', titleAr: 'دائرة الأمان مفتوحة', textAr: 'عرفت المنطقة من اللمبة. تتبّع نقاطها بالقياس من المنتصف، وليس نقطة نقطة.', slug: 'دائرة-الأمان', place: 'panel', nodes: ['card'], buy: ['lock', 'doorContact', 'limit'] },
+      { id: 'buttons', titleAr: 'الطلب لا يصل', textAr: 'وضع صيانة، أو السلك المشترك للأزرار، أو كارت اللوحة.', slug: 'لوحة-الطلبات', place: 'car', nodes: ['cop'], buy: ['button', 'card'] },
+      { id: 'output', titleAr: 'الكارت لا يعطي الأمر، أو الأمر لا يصل', textAr: 'راقب لمبة خرج الاتجاه. تعمل: قِس على ملف الكونتاكتور. لا تعمل: راجع الحمل الزائد والنهايات ووضع التشغيل.', slug: 'الكونتاكتور', place: 'panel', nodes: ['contactor'], buy: ['contactor', 'card'] },
+      { id: 'brakeOff', titleAr: 'الفرامل لا تفتح', textAr: 'قِس جهد ملف الفرامل عند الأمر. غائب: البريدج والكونتاكتور. موجود: الملف أو الميكانيكا.', slug: 'فرامل-المصعد', place: 'machine-room', nodes: ['brake'], buy: ['bridge', 'brakeCoil', 'contactor'] },
+      { id: 'phaseLost', titleAr: 'فاز ناقص عند المحرك', textAr: 'قِس الفازات عند روزتة المحرك. ناقص هناك وموجود عند المفتاح: ابحث في التلامسات والأطراف بينهما.', slug: 'محرك-المصعد', place: 'machine-room', nodes: ['motor'], buy: ['contactor', 'breaker'] },
+      { id: 'noPower', titleAr: 'لا خرج من الانفرتر', textAr: 'اقرأ سجل أعطاله، ثم راجع إشارة الاتجاه والسرعة والتمكين على أطراف التحكم.', slug: 'الانفرتر', place: 'panel', nodes: ['inverter'], buy: ['inverter'] },
     ],
   },
 
@@ -61,15 +62,15 @@ export const SYMPTOM_TREES: Record<string, SymptomTree> = {
       { id: 'order', askAr: 'هل يعمل ريلاي الغلق على الكارت؟', howAr: 'راقب لمبة الخرج مع أمر الغلق.', whyAr: 'يفصل بين الكارت ودرايف الباب.', place: 'panel', nodes: ['card', 'relay'], yes: 'drive', no: 'hold' },
     ],
     ends: [
-      { id: 'proof', titleAr: 'الباب مغلق ولم يثبت الغلق', textAr: 'كونتاكت الباب أو الكالون لا يوصل. راقب أي لمبة بقيت مطفأة: الباب أم الكالون.', slug: 'أقفال-الأبواب', place: 'landing', nodes: ['lock_2'] },
-      { id: 'coupler', titleAr: 'تعشيق باب الدور', textAr: 'الباب حر، لكن السكينة أو بكرات هذا الدور لا تمسك جيدًا.', slug: 'أبواب-المصعد', place: 'landing', nodes: ['door_2'] },
-      { id: 'track', titleAr: 'مجرى أو بكرات هذا الدور', textAr: 'نظّف العتبة، ثم افحص البكرات والكراسي السفلية عند نقطة المقاومة.', slug: 'أبواب-المصعد', place: 'landing', nodes: ['door_2'] },
+      { id: 'proof', titleAr: 'الباب مغلق ولم يثبت الغلق', textAr: 'كونتاكت الباب أو الكالون لا يوصل. راقب أي لمبة بقيت مطفأة: الباب أم الكالون.', slug: 'أقفال-الأبواب', place: 'landing', nodes: ['lock_2'], buy: ['doorContact', 'lock'] },
+      { id: 'coupler', titleAr: 'تعشيق باب الدور', textAr: 'الباب حر، لكن السكينة أو بكرات هذا الدور لا تمسك جيدًا.', slug: 'أبواب-المصعد', place: 'landing', nodes: ['door_2'], buy: ['doorRoller'] },
+      { id: 'track', titleAr: 'مجرى أو بكرات هذا الدور', textAr: 'نظّف العتبة، ثم افحص البكرات والكراسي السفلية عند نقطة المقاومة.', slug: 'أبواب-المصعد', place: 'landing', nodes: ['door_2'], buy: ['doorRoller', 'doorShoes'] },
       { id: 'dust', titleAr: 'كان ترابًا على الستارة', textAr: 'أضف تنظيف العدسات إلى قائمة الزيارة.', slug: 'فحوص-زيارة-الصيانة', place: 'car' },
-      { id: 'force', titleAr: 'الباب يشعر بمقاومة', textAr: 'عائق في المجرى أو قوة غلق مضبوطة أقل من اللازم. نظّف قبل أن تضبط.', slug: 'أبواب-المصعد', place: 'car', nodes: ['operator'] },
-      { id: 'curtain', titleAr: 'الستارة أو كابلها', textAr: 'راجع الكابل عند نقطة انثنائه مع حركة الباب، ثم التغذية، ثم الستارة. لا تلغها.', slug: 'أبواب-المصعد', place: 'car', nodes: ['cardoor'] },
-      { id: 'belt', titleAr: 'السير أو الطارة', textAr: 'المحرك يدور والباب ثابت: السير انزلق أو انقطع.', slug: 'أبواب-المصعد', place: 'car', nodes: ['operator'] },
-      { id: 'drive', titleAr: 'درايف الباب أو محركه', textAr: 'الأمر يصل ولا يُنفذ. راجع تغذية الدرايف وفيوزه، ثم حساسات نهاية الفتح والغلق.', slug: 'أبواب-المصعد', place: 'car', nodes: ['operator'] },
-      { id: 'hold', titleAr: 'الكارت لا يأمر بالغلق', textAr: 'زر فتح عالق، أو حمل زائد، أو وضع صيانة. راجع لمبات هذه المداخل.', slug: 'لوحة-الطلبات', place: 'car', nodes: ['cop'] },
+      { id: 'force', titleAr: 'الباب يشعر بمقاومة', textAr: 'عائق في المجرى أو قوة غلق مضبوطة أقل من اللازم. نظّف قبل أن تضبط.', slug: 'أبواب-المصعد', place: 'car', nodes: ['operator'], buy: ['doorShoes'] },
+      { id: 'curtain', titleAr: 'الستارة أو كابلها', textAr: 'راجع الكابل عند نقطة انثنائه مع حركة الباب، ثم التغذية، ثم الستارة. لا تلغها.', slug: 'أبواب-المصعد', place: 'car', nodes: ['cardoor'], buy: ['curtain'] },
+      { id: 'belt', titleAr: 'السير أو الطارة', textAr: 'المحرك يدور والباب ثابت: السير انزلق أو انقطع.', slug: 'أبواب-المصعد', place: 'car', nodes: ['operator'], buy: ['doorBelt'] },
+      { id: 'drive', titleAr: 'درايف الباب أو محركه', textAr: 'الأمر يصل ولا يُنفذ. راجع تغذية الدرايف وفيوزه، ثم حساسات نهاية الفتح والغلق.', slug: 'أبواب-المصعد', place: 'car', nodes: ['operator'], buy: ['doorCard', 'doorMotor'] },
+      { id: 'hold', titleAr: 'الكارت لا يأمر بالغلق', textAr: 'زر فتح عالق، أو حمل زائد، أو وضع صيانة. راجع لمبات هذه المداخل.', slug: 'لوحة-الطلبات', place: 'car', nodes: ['cop'], buy: ['button', 'loadDevice'] },
     ],
   },
 
@@ -86,12 +87,12 @@ export const SYMPTOM_TREES: Record<string, SymptomTree> = {
     ],
     ends: [
       { id: 'rescue', titleAr: 'إنقاذ الركاب أولًا', textAr: 'طمئنهم، واطلب الابتعاد عن الباب وعدم محاولة الخروج. افصل المفتاح الرئيسي، ثم نفذ إجراء الإنقاذ المكتوب لهذا المصعد. باب الدور لا يُفتح إلا والكابينة عنده.', stop: true, place: 'car', nodes: ['cabin'] },
-      { id: 'outage', titleAr: 'انقطاع الكهرباء', textAr: 'إذا تكرر، افحص المصدر والقاطع. نظام الإنقاذ الآلي يوصل الكابينة لأقرب دور عند الانقطاع.', slug: 'قاطع-التيار', place: 'machine-room', nodes: ['mains'] },
-      { id: 'camTouch', titleAr: 'الكامة تلمس كالون هذا الدور', textAr: 'الكالون يُفتح لحظة مرور الكابينة. راقب المسافة في وضع الصيانة عند هذا الدور.', slug: 'الكامة', place: 'landing', nodes: ['lock_2'] },
-      { id: 'loose', titleAr: 'توصيل غير ثابت في دائرة الأمان', textAr: 'المكان يتغير: كونتاكت يهتز، أو طرف مرتخٍ، أو قطع في الكابل المتحرك.', slug: 'دائرة-الأمان', place: 'shaft', nodes: ['cable_c', 'cable_u', 'cable_w'] },
-      { id: 'tripped', titleAr: 'عمل جهاز الأمان الميكانيكي', textAr: 'لا تحرر الباراشوت قبل معرفة السبب وفحص الفرامل والسرعة. المصعد خارج الخدمة حتى الفحص.', slug: 'باراشوت-المصعد', stop: true, place: 'car', nodes: ['safety_r', 'safetybar'] },
-      { id: 'inverter', titleAr: 'الانفرتر أوقف الحركة', textAr: 'اقرأ الكود من دليل الجهاز: جهد، أو تيار، أو حرارة، أو سرعة.', slug: 'الانفرتر', place: 'panel', nodes: ['inverter'] },
-      { id: 'sensor', titleAr: 'قراءة دور لم تصل', textAr: 'راقب لمبة الحساس والكابينة تمر في وضع الصيانة، ثم راجع زمن المشوار في البرمجة.', slug: 'حساسات-المصعد', place: 'shaft', nodes: ['sensor', 'magnet_2'] },
+      { id: 'outage', titleAr: 'انقطاع الكهرباء', textAr: 'إذا تكرر، افحص المصدر والقاطع. نظام الإنقاذ الآلي يوصل الكابينة لأقرب دور عند الانقطاع.', slug: 'قاطع-التيار', place: 'machine-room', nodes: ['mains'], buy: ['rescue', 'battery'] },
+      { id: 'camTouch', titleAr: 'الكامة تلمس كالون هذا الدور', textAr: 'الكالون يُفتح لحظة مرور الكابينة. راقب المسافة في وضع الصيانة عند هذا الدور.', slug: 'الكامة', place: 'landing', nodes: ['lock_2'], buy: ['lock', 'cam'] },
+      { id: 'loose', titleAr: 'توصيل غير ثابت في دائرة الأمان', textAr: 'المكان يتغير: كونتاكت يهتز، أو طرف مرتخٍ، أو قطع في الكابل المتحرك.', slug: 'دائرة-الأمان', place: 'shaft', nodes: ['cable_c', 'cable_u', 'cable_w'], buy: ['lock', 'travellingCable'] },
+      { id: 'tripped', titleAr: 'عمل جهاز الأمان الميكانيكي', textAr: 'لا تحرر الباراشوت قبل معرفة السبب وفحص الفرامل والسرعة. المصعد خارج الخدمة حتى الفحص.', slug: 'باراشوت-المصعد', stop: true, place: 'car', nodes: ['safety_r', 'safetybar'], buy: ['governor', 'brakeLining'] },
+      { id: 'inverter', titleAr: 'الانفرتر أوقف الحركة', textAr: 'اقرأ الكود من دليل الجهاز: جهد، أو تيار، أو حرارة، أو سرعة.', slug: 'الانفرتر', place: 'panel', nodes: ['inverter'], buy: ['inverter'] },
+      { id: 'sensor', titleAr: 'قراءة دور لم تصل', textAr: 'راقب لمبة الحساس والكابينة تمر في وضع الصيانة، ثم راجع زمن المشوار في البرمجة.', slug: 'حساسات-المصعد', place: 'shaft', nodes: ['sensor', 'magnet_2'], buy: ['magneticSwitch', 'magnet'] },
       { id: 'watch', titleAr: 'سجّل وراقب', textAr: 'اكتب الوقت والدور والاتجاه والحمولة في كل مرة. النمط هو الذي يحدد أين تبدأ.', slug: 'دائرة-الأمان', place: 'panel', nodes: ['card'] },
     ],
   },
@@ -107,13 +108,13 @@ export const SYMPTOM_TREES: Record<string, SymptomTree> = {
       { id: 'spot', askAr: 'هل يحدث في المكان نفسه من البئر؟', howAr: 'سجّل الدور والاتجاه في ثلاثة مشاوير.', whyAr: 'مكان ثابت = وصلة أو كرسي دليل.', place: 'shaft', nodes: ['rail_r'], yes: 'joint', no: 'shoes' },
     ],
     ends: [
-      { id: 'doors', titleAr: 'الباب', textAr: 'المجرى أو البكرات أو السير. نظّف العتبة أولًا.', slug: 'أبواب-المصعد', place: 'car', nodes: ['operator'] },
-      { id: 'contactor', titleAr: 'الكونتاكتور', textAr: 'زنّة تعني جهدًا منخفضًا أو سطح قلب متسخًا. تكة قوية وحيدة طبيعية.', slug: 'الكونتاكتور', place: 'panel', nodes: ['contactor'] },
-      { id: 'brake', titleAr: 'الفرامل', textAr: 'طرقة عند الوقوف، أو احتكاك عند البدء. راقب الجانبين معًا.', slug: 'فرامل-المصعد', place: 'machine-room', nodes: ['brake'] },
-      { id: 'bearing', titleAr: 'رولمان بلي أو تروس', textAr: 'استمع عند المحرك ثم عند الجير. راجع الزيت قبل أي فك.', slug: 'الجير-بوكس', place: 'machine-room', nodes: ['gearbox', 'motor'] },
-      { id: 'mount', titleAr: 'تثبيت الماكينة أو المروحة', textAr: 'راجع مسامير القاعدة والكاوتش أسفلها وغطاء المروحة.', slug: 'محرك-المصعد', place: 'machine-room', nodes: ['bed', 'motor'] },
-      { id: 'joint', titleAr: 'وصلة أو كرسي دليل', textAr: 'افحص الوصلة عند هذا المكان من سطح الكابينة في وضع الصيانة.', slug: 'دلائل-المصعد', place: 'shaft', nodes: ['rail_r'] },
-      { id: 'shoes', titleAr: 'كراسي الانزلاق أو البكرات', textAr: 'بطانة متآكلة، أو دليل جاف، أو بكرة ملساء.', slug: 'دلائل-المصعد', place: 'car', nodes: ['shoe'] },
+      { id: 'doors', titleAr: 'الباب', textAr: 'المجرى أو البكرات أو السير. نظّف العتبة أولًا.', slug: 'أبواب-المصعد', place: 'car', nodes: ['operator'], buy: ['doorRoller', 'doorShoes'] },
+      { id: 'contactor', titleAr: 'الكونتاكتور', textAr: 'زنّة تعني جهدًا منخفضًا أو سطح قلب متسخًا. تكة قوية وحيدة طبيعية.', slug: 'الكونتاكتور', place: 'panel', nodes: ['contactor'], buy: ['contactor'] },
+      { id: 'brake', titleAr: 'الفرامل', textAr: 'طرقة عند الوقوف، أو احتكاك عند البدء. راقب الجانبين معًا.', slug: 'فرامل-المصعد', place: 'machine-room', nodes: ['brake'], buy: ['brakeLining'] },
+      { id: 'bearing', titleAr: 'رولمان بلي أو تروس', textAr: 'استمع عند المحرك ثم عند الجير. راجع الزيت قبل أي فك.', slug: 'الجير-بوكس', place: 'machine-room', nodes: ['gearbox', 'motor'], buy: ['bearing', 'gearOil'] },
+      { id: 'mount', titleAr: 'تثبيت الماكينة أو المروحة', textAr: 'راجع مسامير القاعدة والكاوتش أسفلها وغطاء المروحة.', slug: 'محرك-المصعد', place: 'machine-room', nodes: ['bed', 'motor'], buy: ['machinePad', 'motorFan'] },
+      { id: 'joint', titleAr: 'وصلة أو كرسي دليل', textAr: 'افحص الوصلة عند هذا المكان من سطح الكابينة في وضع الصيانة.', slug: 'دلائل-المصعد', place: 'shaft', nodes: ['rail_r'], buy: ['fishplate', 'shoes'] },
+      { id: 'shoes', titleAr: 'كراسي الانزلاق أو البكرات', textAr: 'بطانة متآكلة، أو دليل جاف، أو بكرة ملساء.', slug: 'دلائل-المصعد', place: 'car', nodes: ['shoe'], buy: ['liners', 'lubricator'] },
     ],
   },
 
@@ -128,13 +129,13 @@ export const SYMPTOM_TREES: Record<string, SymptomTree> = {
       { id: 'speed', askAr: 'هل السرعة تتذبذب على شاشة الانفرتر؟', howAr: 'راقب قراءة السرعة أثناء السير الثابت.', whyAr: 'يفصل بين اهتزاز كهربائي واهتزاز ميكانيكي.', place: 'panel', nodes: ['inverter'], yes: 'encoder', no: 'sheave' },
     ],
     ends: [
-      { id: 'joint', titleAr: 'وصلة أو كرسي دليل', textAr: 'درجة صغيرة بين قطعتين تكفي. افحص الوصلة واستقامتها عند هذا المكان.', slug: 'دلائل-المصعد', place: 'shaft', nodes: ['rail_r', 'rail_l'] },
-      { id: 'brake', titleAr: 'توقيت الفرامل', textAr: 'الفرامل تتأخر: راجع جهد الفتح والمشوار، ثم زمن الفتح في البرمجة.', slug: 'فرامل-المصعد', place: 'machine-room', nodes: ['brake'] },
-      { id: 'curve', titleAr: 'منحنى البدء والتهدئة', textAr: 'خذ نسخة من القيم، ثم راجع أزمنة التسارع والمنحنى حسب دليل الانفرتر.', slug: 'الانفرتر', place: 'panel', nodes: ['inverter'] },
-      { id: 'tension', titleAr: 'شد الحبال', textAr: 'ساوِ الشد من صواميل السيخ، ثم راقب بعد أسبوع: الحبال الجديدة تستطيل.', slug: 'حبال-المصعد', place: 'shaft', nodes: ['rope_a', 'rope_b'] },
-      { id: 'lining', titleAr: 'كراسي الانزلاق أو البكرات', textAr: 'غيّر البطانات الأربع معًا، ثم راجع التزييت.', slug: 'دلائل-المصعد', place: 'car', nodes: ['shoe'] },
-      { id: 'encoder', titleAr: 'الانكودر أو ضبط السرعة', textAr: 'راجع وصلة الانكودر وكابله قبل تغيير أي قيمة.', slug: 'محرك-المصعد', place: 'machine-room', nodes: ['motor'] },
-      { id: 'sheave', titleAr: 'طارة الجر أو الجير', textAr: 'مجاري غير متساوية أو رولمان بلي. قارن نزول الحبال في المجاري.', slug: 'الجير-بوكس', place: 'machine-room', nodes: ['sheave', 'gearbox'] },
+      { id: 'joint', titleAr: 'وصلة أو كرسي دليل', textAr: 'درجة صغيرة بين قطعتين تكفي. افحص الوصلة واستقامتها عند هذا المكان.', slug: 'دلائل-المصعد', place: 'shaft', nodes: ['rail_r', 'rail_l'], buy: ['fishplate', 'shoes'] },
+      { id: 'brake', titleAr: 'توقيت الفرامل', textAr: 'الفرامل تتأخر: راجع جهد الفتح والمشوار، ثم زمن الفتح في البرمجة.', slug: 'فرامل-المصعد', place: 'machine-room', nodes: ['brake'], buy: ['brakeLining', 'bridge'] },
+      { id: 'curve', titleAr: 'منحنى البدء والتهدئة', textAr: 'خذ نسخة من القيم، ثم راجع أزمنة التسارع والمنحنى حسب دليل الانفرتر.', slug: 'الانفرتر', place: 'panel', nodes: ['inverter'], buy: ['inverter'] },
+      { id: 'tension', titleAr: 'شد الحبال', textAr: 'ساوِ الشد من صواميل السيخ، ثم راقب بعد أسبوع: الحبال الجديدة تستطيل.', slug: 'حبال-المصعد', place: 'shaft', nodes: ['rope_a', 'rope_b'], buy: ['ropeTension', 'ropes'] },
+      { id: 'lining', titleAr: 'كراسي الانزلاق أو البكرات', textAr: 'غيّر البطانات الأربع معًا، ثم راجع التزييت.', slug: 'دلائل-المصعد', place: 'car', nodes: ['shoe'], buy: ['liners', 'lubricator'] },
+      { id: 'encoder', titleAr: 'الانكودر أو ضبط السرعة', textAr: 'راجع وصلة الانكودر وكابله قبل تغيير أي قيمة.', slug: 'محرك-المصعد', place: 'machine-room', nodes: ['motor'], buy: ['encoder'] },
+      { id: 'sheave', titleAr: 'طارة الجر أو الجير', textAr: 'مجاري غير متساوية أو رولمان بلي. قارن نزول الحبال في المجاري.', slug: 'الجير-بوكس', place: 'machine-room', nodes: ['sheave', 'gearbox'], buy: ['tractionSheave', 'bearing'] },
     ],
   },
 }

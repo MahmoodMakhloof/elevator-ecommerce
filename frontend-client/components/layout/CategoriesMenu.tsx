@@ -1,18 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ArrowRight, ChevronDown, LayoutGrid, Package, RefreshCw } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
+import { shelfPicture } from "@/lib/media/shelf-picture";
 import { categoryPath } from "@/lib/seo/site";
 import type { Category } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useNavCategories } from "./useNavCategories";
 import { arProducts } from "@/lib/i18n/plural";
 
-const CHILDREN_SHOWN = 5;
+const CHILDREN_SHOWN = 8;
 const HOVER_OPEN_MS = 120;
 const HOVER_CLOSE_MS = 220;
 
@@ -128,7 +128,7 @@ export function CategoriesMenu() {
         hidden={!open}
         className="absolute inset-x-0 top-full z-50 border-b border-border bg-popover text-popover-foreground shadow-lg"
       >
-        {/* Nine parents and their children run past a laptop viewport: the
+        {/* The places and their parts run past a laptop viewport: the
             grid scrolls, the footer strip stays put. */}
         <div className="max-h-[calc(100dvh-var(--header-h)-3.5rem)] overflow-y-auto">
         <div className="container mx-auto px-3 sm:px-5 lg:px-8">
@@ -154,7 +154,7 @@ export function CategoriesMenu() {
             <div className="grid grid-cols-3 gap-x-8 gap-y-6 py-6 xl:grid-cols-4" aria-busy>
               {Array.from({ length: 8 }).map((_, i) => (
                 <div key={i} className="flex gap-3">
-                  <div className="h-11 w-11 shrink-0 rounded-md bg-muted" />
+                  <div className="size-14 shrink-0 rounded-md bg-muted" />
                   <div className="flex-1 space-y-2 pt-1">
                     <div className="h-3.5 w-2/3 rounded bg-muted" />
                     <div className="h-3 w-1/2 rounded bg-muted" />
@@ -174,12 +174,12 @@ export function CategoriesMenu() {
                   <li key={c.id} className="flex min-w-0 gap-3">
                     <Link
                       href={categoryPath(c)}
-                      className={cn("relative h-11 w-11 shrink-0 overflow-hidden rounded-md text-accent-foreground ring-1 ring-border", c.image ? "bg-photo" : "bg-accent")}
+                      className={cn("relative size-14 shrink-0 overflow-hidden rounded-md text-accent-foreground ring-1 ring-border", c.image ? "bg-photo" : "bg-accent")}
                       aria-label={name(c)}
                       tabIndex={-1}
                     >
                       {c.image ? (
-                        <Image src={c.image} alt="" fill sizes="44px" className="object-cover" />
+                        <img src={shelfPicture(c.image) ?? undefined} alt="" loading="lazy" className="size-full object-contain" />
                       ) : (
                         <Package className="absolute inset-0 m-auto h-5 w-5" />
                       )}

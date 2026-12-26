@@ -7,6 +7,7 @@
 import { View } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Button, FaultCodeScreen, useI18n, type FaultCodeDetail, type FaultPart } from '@montra/core';
+import { guideNav } from '../../../../src/features/services/guideNav';
 import { technicianRequestHref } from '../../../../src/features/services/technicianRequest';
 
 export default function FaultCodeRoute() {
@@ -20,7 +21,7 @@ export default function FaultCodeRoute() {
         from: 'fault',
         title: (part?.name ?? t('guides.faultCodes.partFor', { board })).slice(0, 200),
         brand: d.brand.name.slice(0, 100),
-        ...(part ? { categoryId: part.categoryId } : {}),
+        ...(part?.categoryId ? { categoryId: part.categoryId } : {}),
         note: t('guides.faultCodes.requestNote', { board, code: d.code }).slice(0, 500),
       },
     });
@@ -35,7 +36,7 @@ export default function FaultCodeRoute() {
         code={String(p.code)}
         onOpen={(code) => router.replace({ pathname: '/fault-codes/[brand]/[model]/[code]', params: { brand: String(p.brand), model: String(p.model), code } })}
         onOpenGuide={(slug, tab) => router.push({ pathname: '/guides/[slug]', params: { slug, ...(tab ? { tab } : {}) } })}
-        onPart={requestPart}
+        shop={{ openItem: guideNav.openItem!, openShelf: guideNav.openShelf!, ask: requestPart }}
         actions={(d, board, first) => (
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <Button label={t('guides.faultCodes.requestPart')} icon="cart-outline" style={{ flex: 1 }} onPress={() => requestPart(d, board, first)} />

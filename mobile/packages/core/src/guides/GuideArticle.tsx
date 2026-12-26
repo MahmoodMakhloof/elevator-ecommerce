@@ -4,8 +4,10 @@ import { StyleSheet, View } from 'react-native';
 import { useI18n } from '../i18n/I18nProvider';
 import { EmptyState } from '../ui/EmptyState';
 import { useTheme } from '../ui/theme';
+import { PartsProvider } from './BuyParts';
 import { guideBySlug } from './content';
-import { lessonOf } from './content/lessons';
+import { guideBuy, uniqueWants } from './content/buy';
+import { SAFETY_LESSON, lessonOf } from './content/lessons';
 import { SAFETY_GUIDE_SLUG, VISIT_GUIDE_SLUG } from './content/tech';
 import { SYMPTOM_TREES } from './content/trees';
 import { slugFromParam } from './guideLinks';
@@ -24,6 +26,13 @@ export function GuideArticleScreen({ slug: raw, tab, nav }: { slug?: string | st
   const guide = useMemo(() => (slug ? guideBySlug(slug) : undefined), [slug]);
   const { t } = useI18n();
   const c = useTheme().colors;
+  const lesson = lessonOf(slug);
+  const tree = SYMPTOM_TREES[slug];
+  /** Every part named in it: under its faults, at the end of its questions, and at its foot. */
+  const wants = useMemo(() => {
+    const faults = lesson?.faults ?? (slug === SAFETY_GUIDE_SLUG ? SAFETY_LESSON.faults : []);
+    return uniqueWants([guideBuy(slug), ...faults.map((f) => f.buy), ...(tree?.ends ?? []).map((e) => e.buy)]);
+  }, [slug, lesson, tree]);
   if (!guide)
     return (
       <EmptyState
@@ -33,24 +42,24 @@ export function GuideArticleScreen({ slug: raw, tab, nav }: { slug?: string | st
         action={{ label: t('common.guides.article.backToHub'), onPress: nav.openHub }}
       />
     );
-  const lesson = lessonOf(slug);
-  const tree = SYMPTOM_TREES[slug];
   return (
     <GuideNavContext.Provider value={nav}>
       {/* A new guide in the same screen starts afresh. */}
-      <View key={slug} style={[styles.flex, { backgroundColor: c.background }]}>
-        {lesson ? (
-          <LessonScreen guide={guide} lesson={lesson} start={tab} />
-        ) : tree ? (
-          <SymptomScreen guide={guide} tree={tree} />
-        ) : slug === SAFETY_GUIDE_SLUG ? (
-          <SafetyScreen guide={guide} start={tab} />
-        ) : slug === VISIT_GUIDE_SLUG ? (
-          <VisitScreen guide={guide} />
-        ) : (
-          <PlainScreen guide={guide} />
-        )}
-      </View>
+      <PartsProvider key={slug} wants={wants} guide={shortName(slug)}>
+        <View style={[styles.flex, { backgroundColor: c.background }]}>
+          {lesson ? (
+            <LessonScreen guide={guide} lesson={lesson} start={tab} />
+          ) : tree ? (
+            <SymptomScreen guide={guide} tree={tree} />
+          ) : slug === SAFETY_GUIDE_SLUG ? (
+            <SafetyScreen guide={guide} start={tab} />
+          ) : slug === VISIT_GUIDE_SLUG ? (
+            <VisitScreen guide={guide} />
+          ) : (
+            <PlainScreen guide={guide} />
+          )}
+        </View>
+      </PartsProvider>
     </GuideNavContext.Provider>
   );
 }

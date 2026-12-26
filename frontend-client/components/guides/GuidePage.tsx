@@ -1,28 +1,28 @@
 import Link from 'next/link'
 import { ArrowLeft, ArrowRight, ArrowUpRight, ChevronDown, ChevronLeft, Send, TriangleAlert, Wrench } from 'lucide-react'
+import { WANTS, guideBuy, uniqueWants } from '@/content/guides/buy'
 import { GUIDE_ENTRAPMENT_SLUG, TRAPPED_NOW, ownerAdvice } from '@/content/guides/hub'
 import { ELEVATOR_MODEL } from '@/content/guides/lessons/elevator'
-import { lessonOf } from '@/content/guides/lessons'
+import { SAFETY_LESSON, lessonOf } from '@/content/guides/lessons'
 import { neighbours, placeOf } from '@/content/guides/places'
 import { SAFETY_GUIDE_SLUG, VISIT_GUIDE_SLUG, techPath } from '@/content/guides/tech'
 import { SYMPTOM_TREES, type SymptomTree as Tree } from '@/content/guides/trees'
 import { STEP_TITLES_AR, type GuideStep, type MaintenanceGuide } from '@/content/guides/types'
 import { GUIDE_VIEWS } from '@/content/guides/views'
+import { fetchParts } from '@/lib/guides/parts'
 import { offerRequestHref } from '@/lib/services/offer-request'
 import { GuideCodes } from './GuideCodes'
 import { GuideIndexSheet } from './GuideIndexSheet'
 import { GuideJsonLd } from './GuideJsonLd'
 import { guideHref, guideIndex, partCard, shortName } from './guide-data'
+import { askForPart } from './href'
 import { LessonView } from './lesson/LessonView'
 import { SafetyLesson } from './lift/SafetyLesson'
 import { SymptomTree } from './lift/SymptomTree'
 import { VisitOnLift } from './lift/VisitOnLift'
-import { RelatedParts } from './RelatedParts'
+import { BuyParts, PartsProvider } from './parts/BuyParts'
 
 const LIFT = GUIDE_VIEWS[ELEVATOR_MODEL.key]
-
-/** `/market?from=fault&…`: the existing title + note prefill of the quote request (lib/fault-codes/request.ts). */
-const partRequestHref = (term: string, name: string) => `/market?${new URLSearchParams({ from: 'fault', title: term.slice(0, 200), note: `من دليل الصيانة: ${name}`.slice(0, 500) })}`
 
 /** Everything after the lesson folds, so the page ends soon; the words are in it for search engines all the same. */
 function Fold({ id, title, note, open, children }: { id?: string; title: string; note?: string; open?: boolean; children: React.ReactNode }) {
@@ -131,7 +131,7 @@ function TrappedNow() {
 }
 
 /** One guide: what it teaches first and in full, everything else folded under it. */
-export function GuidePage({ guide }: { guide: MaintenanceGuide }) {
+export async function GuidePage({ guide }: { guide: MaintenanceGuide }) {
   const { slug } = guide
   const lesson = lessonOf(slug)
   const tree = SYMPTOM_TREES[slug]
@@ -140,8 +140,10 @@ export function GuidePage({ guide }: { guide: MaintenanceGuide }) {
   const { prev, next } = neighbours(slug)
   const owner = ownerAdvice(guide)
   const forOwner = !lesson && !tree && slug !== SAFETY_GUIDE_SLUG && slug !== VISIT_GUIDE_SLUG
-  const words = guide.relatedPartKeywords?.length ? guide.relatedPartKeywords : guide.keywords
-  const part = guide.relatedPartCategories.length ? words.find((k) => /[؀-ۿ]/.test(k)) : undefined
+  const buy = guideBuy(slug)
+  const part = buy.length ? WANTS[buy[0]].nameAr : undefined
+  const faults = lesson?.faults ?? (slug === SAFETY_GUIDE_SLUG ? SAFETY_LESSON.faults : [])
+  const found = await fetchParts(uniqueWants([buy, ...faults.map((f) => f.buy), ...(tree?.ends ?? []).map((e) => e.buy)]))
   const siblings = place?.parts.filter((x) => x.slug !== slug) ?? []
   const names = Object.fromEntries((tree?.ends ?? []).filter((e) => e.slug).map((e) => [e.slug!, shortName(e.slug!)]))
 
@@ -161,6 +163,7 @@ export function GuidePage({ guide }: { guide: MaintenanceGuide }) {
   )
 
   return (
+    <PartsProvider found={found} guide={name}>
     <div dir="rtl" className="container mx-auto max-w-6xl px-5 pb-16 lg:px-8">
       <GuideJsonLd guide={guide} image={lesson?.model.key ?? (forOwner ? undefined : ELEVATOR_MODEL.key)} />
       <header className="py-4 lg:py-6">
@@ -203,9 +206,10 @@ export function GuidePage({ guide }: { guide: MaintenanceGuide }) {
       )}
 
       <div className="mt-8 space-y-5 print:hidden">
+        <BuyParts wants={buy} title={lesson ? `${lesson.nameAr} في المتجر` : 'قطع مرتبطة بالعطل'} note="من تجار مونترا. طابق الموديل والبيانات المكتوبة على القديمة." className="rounded-xl border border-border bg-card p-4" />
         <div className="flex flex-col gap-3 sm:flex-row">
           {part && (
-            <Link href={partRequestHref(part, name)} className="focus-ring inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-lg border border-border bg-card px-4 font-bold hover:border-primary">
+            <Link href={askForPart(part, name)} className="focus-ring inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-lg border border-border bg-card px-4 font-bold hover:border-primary">
               <Send className="size-5 text-primary rtl:-scale-x-100" aria-hidden />
               اطلب سعر {part}
             </Link>
@@ -278,7 +282,6 @@ export function GuidePage({ guide }: { guide: MaintenanceGuide }) {
           </Fold>
         </div>
 
-        {guide.relatedPartCategories.length > 0 && <RelatedParts keywords={guide.relatedPartKeywords ?? guide.keywords} />}
 
         {(prev || next) && (
           <nav aria-label="التنقل بين الأجزاء" className="grid grid-cols-2 gap-3">
@@ -288,5 +291,6 @@ export function GuidePage({ guide }: { guide: MaintenanceGuide }) {
         )}
       </div>
     </div>
+    </PartsProvider>
   )
 }

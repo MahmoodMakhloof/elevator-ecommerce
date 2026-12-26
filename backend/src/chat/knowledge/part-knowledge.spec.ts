@@ -24,8 +24,8 @@ describe('part-knowledge encyclopedia', () => {
     expect(PART_KNOWLEDGE.length).toBeLessThanOrEqual(52);
   });
 
-  it('uses the nine taxonomy roots, each at least once', () => {
-    expect(PART_CATEGORY_ROOTS).toHaveLength(9);
+  it('uses the seven places of the catalogue, each at least once', () => {
+    expect(PART_CATEGORY_ROOTS).toHaveLength(7);
     expect(Object.keys(PART_CATEGORY_NAMES_AR)).toEqual([...PART_CATEGORY_ROOTS]);
     for (const e of PART_KNOWLEDGE) expect(PART_CATEGORY_ROOTS).toContain(e.category);
     for (const root of PART_CATEGORY_ROOTS) {

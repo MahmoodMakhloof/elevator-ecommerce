@@ -75,5 +75,5 @@ export const faultCodesHub: CategoryContent = {
     },
   ],
   relatedGuides: ["كارتة-التشغيل", "الانفرتر", "حساسات-المصعد", "المصعد-لا-يتحرك"],
-  relatedCategories: ["control-cards", "inverters-and-drives", "magnetic-switches", "door-locks-and-cams"],
+  relatedCategories: ["control-cards", "inverters-and-drives", "magnetic-switches", "door-locks"],
 };

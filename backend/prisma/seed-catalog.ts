@@ -3,6 +3,7 @@ import { createInterface } from 'node:readline'
 import { resolve } from 'node:path'
 import { PrismaClient } from '@prisma/client'
 import * as XLSX from 'xlsx'
+import { applyCatalogueByPart } from './catalogue-by-part'
 
 export interface CategoryRow {
   slug: string; name: string; nameAr: string; description: string; descriptionAr: string
@@ -192,6 +193,9 @@ export const seedCatalog = async (
       else { await prisma.item.create({ data }); created++ }
     }
     console.log(`seeded ${products.length} items (${created} newly created)`)
+    // The workbook has the shelves the products were first filed on.
+    await applyCatalogueByPart(prisma)
+    console.log('catalogue divided by part')
   } finally {
     await prisma.$disconnect()
   }

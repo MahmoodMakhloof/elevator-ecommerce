@@ -7,13 +7,16 @@ import { circuitBreakers } from "./circuit-breakers.data";
 import { semiAutomaticDoors } from "./semi-automatic-doors.data";
 import { automaticDoors } from "./automatic-doors.data";
 import { controlCards } from "./control-cards.data";
-import { doorLocksAndCams } from "./door-locks-and-cams.data";
+import { doorLocks } from "./door-locks.data";
+import { doorCams } from "./door-cams.data";
+import { doorClosers } from "./door-closers.data";
 import { invertersAndDrives } from "./inverters-and-drives.data";
 import { travellingCables } from "./travelling-cables.data";
 import { steelWireRopes } from "./steel-wire-ropes.data";
 import { guideRails } from "./guide-rails.data";
 import { guideShoesAndLiners } from "./guide-shoes-and-liners.data";
-import { callStationsAndCops } from "./call-stations-and-cops.data";
+import { carOperatingPanels } from "./car-operating-panels.data";
+import { hallCallStations } from "./hall-call-stations.data";
 import { controlPanels } from "./control-panels.data";
 import { doors } from "./doors.data";
 import { cabinsAndFixtures } from "./cabins-and-fixtures.data";
@@ -24,7 +27,7 @@ import { accessControl } from "./access-control.data";
 import { doorParts } from "./door-parts.data";
 import { foldingDoors } from "./folding-doors.data";
 import { emergencyRescueDevices } from "./emergency-rescue-devices.data";
-import { batteries } from "./batteries.data";
+import { batteriesAndChargers } from "./batteries-and-chargers.data";
 import { photocellsAndLightCurtains } from "./photocells-and-light-curtains.data";
 import { governorsAndSafetyGear } from "./governors-and-safety-gear.data";
 import { oilsAndLubricants } from "./oils-and-lubricants.data";
@@ -39,9 +42,10 @@ import { railsAndFrame } from "./rails-and-frame.data";
 import { railBracketsAndFishplates } from "./rail-brackets-and-fishplates.data";
 import { counterweightParts } from "./counterweight-parts.data";
 import { boltsBeamsAndFixings } from "./bolts-beams-and-fixings.data";
-import { electricalComponents } from "./electrical-components.data";
-import { transformersAndChargers } from "./transformers-and-chargers.data";
-import { safetyComponents } from "./safety-components.data";
+import { phaseProtection } from "./phase-protection.data";
+import { transformersAndBridges } from "./transformers-and-bridges.data";
+import { buffersAndPit } from "./buffers-and-pit.data";
+import { completeLifts } from "./complete-lifts.data";
 import { limitSwitches } from "./limit-switches.data";
 import { magneticSwitches } from "./magnetic-switches.data";
 import { cablesAndWiring } from "./cables-and-wiring.data";
@@ -62,14 +66,14 @@ export const ALL_CATEGORY_CONTENT: CategoryContent[] = [
   semiAutomaticDoors,
   automaticDoors,
   controlCards,
-  doorLocksAndCams,
+  doorLocks,
   // Wave 2
   invertersAndDrives,
   travellingCables,
   steelWireRopes,
   guideRails,
   guideShoesAndLiners,
-  callStationsAndCops,
+  carOperatingPanels,
   controlPanels,
   // Wave 3 (2026-12-25): the sections people search by their everyday name —
   // «باب اسانسير»، «كابينة اسانسير»، «شفرة اسانسير»، «طرمبة باب»…
@@ -82,7 +86,7 @@ export const ALL_CATEGORY_CONTENT: CategoryContent[] = [
   doorParts,
   foldingDoors,
   emergencyRescueDevices,
-  batteries,
+  batteriesAndChargers,
   photocellsAndLightCurtains,
   governorsAndSafetyGear,
   oilsAndLubricants,
@@ -97,14 +101,19 @@ export const ALL_CATEGORY_CONTENT: CategoryContent[] = [
   railBracketsAndFishplates,
   counterweightParts,
   boltsBeamsAndFixings,
-  electricalComponents,
-  transformersAndChargers,
-  safetyComponents,
+  transformersAndBridges,
   limitSwitches,
   magneticSwitches,
   cablesAndWiring,
   wiresAndRolls,
   terminalsAndTrunking,
+  // The catalogue by part (2026-12-26): shelves that hold one part each.
+  doorCams,
+  doorClosers,
+  phaseProtection,
+  hallCallStations,
+  buffersAndPit,
+  completeLifts,
 ];
 
 validateCategoryContent(ALL_CATEGORY_CONTENT, allGuideSlugs());

@@ -120,7 +120,7 @@ ${figure('/images/blog/elevator-emergency-panel.webp', 'لوحة أزرار كا
 <li>بعد التركيب يجري الفني تجربة انقطاع فعلية ويسجلها في تقرير الزيارة.</li>
 </ol>
 
-<p>تجد بطاريات 12 فولت بسعات مختلفة في ${link('/categories/batteries', 'قسم البطاريات')}، والشواحن في ${link('/categories/transformers-and-chargers', 'قسم المحولات والشواحن')}، أو ابحث مباشرة عن ${link('/items?search=' + encodeURIComponent('بطارية جهاز طوارئ'), 'بطارية جهاز طوارئ الأسانسير')}.</p>
+<p>تجد بطاريات 12 فولت بسعات مختلفة وشواحنها في ${link('/categories/batteries-and-chargers', 'قسم البطاريات والشواحن')}، أو ابحث مباشرة عن ${link('/items?search=' + encodeURIComponent('بطارية جهاز طوارئ'), 'بطارية جهاز طوارئ الأسانسير')}.</p>
 
 <h2>UPS أم جهاز إنقاذ آلي؟</h2>
 

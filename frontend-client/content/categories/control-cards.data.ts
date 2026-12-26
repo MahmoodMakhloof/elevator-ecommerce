@@ -72,5 +72,5 @@ export const controlCards: CategoryContent = {
     },
   ],
   relatedGuides: ["كارتة-التشغيل", "البريدج", "لوحة-الطلبات", "المصعد-لا-يتحرك"],
-  relatedCategories: ["control-panels", "inverters-and-drives", "emergency-rescue-devices", "call-stations-and-cops"],
+  relatedCategories: ["control-panels", "inverters-and-drives", "emergency-rescue-devices", "car-operating-panels"],
 };

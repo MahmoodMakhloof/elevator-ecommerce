@@ -74,5 +74,5 @@ export const doors: CategoryContent = {
     },
   ],
   relatedGuides: ["أبواب-المصعد", "أقفال-الأبواب", "أبواب-المصعد-لا-تغلق", "الكامة"],
-  relatedCategories: ["semi-automatic-doors", "automatic-doors", "folding-doors", "door-locks-and-cams", "door-parts"],
+  relatedCategories: ["semi-automatic-doors", "automatic-doors", "folding-doors", "door-locks", "door-cams", "door-closers"],
 };

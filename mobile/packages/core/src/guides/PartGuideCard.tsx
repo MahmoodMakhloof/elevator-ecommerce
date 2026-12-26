@@ -1,6 +1,6 @@
 /**
- * On a product: the lesson of the part it is, so it is bought because it is the one at fault. Nothing for a part no guide
- * teaches. The twin of the site's components/guides/PartGuideCard.tsx.
+ * On a product, or on its shelf: the lesson of the part, so it is bought because it is the one at fault. Nothing for a part
+ * no guide teaches. The twin of the site's components/guides/PartGuideCard.tsx.
  */
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
@@ -12,7 +12,7 @@ import { guideBySlug } from './content';
 import { guideForItem } from './content/store';
 import { partCard } from './guideNames';
 
-export function PartGuideCard({ name, shelf, onOpen }: { name: string; shelf?: string | null; onOpen: (slug: string) => void }) {
+export function PartGuideCard({ name = '', shelf, onOpen }: { name?: string; shelf?: string | null; onOpen: (slug: string) => void }) {
   const theme = useTheme();
   const c = theme.colors;
   const { t } = useI18n();

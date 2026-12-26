@@ -10,6 +10,9 @@
  * `classify` returns a leaf slug or `null`. A `null` is a REPORTED failure, not a
  * silent "uncategorized" bucket, so a product the rules do not cover fails the build
  * instead of vanishing into a junk drawer.
+ *
+ * These are the shelves products are first filed on. The store's own division, by the parts of the lift, comes after them:
+ * backend/prisma/catalogue-by-part.ts renames, moves and splits these at the end of the load (docs/CATALOGUE.md).
  */
 import { normalizeArabic, normalizeDigits } from './lexicon'
 

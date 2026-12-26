@@ -1,40 +1,34 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
-import { motion } from "framer-motion";
+import { ArrowLeft, FolderOpen } from "lucide-react";
 import { apiClient } from "@/lib/api/client";
 import { useI18n } from "@/lib/i18n";
+import { arProducts } from "@/lib/i18n/plural";
 import { PageContainer } from "@/components/layout/PageContainer";
-import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
+import { Img } from "@/components/v2/Img";
 import type { Category } from "@/lib/types";
-import { ArrowRight, ChevronRight, Package, FolderOpen } from "lucide-react";
+import { shelfPicture } from "@/lib/media/shelf-picture";
 import { categoryPath } from "@/lib/seo/site";
-import { cn } from "@/lib/utils";
+import { SHELF_GRID } from "./shelf-grid";
+import { ShelfTile } from "./ShelfTile";
 
 /**
- * Interactive categories grid. Categories are resolved server-side and passed
- * as `initialCategories` so the crawled HTML already lists them; this component
- * only adds retry/animation and (on error) a client refetch.
+ * The catalogue as the lift itself: its places, and under each one its parts. The categories are resolved on the
+ * server and passed as `initialCategories`, so the crawled HTML already lists them; this component only adds the
+ * retry when the server could not reach the API.
  */
-export function CategoriesClient({
-  initialCategories,
-}: {
-  initialCategories: Category[];
-}) {
-  const { t, locale } = useI18n();
+export function CategoriesClient({ initialCategories }: { initialCategories: Category[] }) {
+  const { locale } = useI18n();
+  const ar = locale === "ar";
   const [categories, setCategories] = useState<Category[]>(initialCategories);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
-  // Category images whose file failed to load fall back to the blueprint
-  // panel rather than the browser's broken-image icon on navy.
-  const [brokenImages, setBrokenImages] = useState<Set<string>>(() => new Set());
 
   const loadCategories = async () => {
     setLoading(true);
@@ -50,161 +44,99 @@ export function CategoriesClient({
     }
   };
 
-  const name = (c: { name: string; nameAr?: string }) =>
-    locale === "ar" ? c.nameAr || c.name : c.name;
-  const description = (c: Category) =>
-    locale === "ar" ? c.descriptionAr || c.description : c.description;
+  const name = (c: Category) => (ar ? c.nameAr || c.name : c.name);
 
   return (
     <PageContainer>
       <PageHeader
-        breadcrumb={
-          <Badge variant="outline" className="uppercase tracking-wide">
-            {locale === "ar" ? "كتالوج المنتجات" : "Catalog"}
-          </Badge>
-        }
-        title={locale === "ar" ? "أقسام قطع غيار المصاعد" : "Elevator spare parts categories"}
+        title={ar ? "أقسام قطع غيار المصاعد" : "Elevator spare parts categories"}
         description={
-          locale === "ar"
-            ? "تصفح قطع غيار المصاعد حسب القسم وانتقل مباشرة إلى المنتجات المتاحة."
-            : "Browse elevator spare parts by category and jump straight to the available products."
+          ar
+            ? "مرتبة كما هي في المصعد: اختر المكان، ثم القطعة."
+            : "Laid out as the lift itself: pick the place, then the part."
         }
         actions={
           <Button variant="outline" asChild className="gap-1.5">
             <Link href="/items">
-              {locale === "ar" ? "تصفح كل المنتجات" : "Browse all products"}
-              <ArrowRight className="h-4 w-4 rtl:rotate-180" />
+              {ar ? "كل المنتجات" : "All products"}
+              <ArrowLeft className="h-4 w-4 ltr:rotate-180" />
             </Link>
           </Button>
         }
       />
 
-      {/* Loading */}
       {loading ? (
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <Card key={i} className="overflow-hidden p-0">
-              <div className="skeleton aspect-[16/10] w-full rounded-none" />
-              <div className="space-y-3 p-5">
-                <div className="skeleton h-5 w-2/3 rounded" />
-                <div className="skeleton h-4 w-full rounded" />
-                <div className="skeleton h-4 w-1/2 rounded" />
-              </div>
-            </Card>
+        <div className={SHELF_GRID} aria-busy>
+          {Array.from({ length: 12 }).map((_, i) => (
+            <div key={i} className="skeleton aspect-[3/4] rounded-lg" />
           ))}
         </div>
       ) : error ? (
-        /* Error */
         <ErrorState
           className="mx-auto max-w-md"
-          title={locale === "ar" ? "تعذر تحميل الأقسام" : "Couldn't load categories"}
-          description={
-            locale === "ar" ? "يرجى المحاولة مرة أخرى." : "Please try again."
-          }
+          title={ar ? "تعذر تحميل الأقسام" : "Couldn't load categories"}
+          description={ar ? "يرجى المحاولة مرة أخرى." : "Please try again."}
           onRetry={loadCategories}
         />
       ) : categories.length === 0 ? (
-        /* Empty */
         <EmptyState
           icon={<FolderOpen />}
-          title={locale === "ar" ? "لا توجد فئات بعد" : "No categories yet"}
-          description={locale === "ar" ? "تحقق مرة أخرى قريباً." : "Check back soon."}
+          title={ar ? "لا توجد أقسام بعد" : "No categories yet"}
+          description={ar ? "تحقق مرة أخرى قريبًا." : "Check back soon."}
           action={
-            <Button variant="outline" asChild className="gap-1.5">
-              <Link href="/items">
-                {locale === "ar" ? "تصفح كل المنتجات" : "Browse all products"}
-                <ArrowRight className="h-4 w-4 rtl:rotate-180" />
-              </Link>
+            <Button variant="outline" onClick={loadCategories}>
+              {ar ? "إعادة المحاولة" : "Try again"}
             </Button>
           }
         />
       ) : (
-        /* Grid */
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {categories.map((category, index) => (
-            <motion.div
-              key={category.id}
-              initial={{ opacity: 0, y: 12 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              transition={{ delay: Math.min(index * 0.04, 0.24), duration: 0.4, ease: "easeOut" }}
-              viewport={{ once: true }}
-            >
-              <Card className="hover-lift group flex h-full flex-col overflow-hidden p-0">
-                {/* Imagery / icon panel */}
-                <Link
-                  href={categoryPath(category)}
-                  className={cn("relative block aspect-[16/10] w-full overflow-hidden text-scrim-foreground", category.image && !brokenImages.has(category.id) ? "bg-photo" : "bg-scrim")}
-                  aria-label={name(category)}
-                >
-                  {category.image && !brokenImages.has(category.id) ? (
-                    <>
-                      <Image
-                        src={category.image}
-                        alt={name(category)}
-                        fill
-                        priority={index < 3}
-                        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                        className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
-                        onError={() => setBrokenImages((prev) => new Set(prev).add(category.id))}
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-scrim/85 via-scrim/25 to-transparent" />
-                    </>
-                  ) : (
-                    <div className="blueprint-grid absolute inset-0 grid place-items-center">
-                      <span className="grid h-14 w-14 place-items-center rounded-xl bg-scrim-foreground/10 text-scrim-foreground backdrop-blur-sm">
-                        <Package className="h-7 w-7" />
-                      </span>
-                    </div>
-                  )}
+        <>
+          <nav aria-label={ar ? "أماكن المصعد" : "Places of the lift"} className="-mx-4 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:px-0">
+            <ul className="m-0 flex list-none gap-2 p-0 lg:grid lg:grid-cols-7 lg:gap-3">
+              {categories.map((c) => {
+                const picture = shelfPicture(c.image);
+                return (
+                  <li key={c.id} className="w-28 shrink-0 lg:w-auto">
+                    <a href={`#${c.slug}`} className="focus-ring flex h-full flex-col overflow-hidden rounded-lg border border-border bg-card text-center transition-shadow hover:shadow-2">
+                      {picture ? <Img src={picture} frameClassName="aspect-square w-full bg-photo" className="object-contain p-1" /> : null}
+                      <span className="line-clamp-2 px-2 py-2 text-[13px] font-semibold leading-snug sm:text-sm">{name(c)}</span>
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
 
-                  {typeof category._count?.items === "number" && (
-                    <Badge
-                      variant="secondary"
-                      className="absolute top-3 bg-card/90 shadow-xs backdrop-blur-md end-3"
-                    >
-                      {category._count.items} {t.common.items}
-                    </Badge>
-                  )}
-
-                  <h2 className="absolute bottom-3 text-lg font-semibold tracking-tight text-scrim-foreground start-4 end-4 line-clamp-1">
-                    {name(category)}
-                  </h2>
-                </Link>
-
-                {/* Body */}
-                <div className="flex flex-1 flex-col p-5">
-                  {description(category) && (
-                    <p className="line-clamp-2 flex-1 text-sm leading-relaxed text-muted-foreground">
-                      {description(category)}
-                    </p>
-                  )}
-
-                  {category.children && category.children.length > 0 && (
-                    <div className="mt-4 flex flex-wrap gap-2">
-                      {category.children.slice(0, 6).map((child) => (
-                        <Link
-                          key={child.id}
-                          href={categoryPath(child)}
-                          className="inline-flex min-h-9 items-center rounded-md border border-border bg-surface px-3 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary"
-                        >
-                          {name(child)}
-                        </Link>
+          <div className="mt-8 space-y-10">
+            {categories.map((c) => {
+              const count = c._count?.items ?? 0;
+              return (
+                <section key={c.id} id={c.slug} aria-labelledby={`${c.slug}-title`} className="scroll-mt-[calc(var(--header-h)+1rem)]">
+                  <div className="mb-3 flex items-baseline justify-between gap-4">
+                    <h2 id={`${c.slug}-title`} className="text-xl font-bold md:text-2xl">
+                      <Link href={categoryPath(c)} className="focus-ring rounded-sm hover:text-primary">
+                        {name(c)}
+                      </Link>
+                      {count > 0 ? <span className="ms-2 text-sm font-normal text-muted-foreground tabular-nums">{ar ? arProducts(count) : `${count} products`}</span> : null}
+                    </h2>
+                    <Link href={categoryPath(c)} className="focus-ring shrink-0 rounded-sm text-sm font-semibold text-primary hover:underline">
+                      {ar ? "عرض الكل" : "View all"}
+                    </Link>
+                  </div>
+                  {c.children?.length ? (
+                    <ul className={SHELF_GRID}>
+                      {c.children.map((child) => (
+                        <li key={child.id}>
+                          <ShelfTile shelf={child} ar={ar} />
+                        </li>
                       ))}
-                    </div>
-                  )}
-
-                  <Link
-                    href={categoryPath(category)}
-                    className="mt-3 inline-flex min-h-11 items-center gap-1.5 self-start text-sm font-semibold text-primary"
-                  >
-                    {locale === "ar" ? "عرض المنتجات" : "View items"}
-                    <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5" />
-                  </Link>
-                </div>
-              </Card>
-            </motion.div>
-          ))}
-        </div>
+                    </ul>
+                  ) : null}
+                </section>
+              );
+            })}
+          </div>
+        </>
       )}
     </PageContainer>
   );

@@ -17,6 +17,7 @@
  *   https://montralift.com/cabin-orders/<id>     → /project/cabin-orders/<id>
  *   https://montralift.com/used/<id|new|mine…>   → /used/<…>  (same routes in the app, incl. seller/<id>, wanted/<id>)
  *   https://montralift.com/support/<id|new>      → /support/<id|new>
+ *   https://montralift.com/categories[/<slug>]    → /shop/categories, /shop/category/<slug>  (the screen accepts a slug as id; not claimed as an app link yet)
  *   https://montralift.com/guides[/<slug>]        → /guides[/<slug>]  (native maintenance guide; Arabic slug, encoded or not)
  *   https://montralift.com/fault-codes[/<brand>/<model>/<code>] → the same path  (native code page; not claimed as an app link yet)
  *   https://montralift.com/invite/<code>         → /invite  (a friend's invite; _layout keeps the code via captureAppAttribution)
@@ -48,6 +49,7 @@ export function appPathForWebPath(webPath: string): string | null {
     return `/${parts.join('/')}`;
   }
   if (parts[0] === 'invite' && parts.length === 2 && /^[A-Za-z0-9]{4,12}$/.test(parts[1])) return '/invite';
+  if (parts[0] === 'categories') return parts.length === 2 && SEGMENT.test(parts[1]) ? `/shop/category/${parts[1]}` : '/shop/categories';
   if (parts[0] === 'guides') {
     if (parts.length === 1) return '/guides';
     if (parts.length === 2 && GUIDE_SLUG.test(parts[1])) return `/guides/${parts[1]}`;

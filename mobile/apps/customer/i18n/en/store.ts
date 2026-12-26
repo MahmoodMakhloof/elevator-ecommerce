@@ -5,6 +5,7 @@ export const store = {
   screens: {
     search: 'Search',
     category: 'Category',
+    categories: 'All categories',
     item: 'Product details',
     brands: 'Brands',
     brand: 'Brand',
@@ -74,7 +75,7 @@ export const store = {
     loadMoreFailed: 'Could not load more.',
   },
   category: {
-    all: 'All',
+    every: 'All categories',
     empty: 'No products here yet',
     emptyInStock: 'Nothing in stock right now. Turn off “In stock only” to see everything.',
   },

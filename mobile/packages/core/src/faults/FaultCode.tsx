@@ -3,18 +3,20 @@
  * card's display, what it means, the guides and parts it points to, its source, and the codes around it.
  * The customer app adds «اطلب القطعة» and «اطلب فنيًا»; a trader's app only reads.
  */
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Linking, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getFaultCode, type FaultCodeDetail } from '../api/faultCodes';
+import { listParts } from '../api/parts';
 import { config } from '../config';
+import { codeBuy } from '../guides/content/buy';
 import { spotOn } from '../guides/content/places';
 import { partCard } from '../guides/guideNames';
+import { PartsRow, type PartEntry } from '../guides/PartsRow';
 import { useApi } from '../hooks/useApi';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
-import { Chip } from '../ui/Chip';
 import { Divider } from '../ui/Divider';
 import { EmptyState } from '../ui/EmptyState';
 import { ErrorState } from '../ui/ErrorState';
@@ -27,10 +29,10 @@ import { CodePlace } from './CodePlace';
 import { SegmentDisplay, SegmentTile } from './SegmentDisplay';
 import { topicLabel, type FaultShape } from './reader';
 
-/** A part the code points to: a catalogue part or a whole category. */
+/** A part the code points to: a catalogue part, a shelf, or one the store does not list. */
 export interface FaultPart {
   name: string;
-  categoryId: string;
+  categoryId?: string;
 }
 
 export interface FaultCodeScreenProps extends FaultRef {
@@ -39,11 +41,15 @@ export interface FaultCodeScreenProps extends FaultRef {
   onOpenGuide: (slug: string, tab?: string) => void;
   /** Buttons under the meaning; `first` is the part to ask for, when the code names one. */
   actions?: (code: FaultCodeDetail, board: string, first: FaultPart | null) => ReactNode;
-  /** Makes the related parts tappable. */
-  onPart?: (code: FaultCodeDetail, board: string, part: FaultPart) => void;
+  /** The app's store: shows the products of the parts, and asks for one it does not list. Without it their names are read. */
+  shop?: {
+    openItem: (id: string) => void;
+    openShelf: (idOrSlug: string) => void;
+    ask: (code: FaultCodeDetail, board: string, part: FaultPart) => void;
+  };
 }
 
-export function FaultCodeScreen({ brand, model, code, onOpen, onOpenGuide, actions, onPart }: FaultCodeScreenProps) {
+export function FaultCodeScreen({ brand, model, code, onOpen, onOpenGuide, actions, shop }: FaultCodeScreenProps) {
   const theme = useTheme();
   const c = theme.colors;
   const insets = useSafeAreaInsets();
@@ -52,6 +58,11 @@ export function FaultCodeScreen({ brand, model, code, onOpen, onOpenGuide, actio
   const res = useApi((signal) => getFaultCode(brand, model, code, signal), [brand, model, code]);
   const d = res.data;
   const [all, setAll] = useState(false);
+  // What the card names first, then what its guides do (those are written in Arabic).
+  const selling = !!shop;
+  const wants = useMemo(() => (d && selling ? codeBuy(d.relatedCategories.map((x) => x.slug), en ? [] : (d.guides ?? []).map((g) => g.slug)) : []), [d, selling, en]);
+  const asked = wants.flatMap((w) => (w.param ? [w.param] : []));
+  const store = useApi((signal) => listParts(asked, 4, signal), [asked.join()], { enabled: asked.length > 0 });
 
   if (res.loading) return <DetailSkeleton />;
   if (res.error && !d) return <ErrorState error={res.error} onRetry={res.retry} />;
@@ -66,6 +77,16 @@ export function FaultCodeScreen({ brand, model, code, onOpen, onOpenGuide, actio
     ...d.relatedItems.map((x) => ({ name: partName(x), categoryId: x.categoryId })),
     ...d.relatedCategories.map((x) => ({ name: partName(x), categoryId: x.id })),
   ];
+  const entries: PartEntry[] = shop
+    ? [
+        ...d.relatedItems.map((x) => ({ key: x.id, name: partName(x), onAsk: () => shop.ask(d, board, { name: partName(x), categoryId: x.categoryId }) })),
+        ...wants.map((w) => {
+          const shelf = d.relatedCategories.find((x) => x.slug === w.key);
+          const name = w.nameAr ?? (shelf ? partName(shelf) : w.key);
+          return { key: w.key, name, found: w.param ? store.data?.[asked.indexOf(w.param)] : null, onAsk: () => shop.ask(d, board, { name, categoryId: shelf?.id }) };
+        }),
+      ]
+    : [];
   const row = [...d.siblings, d as FaultShape].sort((a, b) => a.code.localeCompare(b.code, 'en', { numeric: true }));
   const at = row.findIndex((x) => x.codeSlug === d.codeSlug);
   const [prev, next] = [row[at - 1], row[at + 1]];
@@ -206,17 +227,16 @@ export function FaultCodeScreen({ brand, model, code, onOpen, onOpenGuide, actio
           </Section>
         ) : null}
 
-        {parts.length ? (
+        {shop && entries.length ? (
+          <Section title={t('common.guides.buy.title')}>
+            <Text variant="caption" tone="muted" style={styles.under}>
+              {t('common.guides.buy.note')}
+            </Text>
+            <PartsRow bleed={16} entries={entries} loading={store.loading && !store.data} onItem={shop.openItem} onShelf={shop.openShelf} />
+          </Section>
+        ) : parts.length ? (
           <Section title={t('common.faults.parts')}>
-            {onPart ? (
-              <View style={styles.wrap}>
-                {parts.map((x) => (
-                  <Chip key={x.name} label={x.name} onPress={() => onPart(d, board, x)} />
-                ))}
-              </View>
-            ) : (
-              <Text variant="body">{parts.map((x) => x.name).join(' · ')}</Text>
-            )}
+            <Text variant="body">{parts.map((x) => x.name).join(' · ')}</Text>
           </Section>
         ) : null}
 
@@ -283,6 +303,7 @@ const styles = StyleSheet.create({
   card: { gap: 4 },
   actions: { marginTop: 16, gap: 4 },
   section: { gap: 12 },
+  under: { marginTop: -8 },
   line: { flexDirection: 'row', gap: 8, alignItems: 'flex-start' },
   warn: { flexDirection: 'row', gap: 8, padding: 12, alignItems: 'flex-start' },
   guide: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, minHeight: 64 },

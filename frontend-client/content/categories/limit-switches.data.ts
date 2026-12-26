@@ -73,5 +73,5 @@ export const limitSwitches: CategoryContent = {
     },
   ],
   relatedGuides: ["حساسات-المصعد", "دائرة-الأمان", "المصعد-يقف-بين-الأدوار"],
-  relatedCategories: ["magnetic-switches", "governors-and-safety-gear", "safety-components", "control-cards"],
+  relatedCategories: ["magnetic-switches", "governors-and-safety-gear", "buffers-and-pit", "control-cards"],
 };

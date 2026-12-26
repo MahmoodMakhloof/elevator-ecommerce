@@ -82,5 +82,5 @@ export const automaticDoors: CategoryContent = {
     },
   ],
   relatedGuides: ["أبواب-المصعد", "أبواب-المصعد-لا-تغلق", "حساسات-المصعد", "أقفال-الأبواب"],
-  relatedCategories: ["semi-automatic-doors", "door-parts", "photocells-and-light-curtains", "door-locks-and-cams"],
+  relatedCategories: ["semi-automatic-doors", "door-parts", "photocells-and-light-curtains", "door-locks"],
 };

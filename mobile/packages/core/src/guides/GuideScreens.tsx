@@ -15,6 +15,7 @@ import { Icon } from '../ui/Icon';
 import { Text } from '../ui/Text';
 import { useTheme } from '../ui/theme';
 import { Block, BulletList, PROSE, Paragraphs } from './ArticleParts';
+import { BuyParts } from './BuyParts';
 import { ChainDrill } from './ChainDrill';
 import { useSessionChecklist } from './checklistSession';
 import { GUIDE_ENTRAPMENT_SLUG, TRAPPED_NOW } from './content/hub';
@@ -107,7 +108,8 @@ export function LessonScreen({ guide, lesson, start }: { guide: MaintenanceGuide
             {k === 'check' ? <Checks slug={guide.slug} steps={techPath(guide.slug)} values={lesson.values} safety={guide.safetyWarnings} /> : null}
             {k === 'quiz' ? <Quiz questions={lesson.quiz} stage={stage} /> : null}
             {k === 'more' ? <GuideMore guide={guide} /> : null}
-            <GuideEnd guide={guide} />
+            {/* An open fault has its own parts. */}
+            <GuideEnd guide={guide} parts={k !== 'faults'} />
           </>
         )}
       </TabbedBody>
@@ -149,7 +151,7 @@ export function SafetyScreen({ guide, start }: { guide: MaintenanceGuide; start?
             {k === 'check' ? <Checks slug={guide.slug} steps={techPath(guide.slug)} safety={guide.safetyWarnings} /> : null}
             {k === 'quiz' ? <Quiz questions={lesson.quiz} stage={stage} /> : null}
             {k === 'more' ? <GuideMore guide={guide} /> : null}
-            {k === 'drill' ? null : <GuideEnd guide={guide} />}
+            {k === 'drill' ? null : <GuideEnd guide={guide} parts={k !== 'faults'} />}
           </>
         )}
       </TabbedBody>
@@ -246,6 +248,11 @@ export function SymptomScreen({ guide, tree }: { guide: MaintenanceGuide; tree: 
                   label={end.to ? t('common.guides.tree.openCodes') : t('common.guides.tree.openGuide', { name: shortName(end.slug ?? '') })}
                   onPress={() => (end.to ? nav.openFaults() : end.slug && nav.openGuide(end.slug, 'faults'))}
                 />
+              ) : null}
+              {end.buy?.length ? (
+                <View key={end.id} style={styles.top8}>
+                  <BuyParts wants={end.buy} />
+                </View>
               ) : null}
             </View>
           ) : null}

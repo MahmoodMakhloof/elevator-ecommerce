@@ -5,6 +5,7 @@ export const store = {
   screens: {
     search: 'البحث',
     category: 'القسم',
+    categories: 'كل الأقسام',
     item: 'تفاصيل المنتج',
     brands: 'الماركات',
     brand: 'الماركة',
@@ -74,7 +75,7 @@ export const store = {
     loadMoreFailed: 'تعذر تحميل المزيد.',
   },
   category: {
-    all: 'الكل',
+    every: 'كل الأقسام',
     empty: 'لا توجد منتجات هنا بعد',
     emptyInStock: 'لا يوجد متوفر الآن. ألغِ فلتر «المتوفر فقط» لعرض الكل.',
   },

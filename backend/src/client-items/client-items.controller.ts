@@ -18,6 +18,7 @@ import { Public } from '../common/decorators/public.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { OptionalJwtAuthGuard } from '../common/guards/optional-jwt-auth.guard';
 import { catalogCacheHeaders, parseIdsParam } from './catalog-cache';
+import { parseWanted } from './wanted-parts';
 
 /** Sets the personalization-safe cache headers (see catalog-cache.ts). */
 function setCatalogHeaders(res: Response | undefined, userId?: string) {
@@ -84,6 +85,21 @@ export class ClientItemsController {
   })
   async sitemap() {
     return { items: await this.clientItemsService.findAllForSitemap() };
+  }
+
+  // What a fault needs, for the maintenance guide and the fault codes: a few products of each part it names.
+  @Public()
+  @UseGuards(OptionalJwtAuthGuard)
+  @Get('parts')
+  @ApiOperation({ summary: 'A few products of each wanted part: want=shelf or shelf~words, comma-separated (public)' })
+  async parts(
+    @Query('want') want?: string | string[],
+    @Query('per') per?: string,
+    @CurrentUser('id') userId?: string,
+    @Res({ passthrough: true }) res?: Response,
+  ) {
+    setCatalogHeaders(res, userId);
+    return { parts: await this.clientItemsService.findParts(parseWanted(want), clampInt(per, 3, 1, 6), userId) };
   }
 
   // Optional auth: a signed-in verified pro gets the discounted price checkout

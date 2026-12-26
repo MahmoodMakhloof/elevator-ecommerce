@@ -71,5 +71,5 @@ export const accessControl: CategoryContent = {
     },
   ],
   relatedGuides: ["لوحة-الطلبات", "كارتة-التشغيل", "إرشادات-استخدام-المصعد"],
-  relatedCategories: ["call-stations-and-cops", "push-buttons-and-indicators", "control-cards", "cabin-accessories"],
+  relatedCategories: ["car-operating-panels", "push-buttons-and-indicators", "control-cards", "cabin-accessories"],
 };

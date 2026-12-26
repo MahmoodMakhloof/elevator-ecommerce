@@ -72,5 +72,5 @@ export const techniciansHub: CategoryContent = {
     },
   ],
   relatedGuides: ["اشتراطات-الصيانة", "المصعد-لا-يتحرك", "إرشادات-استخدام-المصعد"],
-  relatedCategories: ["machines-and-traction", "control-systems", "doors", "safety-components"],
+  relatedCategories: ["machines-and-traction", "control-systems", "doors", "governors-and-safety-gear"],
 };

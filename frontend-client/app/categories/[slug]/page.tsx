@@ -1,19 +1,23 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { CatalogBrowser } from "@/components/catalog/CatalogBrowser";
 import { CatalogJsonLd } from "@/components/catalog/CatalogJsonLd";
 import { CategoryGuide } from "@/components/catalog/CategoryGuide";
 import { CategoryMarketSnapshot } from "@/components/catalog/CategoryMarketSnapshot";
 import { BreadcrumbJsonLd } from "@/components/seo/BreadcrumbJsonLd";
 import { PageContainer } from "@/components/layout/PageContainer";
+import { PartGuideCard } from "@/components/guides/PartGuideCard";
+import { ShelfTiles } from "@/components/category/ShelfTiles";
 import { categoryContentBySlug } from "@/content/categories";
+import { MOVED_CATEGORIES } from "@/content/categories/moved";
 import { withYear } from "@/content/categories/types";
 import {
   fetchAllCategories,
   fetchCatalogPage,
   fetchCategoryBySlug,
 } from "@/lib/catalog/server";
+import { shelfPicture } from "@/lib/media/shelf-picture";
 import { publicImageUrl } from "@/lib/media/trimmed";
 import { SITE_URL, clampDescription } from "@/lib/seo/site";
 
@@ -26,6 +30,9 @@ import { SITE_URL, clampDescription } from "@/lib/seo/site";
  * Subcategory pages are the ones that matter most: that is where the products
  * and the high-intent searches are, and until this page resolved them they
  * all answered 404.
+ *
+ * A top-level category is a place of the lift: its parts stand first, each by
+ * its picture. A part leads to the lesson that explains it.
  */
 export const revalidate = 300;
 
@@ -58,6 +65,8 @@ export async function generateMetadata({
   const category = await fetchCategoryBySlug(decodeURIComponent(slug));
 
   if (!category) {
+    // An address from before the catalogue was divided by part: the page answers with its new one.
+    if (MOVED_CATEGORIES[decodeURIComponent(slug)]) return {};
     return { title: "الفئة غير موجودة", robots: { index: false, follow: true } };
   }
 
@@ -96,12 +105,18 @@ export default async function CategoryPage({
   const { slug } = await params;
   const category = await fetchCategoryBySlug(decodeURIComponent(slug));
 
-  if (!category) notFound();
+  if (!category) {
+    const moved = MOVED_CATEGORIES[decodeURIComponent(slug)];
+    if (moved) permanentRedirect(`/categories/${moved}`);
+    notFound();
+  }
 
   const name = categoryName(category);
   const content = categoryContentBySlug(category.slug);
   const canonical = canonicalFor(category.slug);
   const parent = category.parent;
+  const parts = category.children ?? [];
+  const picture = shelfPicture(category.image, "full");
   const lead =
     content?.leadAr ||
     category.descriptionAr ||
@@ -140,12 +155,32 @@ export default async function CategoryPage({
       </nav>
 
       {/* Compact on phones: the products should start on the first screen. */}
-      <header className="mb-4 md:mb-8">
-        <h1 className="text-2xl font-bold tracking-tight md:text-4xl">{content?.h1Ar ?? name}</h1>
-        <p className="mt-1.5 line-clamp-2 max-w-3xl text-sm text-muted-foreground md:mt-3 md:line-clamp-none md:text-base">
-          {lead}
-        </p>
+      <header className="mb-4 flex items-center gap-4 md:mb-8 md:gap-8">
+        <div className="min-w-0 flex-1">
+          <h1 className="text-2xl font-bold tracking-tight md:text-4xl">{content?.h1Ar ?? name}</h1>
+          <p className="mt-1.5 line-clamp-2 max-w-3xl text-sm text-muted-foreground md:mt-3 md:line-clamp-none md:text-base">
+            {lead}
+          </p>
+        </div>
+        {picture && (
+          // eslint-disable-next-line @next/next/no-img-element -- already sized and compressed
+          <img
+            src={picture}
+            alt={`${name} للمصاعد`}
+            width={160}
+            height={160}
+            fetchPriority="high"
+            className="size-24 shrink-0 rounded-lg border border-border bg-photo object-contain md:size-40"
+          />
+        )}
       </header>
+
+      {parts.length > 0 && <ShelfTiles shelves={parts} title={`قطع ${name}`} />}
+      {parts.length === 0 && (
+        <div className="mb-4 md:mb-8 md:max-w-xl">
+          <PartGuideCard shelf={category.slug} pictured={false} />
+        </div>
+      )}
 
       {/* Phones: products first, the price snapshot after them (it is a long
           table that pushed the catalogue a full screen down). Desktops keep

@@ -3,6 +3,8 @@
 // few «what if» questions. Pure data, no React/DOM. The shapes themselves are built by tools/guide-models, and every
 // piece, movement and moment named here is checked against them (lessons.test.ts).
 
+import type { WantKey } from './buy'
+
 /** What the 3D does when a line is opened: lights a piece up, or runs a stretch of a movement. */
 export type Show = { piece?: string; clip?: string; from?: number; to?: number }
 
@@ -29,7 +31,7 @@ export type GuideModel = {
 }
 
 /** One thing that goes wrong, told as a chain: what you see → why → how to be sure → what to do. */
-export type LessonFault = { seeAr: string; whyAr: string; proveAr: string; fixAr: string; show?: Show }
+export type LessonFault = { seeAr: string; whyAr: string; proveAr: string; fixAr: string; show?: Show; /** The parts to buy once it is proven (buy.ts). None: nothing to buy, it is set or cleaned. */ buy?: WantKey[] }
 
 export type LessonQuestion = { askAr: string; options: string[]; /** Its place among the options. */ answer: number; whyAr: string; show?: Show }
 
@@ -58,6 +60,6 @@ export type GuideLesson = {
 
 /* Short constructors keep the lessons readable as text. */
 export const piece = (key: string, nameAr: string, nameEn: string, roleAr: string, checkAr?: string, tradeAr?: string): ModelItem => ({ key, nameAr, nameEn, roleAr, ...(checkAr ? { checkAr } : {}), ...(tradeAr ? { tradeAr } : {}) })
-export const fault = (seeAr: string, whyAr: string, proveAr: string, fixAr: string, show?: Show): LessonFault => ({ seeAr, whyAr, proveAr, fixAr, ...(show ? { show } : {}) })
+export const fault = (seeAr: string, whyAr: string, proveAr: string, fixAr: string, show?: Show, buy?: WantKey[]): LessonFault => ({ seeAr, whyAr, proveAr, fixAr, ...(show ? { show } : {}), ...(buy?.length ? { buy } : {}) })
 export const ask = (askAr: string, options: string[], answer: number, whyAr: string, show?: Show): LessonQuestion => ({ askAr, options, answer, whyAr, ...(show ? { show } : {}) })
 export const step = (t: number, titleAr: string, textAr: string): ModelStep => ({ t, titleAr, textAr })
