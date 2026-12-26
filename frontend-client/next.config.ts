@@ -8,6 +8,12 @@ const nextConfig: NextConfig = {
   experimental: {
     externalDir: true,
   },
+  // The guide's 3D models and their pictures are always asked for by version (?v=…, content/guides/views.ts), so a
+  // phone keeps them for good and a rebuilt model is a new address.
+  async headers() {
+    const forever = [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }];
+    return ["/models/guides/:file*", "/images/guides/3d/:file*"].map((source) => ({ source, has: [{ type: "query" as const, key: "v" }], headers: forever }));
+  },
   images: {
     remotePatterns: [
       // Local backend uploads are only reachable in development. Allowing
