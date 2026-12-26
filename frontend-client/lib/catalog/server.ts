@@ -1,32 +1,13 @@
 import "server-only";
-import { ApiError, fetchFromApi } from "@/lib/api/server";
+import { fetchFromApi, nullIfNotFound } from "@/lib/api/server";
 import type { Brand, Item, Category } from "@/lib/types";
 
 /**
  * Server-side catalog reads for SEO rendering (metadata, JSON-LD, sitemap).
  * List reads degrade to [] so a failing API can never blank a section or 500
  * the sitemap. The by-slug reads that decide whether a page exists are the
- * exception — see nullIfNotFound.
+ * exception — see nullIfNotFound (lib/api/server.ts).
  */
-
-/**
- * For the reads that decide whether a page exists (product, brand, category
- * by slug): null ONLY when the API says 404. Any other failure is thrown.
- *
- * They used to return null on every error, so a timeout or a 429 during a
- * build or an ISR refresh rendered notFound() — and that 404 was cached for
- * the revalidate window and served to Google. A build once baked all 77 brand
- * pages as 404 that way. Thrown, an ISR refresh keeps serving the last good
- * page, and a first render fails as a transient 500 instead of a cached 404.
- */
-async function nullIfNotFound<T>(read: Promise<T>): Promise<T | null> {
-  try {
-    return await read;
-  } catch (err) {
-    if (err instanceof ApiError && err.status === 404) return null;
-    throw err;
-  }
-}
 
 export async function fetchItem(id: string): Promise<Item | null> {
   return nullIfNotFound(fetchFromApi<Item>(`/client/items/${encodeURIComponent(id)}`));

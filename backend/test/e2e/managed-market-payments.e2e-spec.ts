@@ -358,7 +358,8 @@ describe('Managed market payments: invoice, pay, confirm, ship, settle (e2e)', (
       // the trader reads his own price only
       const t = (await mine(trader)).body.items.find((i: any) => i.id === id);
       expect(t).toMatchObject({ status: 'RELEASED', netToTrader: 1050 });
-      expect(JSON.stringify(t)).not.toMatch(/platformDues|serviceFee|1075/);
+      // Without the ids: a random one may hold any digits.
+      expect(JSON.stringify(t).replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, 'id')).not.toMatch(/platformDues|serviceFee|1075/);
       // the customer was told; the trader was told (notifications), no identity in the customer's
       assertNoLeak(await prisma.notification.findMany({ where: { userId: customer.id } }));
       assertNoLeak((await mine(customer)).body);

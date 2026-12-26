@@ -12,6 +12,7 @@ import { Reflector } from '@nestjs/core';
 import { ThrottlerStorage } from '@nestjs/throttler';
 import { RedisThrottlerStorage } from '../redis-throttler.storage';
 import { PrismaService } from '../../prisma/prisma.service';
+import { fromInside } from './inside';
 
 /**
  * Rate limits per signed-in user instead of per IP.
@@ -85,6 +86,8 @@ export class UserThrottleGuard implements CanActivate {
     const http = context.switchToHttp();
     const req = http.getRequest();
     const userId: string | undefined = req?.user?.id;
+    // The site's own servers, reading public pages for everybody.
+    if (!userId && fromInside(req)) return true;
     if (rule.skipIf && userId && this.prisma) {
       const free = await rule.skipIf(this.prisma, userId, req?.params ?? {}).catch(() => false);
       if (free) return true;

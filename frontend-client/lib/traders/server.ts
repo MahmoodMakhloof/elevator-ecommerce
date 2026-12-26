@@ -1,5 +1,5 @@
 import "server-only";
-import { fetchFromApi } from "@/lib/api/server";
+import { fetchFromApi, nullIfNotFound } from "@/lib/api/server";
 
 /** GET /public/traders/:slug (backend traders/public-trader.view.ts): no contact data by design. */
 export interface PublicTrader {
@@ -36,11 +36,7 @@ export const TRADER_SLUG_RE = /^[\p{L}\p{N}_-]{1,120}$/u;
 
 export async function fetchPublicTrader(slug: string): Promise<PublicTrader | null> {
   if (!TRADER_SLUG_RE.test(slug)) return null;
-  try {
-    return await fetchFromApi<PublicTrader>(`/public/traders/${encodeURIComponent(slug)}`, undefined, { revalidate: 600 });
-  } catch {
-    return null;
-  }
+  return nullIfNotFound(fetchFromApi<PublicTrader>(`/public/traders/${encodeURIComponent(slug)}`, undefined, { revalidate: 600 }));
 }
 
 export async function fetchPublicTraderSlugs(): Promise<{ slug: string; updatedAt: string }[]> {
@@ -56,9 +52,5 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 export async function fetchRequestTeaser(id: string): Promise<PublicRequestTeaser | null> {
   if (!UUID_RE.test(id)) return null;
-  try {
-    return await fetchFromApi<PublicRequestTeaser>(`/public/market/requests/${id}`, undefined, { revalidate: 60 });
-  } catch {
-    return null;
-  }
+  return nullIfNotFound(fetchFromApi<PublicRequestTeaser>(`/public/market/requests/${id}`, undefined, { revalidate: 60 }));
 }

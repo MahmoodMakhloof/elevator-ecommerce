@@ -98,7 +98,7 @@ never became ready", open `/health/readiness/details` as an admin to see which c
 
 | What | Default | Env |
 |---|---|---|
-| Global per-IP limit | 100 / min | `RATE_LIMIT_LIMIT`, `RATE_LIMIT_TTL_MS` |
+| Global per-IP limit | 100 / min (not the site's own servers reading pages, see below) | `RATE_LIMIT_LIMIT`, `RATE_LIMIT_TTL_MS` |
 | Auth: login, register, OTP request/verify/proof, password reset, account deletion | 5 / min per IP | `AUTH_RATE_LIMIT`, `AUTH_RATE_LIMIT_TTL_MS` |
 | OTP sends (WhatsApp/SMS codes) | per phone 10/day (any outcome); per client IP 30/day; per destination country 2000/day and global 5000/day counting only DELIVERED codes, and never applied to a number already linked to an account; destinations outside the allow-list (default: the Arab countries the apps list) refused with `OTP_COUNTRY_NOT_SUPPORTED` | `OTP_MAX_PER_PHONE_PER_DAY`, `OTP_MAX_PER_IP_PER_DAY`, `OTP_MAX_PER_COUNTRY_PER_DAY`, `OTP_COUNTRY_CAPS` (`EG:5000,SA:800`), `OTP_MAX_GLOBAL_PER_DAY`, `OTP_ALLOWED_COUNTRIES` (`*` = any) |
 | nginx `otp` zone: `/api/v1/auth/otp/(request\|verify\|proof)`, `/api/v1/auth/email/(verify\|resend)` | 6 / min per client, burst 4 | `nginx/conf.d/00-security.conf` |
@@ -111,6 +111,13 @@ never became ready", open `/health/readiness/details` as an admin to see which c
 | Assistant confirm/cancel taps (`POST /chat/actions/:id/confirm\|cancel`) | 10 / min per user; a reveal confirmed in the chat spends the same reveal budget as «تواصل» | `CHAT_ACTIONS_RATE_LIMIT`, `CHAT_ACTIONS_RATE_LIMIT_TTL_MS` |
 | JSON body | 100kb (body-parser default) | `JSON_BODY_LIMIT` |
 | Uploads | per route (multer) + daily caps | code |
+
+**The site's own reads are not counted.** The Next.js apps render for every visitor and crawler from one address inside
+the Docker network; counted per IP, a busy minute answered 429 and the site told Google that pages which exist are
+missing. `backend/src/common/throttle/inside.ts` recognises them: a GET from a private address that did not come through
+nginx (which always sets `X-Forwarded-For`). On the site, `lib/api/server.ts` asks a busy API (429, 502, 503, 504) twice
+more, and a page is «not found» only when the API says 404 (`nullIfNotFound`); any other failure is a passing 500, and a
+page that was already rendered stays.
 
 Per-user limits count in Redis (shared by every instance) and fall back to memory.
 A 429 carries `Retry-After` and `code: "RATE_LIMITED"`.
