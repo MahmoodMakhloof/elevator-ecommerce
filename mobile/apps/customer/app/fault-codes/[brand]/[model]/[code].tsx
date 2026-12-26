@@ -4,6 +4,7 @@
  * and code (same note as the web, frontend-client/lib/fault-codes/request.ts); everything stays editable there.
  */
 
+import { View } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Button, FaultCodeScreen, useI18n, type FaultCodeDetail, type FaultPart } from '@montra/core';
 import { technicianRequestHref } from '../../../../src/features/services/technicianRequest';
@@ -33,13 +34,13 @@ export default function FaultCodeRoute() {
         model={String(p.model)}
         code={String(p.code)}
         onOpen={(code) => router.replace({ pathname: '/fault-codes/[brand]/[model]/[code]', params: { brand: String(p.brand), model: String(p.model), code } })}
-        onOpenGuide={(slug) => router.push(`/guides/${encodeURIComponent(slug)}`)}
+        onOpenGuide={(slug, tab) => router.push({ pathname: '/guides/[slug]', params: { slug, ...(tab ? { tab } : {}) } })}
         onPart={requestPart}
         actions={(d, board, first) => (
-          <>
-            <Button label={t('guides.faultCodes.requestPart')} icon="cart-outline" fullWidth onPress={() => requestPart(d, board, first)} />
-            <Button label={t('guides.faultCodes.hireTech')} icon="construct-outline" variant="outline" fullWidth onPress={() => router.push(technicianRequestHref({ service: 'repair' }))} />
-          </>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Button label={t('guides.faultCodes.requestPart')} icon="cart-outline" style={{ flex: 1 }} onPress={() => requestPart(d, board, first)} />
+            <Button label={t('guides.faultCodes.hireTech')} icon="construct-outline" variant="outline" style={{ flex: 1 }} onPress={() => router.push(technicianRequestHref({ service: 'repair' }))} />
+          </View>
         )}
       />
     </>

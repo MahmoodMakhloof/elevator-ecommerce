@@ -15,7 +15,7 @@ export default function FaultCodeRoute() {
         model={String(p.model)}
         code={String(p.code)}
         onOpen={(code) => router.replace({ pathname: '/fault-codes/[brand]/[model]/[code]', params: { brand: String(p.brand), model: String(p.model), code } })}
-        onOpenGuide={(slug) => router.push({ pathname: '/guides/[slug]', params: { slug } })}
+        onOpenGuide={(slug, tab) => router.push({ pathname: '/guides/[slug]', params: { slug, ...(tab ? { tab } : {}) } })}
       />
     </>
   );

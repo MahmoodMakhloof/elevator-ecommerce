@@ -17,7 +17,10 @@ test('a technician presses the lit bars and gets the code, then its page', async
   await expect(page).toHaveURL(/\/fault-codes\/kas\/2020\/16$/)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('كود العطل 16 في كارت كاس 2020 KAS')
   await expect(page.getByRole('img', { name: 'شكل الكود 16 على الشاشة' }).first()).toBeVisible()
-  await expect(page.getByRole('link', { name: /أقفال الأبواب/ })).toBeVisible()
+  // Where to go: the part itself, marked on the lift, leading to its lesson.
+  const place = page.getByRole('link', { name: /مكانه في المصعد/ })
+  await expect(place).toContainText('الكالون')
+  await expect(place).toHaveAttribute('href', /#faults$/)
   await page.getByRole('link', { name: /التالي 17/ }).click()
   await expect(page.getByText('أمان الشوكة: المصعد وقف على الأدوار ولم يفتح الباب').first()).toBeVisible()
 })
@@ -63,14 +66,18 @@ test('a card that writes its codes: a floor number, a screen text, its sheet, an
 
   await page.goto('/fault-codes/artronic/sahab/33')
   await expect(page.getByText('CAM TIMOUT ERR')).toBeVisible()
-  await page.getByRole('link', { name: /^الكامة/ }).click()
-  await expect(page.getByRole('heading', { name: 'ترتيب الفحص للفني' })).toBeVisible()
+  await page.getByRole('link', { name: /مكانه في المصعد/ }).click()
+  await expect(page).toHaveURL(/\/guides\/[^/]+#faults$/)
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('الكامة')
+  await expect(page.getByRole('tab', { name: 'الأعطال' })).toHaveAttribute('aria-selected', 'true')
   // Guide pages are built before the API is up: the codes come with the page's next refresh.
   const codes = page.locator('#guide-codes')
   await expect(async () => {
     await page.reload()
     await expect(codes).toBeVisible({ timeout: 2000 })
   }).toPass({ timeout: 90_000, intervals: [2000, 5000, 10_000] })
-  await codes.getByRole('link', { name: /33/ }).click()
+  await codes.locator('summary').first().click()
+  await codes.locator('summary', { hasText: 'سحاب' }).click()
+  await codes.getByRole('link', { name: /^33/ }).click()
   await expect(page).toHaveURL(/\/fault-codes\/artronic\/sahab\/33$/)
 })

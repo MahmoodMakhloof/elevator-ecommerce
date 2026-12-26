@@ -1,13 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AlertTriangle, ArrowLeft, ArrowRight, BookOpen, CheckCircle2, ExternalLink } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, BookOpen, CheckCircle2, ChevronDown, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { FaultLearnMore, FaultMissing, FaultShell, SectionTitle, withLang } from "@/components/fault-codes/FaultUi";
+import { CodePlace } from "@/components/fault-codes/CodePlace";
+import { FaultMissing, FaultShell, SectionTitle, withLang } from "@/components/fault-codes/FaultUi";
 import { SegmentDisplay, SegmentTile } from "@/components/fault-codes/SegmentDisplay";
 import { ShareCode } from "@/components/fault-codes/ShareCode";
 import { BreadcrumbJsonLd } from "@/components/seo/BreadcrumbJsonLd";
 import { JsonLd } from "@/components/seo/JsonLd";
+import { guideHref, partCard } from "@/components/guides/guide-data";
+import { spotOn } from "@/content/guides/places";
 import { fetchFaultCode } from "@/lib/fault-codes/api";
 import { fcCopy } from "@/lib/fault-codes/copy";
 import { boardLabel, topicLabel } from "@/lib/fault-codes/reader";
@@ -61,6 +64,9 @@ export default async function FaultCodeDetail({ params, searchParams }: { params
   const guides = c.guides ?? [];
   // The card's catalogue gives no steps: the general order of checks of the first guide, named as such.
   const general = steps.length || en ? null : guides.find((g) => g.checksAr?.length);
+  // The place card already leads to the first guide that is a part of the lift.
+  const placed = en ? undefined : guides.find((g) => spotOn(g.slug));
+  const more = guides.filter((g) => g !== placed);
   const hrefOf = (slug: string) => withLang(faultPath(c.brand.slug, c.model.slug, slug), lang);
   const row = [...c.siblings, c].sort((a, b) => a.code.localeCompare(b.code, "en", { numeric: true }));
   const at = row.findIndex((x) => x.codeSlug === c.codeSlug);
@@ -120,18 +126,21 @@ export default async function FaultCodeDetail({ params, searchParams }: { params
               <bdi>{note}</bdi>
             </p>
           ) : null}
-          <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-            <Button asChild size="xl">
+          <div className="mt-5 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+            <Button asChild size="lg" title={t.requestLead}>
               <Link href={mainHref}>{t.requestPart}</Link>
             </Button>
             <Button asChild size="lg" variant="outline">
               <Link href="/technicians/request">{t.hireTech}</Link>
             </Button>
-            <ShareCode url={url} title={t.codeTitle(c.code, board)} label={t.share} copied={t.copied} />
+            <span className="col-span-2 grid sm:col-auto">
+              <ShareCode url={url} title={t.codeTitle(c.code, board)} label={t.share} copied={t.copied} />
+            </span>
           </div>
-          <p className="mt-2 text-sm text-muted-foreground">{t.requestLead}</p>
         </div>
       </section>
+
+      {en ? null : <CodePlace guides={guides.map((g) => g.slug)} title={t.place} open={t.openPlace} />}
 
       {causes.length ? (
         <section>
@@ -177,21 +186,24 @@ export default async function FaultCodeDetail({ params, searchParams }: { params
         </section>
       ) : null}
 
-      {guides.length ? (
+      {more.length ? (
         <section>
           <SectionTitle>{t.guidesTitle}</SectionTitle>
           <ul className="grid gap-3 sm:grid-cols-2">
-            {guides.map((g) => (
-              <li key={g.slug}>
-                <Link href={`/guides/${encodeURIComponent(g.slug)}`} dir="rtl" lang="ar" className="focus-ring flex h-full gap-4 rounded-lg border border-border bg-card p-4 hover:border-action/50">
-                  <BookOpen className="mt-1 size-5 shrink-0 text-action-text" />
-                  <span>
-                    <span className="block font-bold">{g.titleAr}</span>
-                    <span className="mt-1 line-clamp-3 text-sm leading-relaxed text-muted-foreground">{g.summaryAr}</span>
-                  </span>
-                </Link>
-              </li>
-            ))}
+            {more.map((g) => {
+              const part = partCard(g.slug);
+              return (
+                <li key={g.slug}>
+                  <Link href={guideHref(g.slug)} dir="rtl" lang="ar" className="focus-ring flex h-full items-center gap-4 rounded-lg border border-border bg-card p-3 hover:border-action/50">
+                    {part ? <img src={part.thumb} alt="" width={72} height={54} loading="lazy" className="h-14 w-18 shrink-0 rounded-md bg-photo object-contain" /> : <BookOpen className="mx-2 size-5 shrink-0 text-action-text" />}
+                    <span className="min-w-0">
+                      <span className="block font-bold leading-6">{g.titleAr}</span>
+                      <span className="mt-1 line-clamp-2 text-sm leading-relaxed text-muted-foreground">{g.summaryAr}</span>
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
           </ul>
           {steps.length || general ? null : (
             <p className="mt-3 flex gap-2 text-sm text-muted-foreground">
@@ -278,27 +290,32 @@ export default async function FaultCodeDetail({ params, searchParams }: { params
               ) : null}
             </nav>
           </div>
-          <ul className="grid grid-cols-4 gap-2 sm:grid-cols-7 lg:grid-cols-9">
-            {row
-              .filter((s) => s.codeSlug !== c.codeSlug)
-              .map((s) => (
-                <li key={s.codeSlug}>
-                  <Link
-                    href={hrefOf(s.codeSlug)}
-                    title={en && s.meaningEn ? s.meaningEn : s.meaningAr}
-                    className="focus-ring flex min-h-11 flex-col items-center gap-2 rounded-lg border border-border bg-card p-2 hover:border-action/50"
-                  >
-                    {drawn && (s.segments || s.displayNoteAr) ? <SegmentTile lit={s.segments ?? ""} flashing={!s.segments} label={t.shapeOf(s.code)} /> : null}
-                    <span className="text-sm font-bold tabular-nums">{s.code}</span>
-                  </Link>
-                </li>
-              ))}
-          </ul>
+          <details className="group">
+            <summary className="focus-ring flex min-h-12 cursor-pointer list-none items-center justify-between rounded-lg border border-border bg-card px-4 font-semibold hover:bg-surface [&::-webkit-details-marker]:hidden">
+              {t.allCodes(row.length)}
+              <ChevronDown className="size-5 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden />
+            </summary>
+            <ul className="mt-3 grid grid-cols-4 gap-2 sm:grid-cols-7 lg:grid-cols-9">
+              {row
+                .filter((s) => s.codeSlug !== c.codeSlug)
+                .map((s) => (
+                  <li key={s.codeSlug}>
+                    <Link
+                      href={hrefOf(s.codeSlug)}
+                      title={en && s.meaningEn ? s.meaningEn : s.meaningAr}
+                      className="focus-ring flex min-h-11 flex-col items-center gap-2 rounded-lg border border-border bg-card p-2 hover:border-action/50"
+                    >
+                      {drawn && (s.segments || s.displayNoteAr) ? <SegmentTile lit={s.segments ?? ""} flashing={!s.segments} label={t.shapeOf(s.code)} /> : null}
+                      <span className="text-sm font-bold tabular-nums">{s.code}</span>
+                    </Link>
+                  </li>
+                ))}
+            </ul>
+          </details>
         </section>
       ) : null}
 
       <FaultMissing lang={lang} />
-      <FaultLearnMore lang={lang} />
     </FaultShell>
   );
 }

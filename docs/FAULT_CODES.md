@@ -50,6 +50,14 @@ settings the codes speak of, under the codes on the site and in both apps. No pa
 
 ## Codes and guides
 
+The code page is in the order a technician works in: the meaning and what to ask for, «مكانه في المصعد» (the part the
+code names, marked on the lift, from `guideSlugs` and `packages/guides/places.ts`; it opens the part's lesson on its
+faults), causes, steps, then the other guides, the parts, the source, the neighbouring codes, and all the card's codes
+folded. The app's page has the same order.
+
+Migration `20261226050000_fault_code_guides` points 20 codes at better guides (the hydraulic lift, the pit, the safety
+chain). It changes only guide links that are still as they were shipped.
+
 Each code names up to 4 guides, and each guide lists the codes that lead to it, card by card
 (`GET /public/fault-codes/by-guide/:slug`). A code whose catalogue gives no steps shows the order of checks of its
 first guide, named as such. The order of checks («ترتيب الفحص للفني») and the visit checklist are

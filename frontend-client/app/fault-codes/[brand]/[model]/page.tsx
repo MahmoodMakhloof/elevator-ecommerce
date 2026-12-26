@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CardSheet } from "@/components/fault-codes/CardSheet";
 import { FaultReader } from "@/components/fault-codes/FaultReader";
-import { FaultLearnMore, FaultMissing, FaultShell, withLang } from "@/components/fault-codes/FaultUi";
+import { FaultMissing, FaultShell, withLang } from "@/components/fault-codes/FaultUi";
 import { BreadcrumbJsonLd } from "@/components/seo/BreadcrumbJsonLd";
 import { fetchFaultModel } from "@/lib/fault-codes/api";
 import { fcCopy } from "@/lib/fault-codes/copy";
@@ -60,7 +60,6 @@ export default async function FaultModelPage({ params, searchParams }: { params:
       <FaultReader lang={lang} board={board} base={faultPath(model.brand.slug, model.slug)} codes={model.codes} initialQuery={String(sp.q ?? "").trim().slice(0, 60)} note={t.boardNote} />
       {lang === "ar" ? <CardSheet brand={model.brand.slug} model={model.slug} board={board} /> : null}
       <FaultMissing lang={lang} />
-      <FaultLearnMore lang={lang} />
     </FaultShell>
   );
 }
