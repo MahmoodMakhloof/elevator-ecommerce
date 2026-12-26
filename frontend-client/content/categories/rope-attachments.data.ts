@@ -76,6 +76,6 @@ export const ropeAttachments: CategoryContent = {
       a: "راجع قوة التحمل المكتوبة، ونوع الجلفنة، ودقة السن. اطلب بيانات الحمل الأقصى من التاجر، فهي أهم من بلد الصنع.",
     },
   ],
-  relatedGuides: ["محرك-المصعد", "المصعد-يهتز", "اشتراطات-الصيانة"],
+  relatedGuides: ["حبال-المصعد", "ثقل-الموازنة", "المصعد-يهتز"],
   relatedCategories: ["steel-wire-ropes", "sheaves-and-pulleys", "counterweight-parts", "gearless-machines"],
 };

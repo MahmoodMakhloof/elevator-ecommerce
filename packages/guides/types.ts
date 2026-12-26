@@ -46,15 +46,6 @@ export type GuideStep = {
 export const GUIDE_TOPICS = ['doors', 'power', 'control', 'machine', 'safety', 'general'] as const
 export type GuideTopic = (typeof GUIDE_TOPICS)[number]
 
-export const GUIDE_TOPIC_LABELS_AR: Record<GuideTopic, string> = {
-  doors: 'الأبواب والأقفال',
-  power: 'الكهرباء والحماية',
-  control: 'التحكم والحساسات',
-  machine: 'الماكينة والحركة',
-  safety: 'السلامة والإنقاذ',
-  general: 'الاستخدام والصيانة',
-}
-
 export type GuideAudience = 'owner' | 'technician' | 'both'
 export type GuideLevel = 'easy' | 'medium' | 'expert'
 

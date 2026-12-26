@@ -106,7 +106,7 @@ export function PreciseInput({
     if (next !== value) onCommit(next);
   };
   return (
-    <span dir="ltr" className={cn("relative inline-flex w-[5.5rem] shrink-0", className)}>
+    <span className={cn("relative inline-flex w-[5.5rem] shrink-0", className)}>
       <Input
         aria-label={label}
         type="number"
@@ -125,7 +125,7 @@ export function PreciseInput({
             e.currentTarget.blur();
           }
         }}
-        className="h-10 px-2 pe-8 text-[13px] tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
+        className="h-10 px-2 text-[13px] tabular-nums [appearance:textfield] ltr:pr-8 rtl:pl-8 rtl:text-right [&::-webkit-inner-spin-button]:appearance-none"
       />
       <span className="pointer-events-none absolute inset-y-0 end-2 flex items-center text-xs text-text-muted">{unit}</span>
     </span>

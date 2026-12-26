@@ -9,6 +9,7 @@ import { Slider } from "@/components/ui/slider";
 import { useI18n } from "@/lib/i18n";
 import { WALLS } from "@/lib/cabin/geometry";
 import { useStudioText } from "@/lib/cabin/studio-i18n";
+import { toLatinDigits } from "@/lib/join/digits";
 import type { WallId } from "@/lib/cabin/types";
 import type { LayoutIssue } from "@/lib/cabin/layout";
 import { useCabinDesignStore } from "@/lib/store/cabinDesign.store";
@@ -16,11 +17,11 @@ import { useStudioUiStore, type StudioFocusTarget } from "@/lib/store/studioUi.s
 import { cn } from "@/lib/utils";
 import { PreciseInput } from "./ProGroup";
 
-/** `{ name, nameAr }` → the name for the active locale (Arabic falls back to English). */
+/** `{ name, nameAr }` → the name for the active locale (Arabic falls back to English), in Latin digits like the rest of the site. */
 export function useLocalizedName() {
   const { locale } = useI18n();
   return (item: { name: string; nameAr?: string | null }) =>
-    locale === "ar" ? item.nameAr || item.name : item.name;
+    toLatinDigits(locale === "ar" ? item.nameAr || item.name : item.name);
 }
 
 /**
@@ -238,7 +239,7 @@ export function NumberField({
       <label htmlFor={id} className="mb-1 block text-[13px] font-medium text-text-muted">
         {label}
       </label>
-      <span className="relative block" dir="ltr">
+      <span className="relative block">
         <Input
           id={id}
           aria-describedby={hint ? `${id}-hint` : undefined}
@@ -258,17 +259,17 @@ export function NumberField({
               e.currentTarget.blur();
             }
           }}
-          className={cn("h-11 px-3 text-sm tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none", unit && "pe-10")}
+          // The digits read left to right but stand under their label, the unit after them.
+          className={cn("h-11 px-3 text-sm tabular-nums [appearance:textfield] rtl:text-right [&::-webkit-inner-spin-button]:appearance-none", unit && "ltr:pr-10 rtl:pl-10")}
         />
         {unit && (
-          // The wrapper is LTR (numbers), so the unit's end side is the right in both locales.
           <span className="pointer-events-none absolute inset-y-0 end-3 flex items-center text-xs text-text-muted">
             {unit}
           </span>
         )}
       </span>
       {hint && (
-        <span id={`${id}-hint`} className="mt-1 block text-xs tabular-nums text-text-muted" dir="ltr">
+        <span id={`${id}-hint`} className="mt-1 block text-xs tabular-nums text-text-muted">
           {hint}
         </span>
       )}
@@ -340,7 +341,7 @@ export function OffsetSlider({
           }}
         />
       ) : (
-        <span className="w-16 shrink-0 text-end text-xs tabular-nums text-muted-foreground" dir="ltr">
+        <span className="w-16 shrink-0 text-end text-xs tabular-nums text-muted-foreground">
           {value} {t("unit.mm")}
         </span>
       )}
@@ -414,7 +415,7 @@ export function ValueSlider({
           }}
         />
       ) : (
-        <span className="w-16 shrink-0 text-end text-xs tabular-nums text-muted-foreground" dir="ltr">
+        <span className="w-16 shrink-0 text-end text-xs tabular-nums text-muted-foreground">
           {value} {unit}
         </span>
       )}

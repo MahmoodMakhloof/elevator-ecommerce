@@ -203,7 +203,7 @@ function ProDoors() {
       <PanelSection
         title={t("tool.doors")}
         aside={
-          <span className="text-xs tabular-nums text-muted-foreground" dir="ltr">
+          <span className="text-xs tabular-nums text-muted-foreground">
             {doors.length} / {profile.limits.maxDoors}
           </span>
         }
@@ -354,7 +354,7 @@ function DoorCard({ door, index }: { door: DoorPlacement; index: number }) {
           max={maxWidth}
           unit={t("unit.mm")}
           onCommit={(v) => setDoorWidth(door.id, v)}
-          hint={`${l.minDoorWidthMm}–${maxWidth}`}
+          hint={fill(t("size.range"), { min: l.minDoorWidthMm, max: maxWidth })}
         />
         <NumberField
           label={t("doors.height")}
@@ -363,7 +363,7 @@ function DoorCard({ door, index }: { door: DoorPlacement; index: number }) {
           max={maxHeight}
           unit={t("unit.mm")}
           onCommit={(v) => setDoorHeight(door.id, v)}
-          hint={`${l.minDoorHeightMm}–${maxHeight}`}
+          hint={fill(t("size.range"), { min: l.minDoorHeightMm, max: maxHeight })}
         />
       </div>
 

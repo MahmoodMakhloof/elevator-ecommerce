@@ -106,6 +106,8 @@ export interface StudioCanvasProps {
    * a GPU, which would freeze the start screen right when the visitor reaches for it.
    */
   defer3D?: boolean;
+  /** Phones: a panel is open under the canvas (the hint gives the cabin its room). */
+  sheetOpen?: boolean;
   /** Photo mode (the shell puts it behind the sign-in gate, like the other exports). */
   onPhoto?: () => void;
   /** A share link for the AR phone hand-off (saving and sharing first). */
@@ -117,6 +119,7 @@ export function StudioCanvas({
   readOnly = false,
   className,
   defer3D = false,
+  sheetOpen = false,
   onPhoto,
   onRequestShareLink,
 }: StudioCanvasProps) {
@@ -207,6 +210,8 @@ export function StudioCanvas({
     if (current === "3d" || current === "split") setView("plan");
   };
 
+  const hint = dots && !readOnly && !placing && !walkIn && active === "3d" && !defer3D && !quickSeen && !(compactLayout && sheetOpen);
+  const insets = compactLayout ? PHONE_INSETS : DESKTOP_INSETS;
   const showDots = dots && !readOnly && !placing && !walkIn && (active === "3d" || active === "split");
   const three = (
     <Cabin3DView
@@ -224,7 +229,8 @@ export function StudioCanvas({
       draggable={!readOnly}
       onUnavailable={onUnavailable}
       landing={!readOnly && tool === "landing"}
-      frameInsets={compactLayout ? PHONE_INSETS : DESKTOP_INSETS}
+      // The hint has its own line under the cabin.
+      frameInsets={hint ? { ...insets, bottom: insets.bottom + 40 } : insets}
       // Phones: the camera toggles live in MobileCanvasToolbar; the hint clears the view switch.
       toolbarClassName="max-lg:hidden"
       hintClassName="max-lg:top-14"
@@ -300,7 +306,8 @@ export function StudioCanvas({
       {/* view tabs (out of the way while standing inside the car). Phones: a compact segmented control in the top start corner. */}
       <div
         className={cn(
-          "pointer-events-none absolute inset-x-0 top-3 flex justify-center px-3 max-lg:top-2 max-lg:justify-start max-lg:px-2",
+          // Wide canvases: one row with walk-in, photo and AR at its other end, so nothing lies over the cabin.
+          "pointer-events-none absolute inset-x-0 top-3 flex justify-center px-3 xl:justify-end max-lg:top-2 max-lg:justify-start max-lg:px-2",
           walkIn && "hidden",
         )}
       >
@@ -335,10 +342,10 @@ export function StudioCanvas({
       </div>
 
       {/* Until the first tap on a part: what the dots are for. */}
-      {showDots && active === "3d" && !defer3D && !quickSeen && (
+      {hint && (
         <p
           data-quick-hint
-          className="pointer-events-none absolute inset-x-0 top-14 mx-auto w-fit max-w-[calc(100%-1.5rem)] rounded-full bg-foreground/85 px-4 py-1.5 text-center text-xs font-medium text-background"
+          className="pointer-events-none absolute inset-x-0 bottom-16 mx-auto w-fit max-w-[calc(100%-1.5rem)] rounded-full bg-foreground/85 px-4 py-1.5 text-center text-xs font-medium text-background"
         >
           {t("quick.hint")}
         </p>

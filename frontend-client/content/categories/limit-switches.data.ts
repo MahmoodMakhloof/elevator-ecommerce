@@ -72,6 +72,6 @@ export const limitSwitches: CategoryContent = {
       a: "لا. حتى مع الإنكودر الذي يحدد المكان بدقة يبقى مفتاح النهاية القصوى مطلوبًا لأنه يفصل القوى مباشرة.",
     },
   ],
-  relatedGuides: ["حساسات-المصعد", "المصعد-يقف-بين-الأدوار", "فرامل-المصعد"],
+  relatedGuides: ["حساسات-المصعد", "دائرة-الأمان", "المصعد-يقف-بين-الأدوار"],
   relatedCategories: ["magnetic-switches", "governors-and-safety-gear", "safety-components", "control-cards"],
 };

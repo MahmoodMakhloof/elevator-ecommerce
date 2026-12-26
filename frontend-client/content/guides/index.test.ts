@@ -26,7 +26,7 @@ describe('guides registry', () => {
 
 describe('reviewed safety content', () => {
   it('keeps all public guide URLs and has scoped sources and reader guidance', () => {
-    expect(ALL_GUIDES).toHaveLength(28)
+    expect(ALL_GUIDES).toHaveLength(34)
     for (const guide of ALL_GUIDES) {
       expect(guide.ownerActions.length).toBeGreaterThan(0)
       expect(guide.stopConditions.length).toBeGreaterThan(0)

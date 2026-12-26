@@ -1,285 +1,340 @@
 /**
- * «دليل الصيانة» hub — native twin of the web /guides (frontend-client/app/guides/page.tsx),
- * same content from packages/guides (synced copy in src/features/guides/content).
- * Static data: no loading/error states; search is local and instant.
- *
- * Hero (ink, the one hero): title, one line, search. Searching replaces the page with the
- * results (matching words highlighted + what matched, or an empty state that offers a
- * technician request). Otherwise, top to bottom: «محتجز الآن؟» (the one amber element) →
- * symptom chips (same list as the web) → «اختر المجال» (audience + topic filters, every
- * guide grouped by topic) → fault codes → two reading paths → link to the web 3D model.
+ * «دليل الصيانة»: three ways in, one screen each, and one search over them.
+ *  - الأجزاء: the whole lift in 3D; its places are named, a place lists its parts, a piece tapped says what it is;
+ *  - الأعطال: the complaint in everyday words, each a few yes/no questions from its cause, and the codes;
+ *  - الأدوات: the safety chain and its drill, the visit list.
+ * The same content and the same order as the website's /guides.
  */
-
-import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Image } from 'expo-image';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useI18n } from '../i18n/I18nProvider';
 import { Button } from '../ui/Button';
-import { Chip } from '../ui/Chip';
+import { Divider } from '../ui/Divider';
 import { EmptyState } from '../ui/EmptyState';
 import { Icon } from '../ui/Icon';
 import type { IconName } from '../ui/iconMap';
+import { SearchField } from '../ui/SearchField';
+import { SegmentedTabs } from '../ui/SegmentedTabs';
 import { Text } from '../ui/Text';
-import { elevation, useTheme } from '../ui/theme';
-import { ALL_GUIDES, guideBySlug } from './content';
-import type { GuideTopic, MaintenanceGuide } from './content/types';
-import {
-  GUIDE_ENTRAPMENT_SLUG,
-  GUIDE_READING_PATHS,
-  GUIDE_SYMPTOMS,
-  GUIDE_TOPIC_ORDER,
-  filterGuides,
-  guideTopic,
-  searchGuides,
-} from './content/hub';
-import { GuideRow } from './GuideRow';
-import { GuideSearch } from './GuideSearch';
-import { openExternal } from './ArticleParts';
+import { useTheme } from '../ui/theme';
+import { Block, PROSE } from './ArticleParts';
+import { ALL_GUIDES } from './content';
+import { GUIDE_ENTRAPMENT_SLUG, GUIDE_SYMPTOMS, OWNER_SLUGS, TRAPPED_NOW, searchGuides } from './content/hub';
+import { ELEVATOR_MODEL } from './content/lessons';
+import { partAt, type PlaceKey } from './content/places';
+import { quickOf } from './content/quick';
 import { SAFETY_GUIDE_SLUG, VISIT_GUIDE_SLUG } from './content/tech';
-import { GuideNavContext, type GuideNav } from './nav';
-import { config } from '../config';
+import { HYDRAULIC_SLUG, PLACE_CARDS, partCard, shortName, type PartCard } from './guideNames';
+import { LIFT_ASPECT } from './GuideScreens';
+import { GuideNavContext, useGuideNav, type GuideNav } from './nav';
+import type { Pin } from './stage/protocol';
+import { StageView } from './stage/StageView';
+import { useStage } from './stage/useStage';
 
-type Audience = 'owner' | 'technician' | null;
+type Way = 'parts' | 'faults' | 'tools';
 
-export function GuidesHubScreen({ nav, technician = false }: { nav: GuideNav; /** The reader works on lifts: their tools come first. */ technician?: boolean }) {
-  const theme = useTheme();
-  const c = theme.colors;
+export function GuidesHubScreen({ nav, technician = false }: { nav: GuideNav; /** The reader works on lifts: the lift comes first. */ technician?: boolean }) {
+  const c = useTheme().colors;
   const { t, locale } = useI18n();
   const [query, setQuery] = useState('');
-  const [topic, setTopic] = useState<GuideTopic | null>(null);
-  const [audience, setAudience] = useState<Audience>(technician ? 'technician' : null);
-  const results = useMemo(() => searchGuides(ALL_GUIDES, query), [query]);
+  const [way, setWay] = useState<Way>(technician ? 'parts' : 'faults');
   const searching = query.trim().length > 0;
-
-  const filtered = useMemo(() => filterGuides(ALL_GUIDES, { topic, audience }), [topic, audience]);
-  const groups = useMemo(
-    () => GUIDE_TOPIC_ORDER.map((tp) => ({ topic: tp, guides: filtered.filter((g) => guideTopic(g) === tp) })).filter((x) => x.guides.length > 0),
-    [filtered],
-  );
-
   return (
     <GuideNavContext.Provider value={nav}>
-    <View style={[styles.flex, { backgroundColor: c.background }]}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
-        <View style={[styles.hero, { backgroundColor: c.ink }]}>
-          <Text variant="title" accessibilityRole="header" style={[styles.heroTitle, { color: c.onInk }]}>
-            {t('common.guides.hub.heroTitle')}
-          </Text>
-          <Text variant="caption" style={{ color: c.onInkMuted }}>
-            {t('common.guides.hub.heroText')}
-          </Text>
-          <GuideSearch value={query} onChangeText={setQuery} />
-          <Text variant="small" tabular style={{ color: c.onInkMuted }}>
-            {searching ? t('common.guides.hub.results', { count: results.length }) : t('common.guides.hub.count', { count: ALL_GUIDES.length })}
-          </Text>
-        </View>
-
-        <View style={styles.body}>
+      <View style={[styles.flex, { backgroundColor: c.background }]}>
+        <View style={styles.top}>
+          <SearchField value={query} onChangeText={setQuery} placeholder={t('common.guides.hub.searchPlaceholder')} clearLabel={t('common.guides.hub.clear')} />
+          {searching ? null : (
+            <SegmentedTabs
+              options={(['parts', 'faults', 'tools'] as const).map((key) => ({ key, label: t(`common.guides.hub.${key}`) }))}
+              value={way}
+              onChange={setWay}
+            />
+          )}
           {locale !== 'ar' ? (
             <Text variant="caption" tone="muted">
               {t('common.guides.hub.contentLanguage')}
             </Text>
           ) : null}
-
-          {searching ? (
-            results.length ? (
-              <GuideList guides={results} query={query} />
-            ) : (
-              <EmptyState
-                icon="search-outline"
-                title={t('common.guides.hub.noResultsTitle')}
-                message={t('common.guides.hub.noResultsText')}
-                action={nav.hireTechnician ? { label: t('common.guides.article.cta'), icon: 'construct-outline', onPress: () => nav.hireTechnician?.() } : undefined}
-              />
-            )
-          ) : (
-            <>
-              <Pressable
-                onPress={() => nav.openGuide(GUIDE_ENTRAPMENT_SLUG)}
-                accessibilityRole="button"
-                accessibilityLabel={`${t('common.guides.hub.trappedTitle')} ${t('common.guides.hub.trappedLink')}`}
-                style={({ pressed }) => [styles.trapped, { backgroundColor: c.warningSoft, borderRadius: theme.radius.lg, opacity: pressed ? 0.85 : 1 }]}
-              >
-                <Icon name="call-outline" size={20} color={c.warning} />
-                <View style={[styles.flex, styles.gap4]}>
-                  <Text variant="bodyStrong">{t('common.guides.hub.trappedTitle')}</Text>
-                  <Text variant="caption">{t('common.guides.hub.trappedText')}</Text>
-                  <Text variant="label" tone="link">
-                    {t('common.guides.hub.trappedLink')}
-                  </Text>
-                </View>
-              </Pressable>
-
-              <View style={styles.section}>
-                <Text variant="subheading" accessibilityRole="header">
-                  {t('common.guides.hub.symptomsTitle')}
-                </Text>
-                <View style={styles.chips}>
-                  {GUIDE_SYMPTOMS.map((s) => (
-                    <Chip key={s.key} label={t(`common.guides.symptoms.${s.key}`)} onPress={() => (s.to === 'fault-codes' ? nav.openFaults() : nav.openGuide(s.slug))} />
-                  ))}
-                </View>
-              </View>
-
-              {/* A technician's three doors: the code on the card, the safety chain, the visit. */}
-              <View style={styles.section}>
-                <Text variant="subheading" accessibilityRole="header">
-                  {t('common.guides.tech.start')}
-                </Text>
-                <View style={[{ backgroundColor: c.card, borderRadius: theme.radius.lg }, elevation(1)]}>
-                  <View style={[styles.clip, { borderRadius: theme.radius.lg }]}>
-                    <Tool icon="hardware-chip-outline" title={t('common.guides.faultCodes.tile')} hint={t('common.guides.faultCodes.tileHint')} onPress={nav.openFaults} />
-                    <Tool icon="shield-checkmark-outline" title={t('common.guides.tech.chainLink')} hint={t('common.guides.tech.chainHint')} onPress={() => nav.openGuide(SAFETY_GUIDE_SLUG)} />
-                    <Tool icon="clipboard-outline" title={t('common.guides.tech.visitLink')} hint={t('common.guides.tech.visitHint')} onPress={() => nav.openGuide(VISIT_GUIDE_SLUG)} />
-                  </View>
-                </View>
-              </View>
-
-              <View style={styles.section}>
-                <Text variant="subheading" accessibilityRole="header">
-                  {t('common.guides.hub.topicsTitle')}
-                </Text>
-                <Text variant="caption" tone="muted">
-                  {t('common.guides.hub.topicsText')}
-                </Text>
-                <View style={styles.chips}>
-                  <Chip label={t('common.guides.hub.audienceAll')} selected={audience === null} onPress={() => setAudience(null)} />
-                  <Chip label={t('common.guides.hub.audienceOwner')} selected={audience === 'owner'} onPress={() => setAudience('owner')} />
-                  <Chip label={t('common.guides.hub.audienceTech')} selected={audience === 'technician'} onPress={() => setAudience('technician')} />
-                </View>
-                <View style={styles.chips}>
-                  <Chip label={t('common.guides.hub.audienceAll')} selected={topic === null} onPress={() => setTopic(null)} />
-                  {GUIDE_TOPIC_ORDER.map((tp) => (
-                    <Chip key={tp} label={t(`common.guides.topics.${tp}`)} selected={topic === tp} onPress={() => setTopic(topic === tp ? null : tp)} />
-                  ))}
-                </View>
-                {groups.length ? (
-                  groups.map(({ topic: tp, guides }) => (
-                    <View key={tp} style={styles.gap8}>
-                      <View style={styles.zoneHead}>
-                        <Text variant="label" tone="muted" style={styles.flex}>
-                          {t(`common.guides.topics.${tp}`)}
-                        </Text>
-                        <Text variant="small" tone="muted" tabular>
-                          {t('common.guides.hub.count', { count: guides.length })}
-                        </Text>
-                      </View>
-                      <GuideList guides={guides} />
-                    </View>
-                  ))
-                ) : (
-                  <Text variant="caption" tone="muted">
-                    {t('common.guides.hub.noneInFilter')}
-                  </Text>
-                )}
-              </View>
-
-              <View style={styles.section}>
-                <Text variant="subheading" accessibilityRole="header">
-                  {t('common.guides.hub.pathsTitle')}
-                </Text>
-                <Text variant="caption" tone="muted">
-                  {t('common.guides.hub.pathsText')}
-                </Text>
-                {GUIDE_READING_PATHS.map((p) => {
-                  const guides = p.slugs.map((s) => guideBySlug(s)).filter((g): g is MaintenanceGuide => !!g);
-                  return (
-                    <View key={p.key} style={[{ backgroundColor: c.card, borderRadius: theme.radius.lg }, elevation(1)]}>
-                     <View style={[styles.card, { borderRadius: theme.radius.lg }]}>
-                      <View style={styles.pathHead}>
-                        <View style={[styles.pathIcon, { backgroundColor: c.actionSoft, borderRadius: theme.radius.md }]}>
-                          <Icon name={p.key === 'owner' ? 'people-outline' : 'construct-outline'} size={20} color={c.actionText} />
-                        </View>
-                        <View style={styles.flex}>
-                          <Text variant="caption" tone="muted">
-                            {t(`common.guides.paths.${p.key}.audience`)}
-                          </Text>
-                          <Text variant="bodyStrong">{t(`common.guides.paths.${p.key}.title`)}</Text>
-                        </View>
-                      </View>
-                      {guides.map((g, i) => (
-                        <GuideRow key={g.slug} guide={g} index={i} />
-                      ))}
-                     </View>
-                    </View>
-                  );
-                })}
-              </View>
-
-              <View style={styles.section}>
-                <Button
-                  label={t('common.guides.hub.model')}
-                  icon="cube-outline"
-                  variant="actionOutline"
-                  fullWidth
-                  accessibilityHint={t('common.guides.hub.modelHint')}
-                  onPress={() => void openExternal(`${config.webUrl}/guides#explore-elevator`)}
-                />
-                <Text variant="caption" tone="muted">
-                  {t('common.guides.hub.about')}
-                </Text>
-              </View>
-            </>
-          )}
         </View>
-      </ScrollView>
-    </View>
+        {searching ? <Results query={query} /> : way === 'parts' ? <LiftMap /> : way === 'faults' ? <FaultWay /> : <ToolWay />}
+      </View>
     </GuideNavContext.Provider>
   );
 }
 
-function Tool({ icon, title, hint, onPress }: { icon: IconName; title: string; hint: string; onPress: () => void }) {
+/** One line of a list: a picture or an icon, what it is, and where it leads. */
+function Row({ first, icon, thumb, title, text, warn, onPress }: { first?: boolean; icon?: IconName; thumb?: string; title: string; text?: string; warn?: boolean; onPress: () => void }) {
   const theme = useTheme();
   const c = theme.colors;
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={`${title}. ${hint}`}
-      style={({ pressed }) => [styles.tool, { backgroundColor: pressed ? c.background : 'transparent' }]}
-    >
-      <View style={[styles.pathIcon, { backgroundColor: c.actionSoft, borderRadius: theme.radius.md }]}>
-        <Icon name={icon} size={20} color={c.actionText} />
-      </View>
-      <View style={styles.flex}>
-        <Text variant="bodyStrong">{title}</Text>
-        <Text variant="caption" tone="muted">
-          {hint}
-        </Text>
-      </View>
-      <Icon name="chevron-forward" size={20} color={c.iconFaint} flipRTL />
-    </Pressable>
+    <>
+      {first ? null : <Divider />}
+      <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={text ? `${title}. ${text}` : title} style={({ pressed }) => [styles.row, { backgroundColor: pressed ? c.background : 'transparent' }]}>
+        {thumb ? (
+          <Image source={{ uri: thumb }} style={[styles.rowThumb, { backgroundColor: c.photo, borderRadius: theme.radius.sm }]} contentFit="contain" cachePolicy="disk" />
+        ) : icon ? (
+          <View style={[styles.badge, { backgroundColor: warn ? c.warningSoft : c.actionSoft, borderRadius: theme.radius.md }]}>
+            <Icon name={icon} size={20} color={warn ? c.warning : c.actionText} />
+          </View>
+        ) : null}
+        <View style={styles.flex}>
+          <Text variant="subheading">{title}</Text>
+          {text ? (
+            <Text variant="caption" tone="muted" numberOfLines={2}>
+              {text}
+            </Text>
+          ) : null}
+        </View>
+        <Icon name="chevron-forward" size={20} color={c.iconFaint} flipRTL />
+      </Pressable>
+    </>
   );
 }
 
-function GuideList({ guides, query }: { guides: MaintenanceGuide[]; query?: string }) {
-  const theme = useTheme();
+const codeLike = (q: string) => /^[A-Za-z0-9.\-\s]{1,8}$/.test(q) && /[A-Za-z0-9]/.test(q);
+
+function Results({ query }: { query: string }) {
+  const { t } = useI18n();
+  const nav = useGuideNav();
+  const term = query.trim();
+  const hits = useMemo(() => (term.length > 1 ? searchGuides(ALL_GUIDES, term) : []), [term]);
+  const code = codeLike(term);
+  if (!code && !hits.length)
+    return term.length > 1 ? (
+      <EmptyState
+        icon="search-outline"
+        title={t('common.guides.hub.noResultsTitle')}
+        message={t('common.guides.hub.noResultsText')}
+        action={nav.hireTechnician ? { label: t('common.guides.article.cta'), icon: 'construct-outline', onPress: () => nav.hireTechnician?.() } : undefined}
+      />
+    ) : null;
   return (
-    // Shadow on the outer view, clipping on the inner one (iOS drops a shadow on a clipped view).
-    <View style={[{ backgroundColor: theme.colors.card, borderRadius: theme.radius.lg }, elevation(1)]}>
-      <View style={[styles.clip, { borderRadius: theme.radius.lg }]}>
-        {guides.map((g, i) => (
-          <GuideRow key={g.slug} guide={g} first={i === 0} query={query} />
+    <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+      <Block padded={false}>
+        {code ? <Row first icon="hardware-chip-outline" title={t('common.guides.hub.codeSearch', { code: term })} onPress={() => nav.openFaults(term)} /> : null}
+        {hits.map((g, i) => (
+          <Row key={g.slug} first={i === 0 && !code} thumb={partCard(g.slug)?.thumb} icon="book-outline" title={shortName(g.slug)} text={quickOf(g.slug)?.oneLineAr} onPress={() => nav.openGuide(g.slug)} />
         ))}
+      </Block>
+    </ScrollView>
+  );
+}
+
+const LIFT = { ...ELEVATOR_MODEL };
+const PLACE_PINS: Pin[] = PLACE_CARDS.map((p, i) => ({ key: { 'machine-room': 'motor', panel: 'panel', shaft: 'weight', car: 'cabin', landing: 'door_2', pit: 'buffer_2' }[p.key], label: p.nameAr, n: i + 1 }));
+
+function LiftMap() {
+  const theme = useTheme();
+  const c = theme.colors;
+  const { t } = useI18n();
+  const nav = useGuideNav();
+  const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  const stage = useStage(LIFT, { tap, place: (k) => go(k as PlaceKey) });
+  const place = stage.view as PlaceKey | null;
+  const here = PLACE_CARDS.find((p) => p.key === place);
+  const pins = useMemo<Pin[]>(() => here?.parts.map((x, i) => ({ key: x.node, label: x.nameAr, n: i + 1 })) ?? [], [here]);
+  const hit = stage.picked ? partAt(stage.picked) : undefined;
+  const chosen = here?.parts.find((x) => x.node === stage.picked) ?? (hit ? partCard(hit.slug) : null);
+  const step = stage.run && stage.run.step >= 0 ? LIFT.motion?.steps[stage.run.step] : undefined;
+
+  // The names while the whole lift is in view, the parts' numbers once a place is.
+  const { there } = stage;
+  useEffect(() => {
+    if (!there) return;
+    stage.places(true);
+    stage.pins(pins);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the stage changes with every report of the page
+  }, [there, pins]);
+
+  function go(key: PlaceKey | null) {
+    if (key) stage.visit(key);
+    else stage.reset();
+  }
+  function tap(node: string | null) {
+    const at = node ? partAt(node) : undefined;
+    // From far away a tap goes to the place; close up it names the piece.
+    if (!place) return go(at?.place ?? (node === 'panel' || node === 'leaf' ? 'panel' : node === 'cabin' ? 'car' : null));
+    if (at) stage.show({ piece: here?.parts.find((x) => x.slug === at.slug)?.node ?? node ?? undefined });
+    else if (stage.picked) go(place);
+  }
+
+  const cell = (width - 32 - 16) / 3;
+  const shown = here ? [here] : PLACE_CARDS;
+  const hydraulic = partCard(HYDRAULIC_SLUG);
+  return (
+    <View style={styles.flex}>
+      <StageView
+        stage={stage}
+        height={Math.round(Math.min(width * 1.1, height * 0.44))}
+        aspect={LIFT_ASPECT}
+        pins={pins}
+        onPlace={{ items: PLACE_PINS, choose: (label) => go(PLACE_CARDS.find((p) => p.nameAr === label)?.key ?? null) }}
+        always
+        caption={(full) =>
+          chosen ? (
+            <View style={styles.caption}>
+              <View style={styles.flex}>
+                <Text variant="subheading">{chosen.nameAr}</Text>
+                <Text variant="caption" tone="muted" numberOfLines={full ? 4 : 1}>
+                  {chosen.ideaAr}
+                </Text>
+              </View>
+              <Button label={t('common.guides.hub.open')} size="sm" onPress={() => nav.openGuide(chosen.slug)} />
+            </View>
+          ) : step ? (
+            <View accessibilityLiveRegion="polite">
+              <Text variant="subheading">{step.titleAr}</Text>
+              <Text variant="caption" style={PROSE}>
+                {step.textAr}
+              </Text>
+            </View>
+          ) : null
+        }
+      />
+      <View style={[styles.placesBar, { backgroundColor: c.card, borderBottomColor: c.border }]}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.places}>
+          {[null, ...PLACE_CARDS.map((p) => p.key)].map((k) => {
+            const on = place === k;
+            return (
+              <Pressable
+                key={k ?? 'all'}
+                onPress={() => go(k)}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: on }}
+                style={({ pressed }) => [styles.place, { borderRadius: theme.radius.full, borderColor: on ? c.action : c.borderStrong, backgroundColor: on ? c.action : pressed ? c.muted : c.card }]}
+              >
+                <Text variant="label" style={{ color: on ? c.onAction : c.text }}>
+                  {k ? PLACE_CARDS.find((p) => p.key === k)?.nameAr : t('common.guides.hub.whole')}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
       </View>
+      <ScrollView key={place ?? 'all'} style={styles.flex} contentContainerStyle={[styles.content, { paddingBottom: 24 + insets.bottom }]}>
+        {shown.map((p) => (
+          <View key={p.key} style={styles.gap8}>
+            <Text variant="subheading" accessibilityRole="header">
+              {p.nameAr}
+              <Text variant="caption" tone="muted">{`  ${p.textAr}`}</Text>
+            </Text>
+            <View style={styles.grid}>
+              {p.parts.map((x, i) => (
+                <Part key={x.slug} card={x} width={cell} n={here ? i + 1 : undefined} on={chosen?.slug === x.slug} onPress={() => nav.openGuide(x.slug)} />
+              ))}
+            </View>
+          </View>
+        ))}
+        {!here && hydraulic ? (
+          <Block padded={false}>
+            <Row first thumb={hydraulic.thumb} title={hydraulic.nameAr} text={t('common.guides.hub.hydraulic')} onPress={() => nav.openGuide(HYDRAULIC_SLUG)} />
+          </Block>
+        ) : null}
+      </ScrollView>
     </View>
   );
 }
 
+function Part({ card, width, n, on, onPress }: { card: PartCard; width: number; n?: number; on: boolean; onPress: () => void }) {
+  const theme = useTheme();
+  const c = theme.colors;
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={card.nameAr} style={({ pressed }) => [styles.part, { width, borderRadius: theme.radius.md, borderColor: on ? c.action : c.border, backgroundColor: pressed ? c.muted : c.card }]}>
+      <Image source={{ uri: card.thumb }} style={[styles.partThumb, { height: width * 0.72, backgroundColor: c.photo }]} contentFit="contain" cachePolicy="disk" />
+      {n ? (
+        <View style={[styles.partNumber, { backgroundColor: c.ink }]}>
+          <Text variant="small" tabular style={{ color: c.onInk, fontWeight: '700' }}>
+            {String(n)}
+          </Text>
+        </View>
+      ) : null}
+      <View style={styles.partName}>
+        <Text variant="label" center numberOfLines={2}>
+          {card.nameAr}
+        </Text>
+      </View>
+    </Pressable>
+  );
+}
+
+function FaultWay() {
+  const { t } = useI18n();
+  const nav = useGuideNav();
+  const insets = useSafeAreaInsets();
+  return (
+    <ScrollView contentContainerStyle={[styles.content, { paddingBottom: 24 + insets.bottom }]}>
+      <Block padded={false}>
+        <Row first icon="call-outline" warn title={TRAPPED_NOW.titleAr} text={TRAPPED_NOW.lineAr} onPress={() => nav.openGuide(GUIDE_ENTRAPMENT_SLUG)} />
+      </Block>
+      <View style={styles.gap8}>
+        <Text variant="subheading" accessibilityRole="header">
+          {t('common.guides.hub.symptomsTitle')}
+        </Text>
+        <Text variant="caption" tone="muted">
+          {t('common.guides.hub.symptomsText')}
+        </Text>
+        <Block padded={false}>
+          {GUIDE_SYMPTOMS.map((s, i) => (
+            <Row key={s.key} first={i === 0} title={t(`common.guides.symptoms.${s.key}`)} onPress={() => (s.to === 'fault-codes' ? nav.openFaults() : nav.openGuide(s.slug))} />
+          ))}
+        </Block>
+      </View>
+    </ScrollView>
+  );
+}
+
+function ToolWay() {
+  const { t } = useI18n();
+  const nav = useGuideNav();
+  const insets = useSafeAreaInsets();
+  return (
+    <ScrollView contentContainerStyle={[styles.content, { paddingBottom: 24 + insets.bottom }]}>
+      <View style={styles.gap8}>
+        <Text variant="subheading" accessibilityRole="header">
+          {t('common.guides.hub.audienceTech')}
+        </Text>
+        <Block padded={false}>
+          <Row first icon="shield-checkmark-outline" title={t('common.guides.tech.chainLink')} text={t('common.guides.tech.chainHint')} onPress={() => nav.openGuide(SAFETY_GUIDE_SLUG)} />
+          <Row icon="clipboard-outline" title={t('common.guides.tech.visitLink')} text={t('common.guides.tech.visitHint')} onPress={() => nav.openGuide(VISIT_GUIDE_SLUG)} />
+          <Row icon="hardware-chip-outline" title={t('common.guides.faultCodes.tile')} text={t('common.guides.faultCodes.tileHint')} onPress={() => nav.openFaults()} />
+        </Block>
+      </View>
+      <View style={styles.gap8}>
+        <Text variant="subheading" accessibilityRole="header">
+          {t('common.guides.hub.audienceOwner')}
+        </Text>
+        <Block padded={false}>
+          {OWNER_SLUGS.slice(1).map((slug, i) => (
+            <Row key={slug} first={i === 0} icon="people-outline" title={shortName(slug)} text={quickOf(slug)?.oneLineAr} onPress={() => nav.openGuide(slug)} />
+          ))}
+        </Block>
+      </View>
+      <Text variant="caption" tone="muted">
+        {t('common.guides.hub.about')}
+      </Text>
+    </ScrollView>
+  );
+}
+
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  gap4: { gap: 4 },
+  flex: { flex: 1, minWidth: 0 },
   gap8: { gap: 8 },
-  content: { paddingBottom: 32 },
-  hero: { padding: 20, gap: 10 },
-  heroTitle: { fontSize: 24, lineHeight: 34 },
-  body: { padding: 16, gap: 24 },
-  section: { gap: 12 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  trapped: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 16 },
-  card: { overflow: 'hidden' },
-  clip: { overflow: 'hidden' },
-  tool: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingHorizontal: 16, paddingVertical: 12 },
-  pathHead: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 },
-  pathIcon: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-  zoneHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  top: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12, gap: 10 },
+  content: { padding: 16, gap: 24 },
+  row: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10 },
+  badge: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  rowThumb: { width: 56, height: 42 },
+  caption: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  placesBar: { borderBottomWidth: StyleSheet.hairlineWidth },
+  places: { paddingHorizontal: 16, paddingVertical: 10, gap: 8 },
+  place: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 16, borderWidth: 1.5 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  part: { borderWidth: 1, overflow: 'hidden' },
+  partThumb: { width: '100%' },
+  partNumber: { position: 'absolute', top: 6, start: 6, width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  partName: { minHeight: 44, paddingHorizontal: 6, paddingVertical: 4, justifyContent: 'center' },
 });

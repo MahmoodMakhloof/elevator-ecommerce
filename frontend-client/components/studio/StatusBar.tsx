@@ -6,6 +6,7 @@ import { useStudioText, type StudioKey } from "@/lib/cabin/studio-i18n";
 import { useCabinDesignStore } from "@/lib/store/cabinDesign.store";
 import { useStudioUiStore } from "@/lib/store/studioUi.store";
 import { cn } from "@/lib/utils";
+import { StudioPrice } from "./StudioPrice";
 import { fill } from "./tools";
 import { useEngineering } from "./useEngineering";
 
@@ -103,8 +104,8 @@ export function StatusBar({ className }: { className?: string }) {
 }
 
 /**
- * The phone layout's status line, in the editor sheet's header: size and
- * area on one small line; in Pro, the worst engineering check as a chip that
+ * The phone layout's status line, in the editor sheet's header: size,
+ * area and the price on one small line; in Pro, the worst engineering check as a chip that
  * opens the Engineering tool (what the desktop status bar's button does).
  */
 export function SheetStatus({ className }: { className?: string }) {
@@ -140,6 +141,7 @@ export function SheetStatus({ className }: { className?: string }) {
         </span>
         <span>{t("unit.m2")}</span>
       </p>
+      <StudioPrice inline />
       {pro && (
         <button
           type="button"
@@ -153,7 +155,7 @@ export function SheetStatus({ className }: { className?: string }) {
           )}
         >
           <Icon className="size-4" aria-hidden />
-          {count > 0 && (
+          {eng.worst !== "ok" && count > 0 && (
             <span
               aria-hidden
               className="absolute -end-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-current px-1 text-xs font-bold tabular-nums leading-none"

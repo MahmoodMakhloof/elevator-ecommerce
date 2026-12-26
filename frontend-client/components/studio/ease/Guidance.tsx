@@ -1,16 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { ArrowRight, Check, Lightbulb, X } from "lucide-react";
+import { ArrowRight, Lightbulb, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { useStudioText, type StudioKey } from "@/lib/cabin/studio-i18n";
 import { useCabinDesignStore } from "@/lib/store/cabinDesign.store";
 import { useStudioEaseStore } from "@/lib/store/studioEase.store";
 import { useStudioUiStore, type StudioTool } from "@/lib/store/studioUi.store";
 import { cn } from "@/lib/utils";
+import { EngineeringPill } from "../panels/EngineeringPanel";
 import { fill } from "../tools";
 import { useEngineering } from "../useEngineering";
-import { useStudioAppOrder } from "../useStudioActions";
+import { useStudioOrder } from "../useStudioActions";
 
 /** The five steps of a cabin, in order, and the tool that does each. */
 export const STEPS: Array<{ tool: StudioTool; label: StudioKey }> = [
@@ -31,73 +32,55 @@ export function useStepsDone(): Record<StudioTool, boolean> {
 }
 
 /**
- * Simple mode's always-visible "what's next": five steps with ticks and the
- * order at the end. Each step opens its tool. Compact: one row of chips.
+ * Simple mode's one bar under the panel: what the car takes, how far the design is, and the single next step
+ * (the first one not done yet, then the order). The steps themselves are the tools, ticked in the rail.
  */
-export function NextSteps({ className }: { className?: string }) {
+export function NextBar({ className }: { className?: string }) {
   const t = useStudioText();
-  const router = useRouter();
-  // Inside the Montra app the order is confirmed natively (save, then `order-request`).
-  const appOrder = useStudioAppOrder();
-  const tool = useStudioUiStore((s) => s.tool);
+  const order = useStudioOrder();
   const setTool = useStudioUiStore((s) => s.setTool);
+  const tool = useStudioUiStore((s) => s.tool);
   const done = useStepsDone();
   const { worst } = useEngineering();
   const count = STEPS.filter((s) => done[s.tool]).length;
-  const next = STEPS.find((s) => !done[s.tool]);
-  const ready = !next;
+  // The step after the open one comes first, so «next» never sends back what was just skipped.
+  const from = STEPS.findIndex((s) => s.tool === tool) + 1;
+  const next = [...STEPS.slice(from), ...STEPS.slice(0, from)].find((s) => !done[s.tool] && s.tool !== tool);
+  const blocked = worst === "error";
 
   return (
-    <nav aria-label={t("next.title")} data-studio-next className={cn("border-b border-border bg-surface/60 px-5 py-2.5 max-lg:px-4 max-lg:py-2", className)}>
-      <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
-        <span className="font-semibold text-foreground">{t("next.title")}</span>
-        <span className="text-muted-foreground" aria-live="polite">
-          {ready ? t("next.ready") : `${fill(t("next.progress"), { n: count })} · ${fill(t("next.go"), { step: t(next!.label) })}`}
-        </span>
-      </div>
-      {/* Phones: one scrolling row, so the steps never push the panel down by more than a line. */}
-      <ol className="flex flex-wrap items-center gap-1 max-lg:flex-nowrap max-lg:overflow-x-auto max-lg:[scrollbar-width:none]">
-        {STEPS.map((step, i) => {
-          const ok = done[step.tool];
-          const here = tool === step.tool;
-          return (
-            <li key={step.tool} className="shrink-0">
-              <button
-                type="button"
-                onClick={() => setTool(step.tool)}
-                aria-current={here ? "step" : undefined}
-                aria-label={`${t(step.label)} — ${t(ok ? "next.done" : "next.todo")}`}
-                className={cn(
-                  "inline-flex h-9 items-center gap-1 rounded-md border px-3 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
-                  here ? "border-primary bg-accent text-primary" : ok ? "border-success/30 bg-success-soft text-success" : "border-border bg-card text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {ok ? <Check className="size-3" strokeWidth={3} aria-hidden /> : <span className="tabular-nums">{i + 1}</span>}
-                {t(step.label)}
-              </button>
-            </li>
-          );
-        })}
-        <li className="shrink-0">
-          <button
+    <footer data-studio-next className={cn("sticky bottom-0 z-10 border-t border-border bg-card/95 px-5 pt-2.5 pb-3 backdrop-blur max-lg:px-4 max-lg:pt-2 max-lg:pb-[max(env(safe-area-inset-bottom),0.5rem)]", className)}>
+      <ol aria-hidden className="flex gap-1">
+        {STEPS.map((s) => (
+          <li key={s.tool} className={cn("h-1 flex-1 rounded-full transition-colors", done[s.tool] ? "bg-success" : s.tool === tool ? "bg-primary/60" : "bg-border")} />
+        ))}
+      </ol>
+      <p className="sr-only" aria-live="polite">
+        {next ? `${fill(t("next.progress"), { n: count })}. ${fill(t("next.go"), { step: t(next.label) })}` : t("next.ready")}
+      </p>
+      <div className="mt-2 flex items-center justify-between gap-2">
+        <EngineeringPill />
+        {next ? (
+          <Button type="button" variant="outline" size="sm" className="h-10 gap-1.5" onClick={() => setTool(next.tool)}>
+            {fill(t("next.go"), { step: t(next.label) })}
+            <ArrowRight className="size-4 rtl:rotate-180" aria-hidden />
+          </Button>
+        ) : (
+          <Button
             type="button"
-            onClick={() => {
-              if (worst === "error") return;
-              if (appOrder) appOrder();
-              else router.push("/design-cabin/review");
-            }}
-            aria-disabled={worst === "error" || undefined}
-            className={cn(
-              "inline-flex h-9 items-center gap-1 rounded-md px-3 text-xs font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
-              ready && worst !== "error" ? "bg-electric text-white" : "border border-dashed border-border-strong text-muted-foreground",
-            )}
+            variant="electric"
+            size="sm"
+            className={cn("h-10 gap-1.5", blocked && "cursor-not-allowed opacity-50")}
+            aria-disabled={blocked || undefined}
+            title={blocked ? t("order.blocked") : undefined}
+            onClick={() => !blocked && order()}
           >
             {t("next.order")}
-            <ArrowRight className="size-3 rtl:rotate-180" aria-hidden />
-          </button>
-        </li>
-      </ol>
-    </nav>
+            <ArrowRight className="size-4 rtl:rotate-180" aria-hidden />
+          </Button>
+        )}
+      </div>
+    </footer>
   );
 }
 
@@ -118,7 +101,7 @@ function hiddenTips(): string[] {
   }
 }
 
-/** A one-line contextual tip on top of a panel; dismissed for good with ×. */
+/** A one-line contextual tip under a panel's options; dismissed for good with ×. */
 export function PanelTip({ tool }: { tool: StudioTool }) {
   const t = useStudioText();
   const key = TIPS[tool];
@@ -134,7 +117,7 @@ export function PanelTip({ tool }: { tool: StudioTool }) {
     }
   };
   return (
-    <p data-studio-tip={tool} className="mb-4 flex items-start gap-2 rounded-md bg-accent/60 px-3 py-2 text-xs leading-relaxed text-foreground">
+    <p data-studio-tip={tool} className="mt-6 flex items-start gap-2 rounded-md bg-accent/60 px-3 py-2 text-xs leading-relaxed text-foreground">
       <Lightbulb className="mt-px size-3.5 shrink-0 text-primary" aria-hidden />
       <span className="flex-1">{t(key)}</span>
       <button

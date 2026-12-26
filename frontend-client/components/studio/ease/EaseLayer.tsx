@@ -62,8 +62,8 @@ export function finishIdsOf(selections: Record<string, string[]>, layout: CabinL
 
 /**
  * The studio's ease-of-use layer, mounted once by the shell: global shortcuts,
- * the command palette, shortcuts sheet and compare dialog, the first-visit
- * tour, the canvas toolbar, and the small recorders behind "recently used",
+ * the command palette, shortcuts sheet and compare dialog, the tour (on
+ * request), the canvas toolbar, and the small recorders behind "recently used",
  * the steps checklist and "compare with saved". Renders nothing in a shared
  * (read-only) view.
  */
@@ -73,7 +73,6 @@ export function EaseLayer({ onSave, readOnly = false }: { onSave: () => void; re
   const onboarded = useStudioUiStore((s) => s.onboarded);
   const startDismissed = useStudioUiStore((s) => s.startDismissed);
   const showStart = !readOnly && !pro && !onboarded && !startDismissed;
-  const tourDone = useStudioEaseStore((s) => s.tourDone);
   const tourRun = useStudioEaseStore((s) => s.tourRun);
   const [touring, setTouring] = useState(false);
   const saveRef = useRef(onSave);
@@ -81,16 +80,8 @@ export function EaseLayer({ onSave, readOnly = false }: { onSave: () => void; re
     saveRef.current = onSave;
   }, [onSave]);
 
-  // The tour: right after a first visit's start screen closes, or on request
+  // The tour runs on request only: the cabin's points and the one hint on it teach a first visit without a card over the tools
   // (adjusted during render, React's pattern for state that follows other state).
-  const [prevShowStart, setPrevShowStart] = useState(showStart);
-  if (prevShowStart !== showStart) {
-    setPrevShowStart(showStart);
-    // Only for a beginner who went through the start screen in Simple — not a
-    // `?mode=pro` / `?tool=` deep link, where the start screen never really showed.
-    const deepLink = /[?&](mode|tool)=/.test(window.location.search);
-    if (prevShowStart && !showStart && !tourDone && !pro && !deepLink) setTouring(true);
-  }
   const [seenRun, setSeenRun] = useState(tourRun);
   if (seenRun !== tourRun) {
     setSeenRun(tourRun);

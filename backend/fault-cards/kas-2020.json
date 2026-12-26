@@ -297,7 +297,8 @@
    "en": "Brake circuit error",
    "segments": "CFG",
    "guides": [
-    "فرامل-المصعد"
+    "فرامل-المصعد",
+    "البريدج"
    ],
    "categories": [
     "safety-components"
@@ -342,7 +343,8 @@
    "en": "Extension card error",
    "segments": "ACEG",
    "guides": [
-    "كارتة-التشغيل"
+    "كارتة-التشغيل",
+    "دوائر-الجهد"
    ],
    "categories": [
     "control-cards"

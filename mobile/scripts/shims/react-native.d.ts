@@ -66,6 +66,10 @@ declare module 'react-native' {
       listener: (e: { endCoordinates: { height: number; screenY: number; screenX: number; width: number } }) => void,
     ) => { remove: () => void };
   };
+  export interface LayoutChangeEvent {
+    nativeEvent: { layout: { x: number; y: number; width: number; height: number } };
+  }
+  export const TurboModuleRegistry: { get: (name: string) => unknown };
   export const BackHandler: {
     addEventListener: (type: 'hardwareBackPress', handler: () => boolean | null | undefined) => { remove: () => void };
     exitApp: () => void;

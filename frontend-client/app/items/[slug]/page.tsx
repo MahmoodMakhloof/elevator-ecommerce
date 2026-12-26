@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import type { Item } from "@/lib/types";
 import { fetchCatalogPage, fetchItem, fetchItemBySlug, fetchOrderGovernorateCount } from "@/lib/catalog/server";
+import { PartGuideCard } from "@/components/guides/PartGuideCard";
 import { ItemDetailClient } from "@/components/product/ItemDetailClient";
 import { ProductJsonLd } from "@/components/product/ProductJsonLd";
 import { UsedAlternatives } from "@/components/used/StoreLink";
@@ -116,6 +117,7 @@ export default async function ItemDetailsPage({
           <>
             {/* Store <-> used link: «بدائل مستعملة», shown only while the product is unavailable. */}
             {item.stockAvailability?.isAvailable === false ? <UsedAlternatives itemId={item.id} /> : null}
+            <PartGuideCard name={item.nameAr || item.name} shelf={item.category?.slug} />
             {/* No «قارن بأسعار تجار آخرين» (v11 decision 1): a priced item has one path, buy from Montra. */}
           </>
         }

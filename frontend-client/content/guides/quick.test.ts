@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { ALL_GUIDES } from './index'
 import { GUIDE_QUICK, GUIDE_SYNONYM_GROUPS } from './quick'
 import { GUIDE_TOPICS } from './types'
-import { filterGuides, highlightParts, matchReason, searchGuides } from './hub'
+import { OWNER_SLUGS, searchGuides } from './hub'
 
 describe('«الدليل السريع»', () => {
   it('every guide has a quick layer and every quick entry is a real guide', () => {
@@ -37,11 +37,8 @@ describe('«الدليل السريع»', () => {
     }
   })
 
-  it('technician-only guides are not presented to owners', () => {
-    const owner = filterGuides(ALL_GUIDES, { audience: 'owner' }).map((g) => g.slug)
-    expect(owner).toContain('المصعد-لا-يتحرك')
-    expect(owner).not.toContain('الانفرتر')
-    expect(filterGuides(ALL_GUIDES, { topic: 'doors' }).every((g) => GUIDE_QUICK[g.slug].topic === 'doors')).toBe(true)
+  it('what is offered to an owner is never work for a technician only', () => {
+    for (const slug of OWNER_SLUGS) expect(`${slug}: ${GUIDE_QUICK[slug]?.audience}`).not.toBe(`${slug}: technician`)
   })
 })
 
@@ -58,15 +55,8 @@ describe('guide search', () => {
     expect(searchGuides(ALL_GUIDES, 'اوفرلود').map((g) => g.slug)).toContain('الأوفرلود')
     expect(searchGuides(ALL_GUIDES, 'كارته').map((g) => g.slug)).toContain('كارتة-التشغيل')
   })
-  it('returns nothing for an empty query and explains a match', () => {
+  it('returns nothing for an empty query', () => {
     expect(searchGuides(ALL_GUIDES, '   ')).toEqual([])
-    const g = ALL_GUIDES.find((x) => x.slug === 'المصعد-يقف-بين-الأدوار')!
-    expect(matchReason(g, 'محبوس')).toBeTruthy()
-  })
-  it('highlights matching words only', () => {
-    const parts = highlightParts('الباب بيرجع يفتح قبل الغلق', 'يفتح')
-    expect(parts.filter((p) => p.hit).map((p) => p.text)).toEqual(['يفتح'])
-    expect(highlightParts('نص', '').every((p) => !p.hit)).toBe(true)
   })
   it('synonym groups have no empty members', () => {
     for (const grp of GUIDE_SYNONYM_GROUPS) for (const m of grp) expect(m.trim().length).toBeGreaterThan(0)

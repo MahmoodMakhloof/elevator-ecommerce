@@ -22,6 +22,12 @@ import { governor } from './governor.data'
 import { cam } from './cam.data'
 import { doorLock } from './door-lock.data'
 import { doors } from './doors.data'
+import { ropes } from './ropes.data'
+import { rails } from './rails.data'
+import { counterweight } from './counterweight.data'
+import { safetyGear } from './safety-gear.data'
+import { pit } from './pit.data'
+import { hydraulic } from './hydraulic.data'
 // Foundational / appendices
 import { voltageCircuits } from './voltage-circuits.data'
 import { userGuidelines } from './user-guidelines.data'
@@ -39,7 +45,7 @@ export const ALL_GUIDES: MaintenanceGuide[] = [
   overload, contactor, controlCard, bridge, transformer, breaker,
   phaseSequence, relay, inverter, motor, callBox, sensors, safetyChain,
   // mechanical
-  brake, gearbox, governor, cam, doorLock, doors,
+  brake, gearbox, ropes, governor, safetyGear, cam, doorLock, doors, rails, counterweight, pit, hydraulic,
   // foundational
   voltageCircuits, userGuidelines, maintenanceRequirements, visitChecklist,
   // symptom

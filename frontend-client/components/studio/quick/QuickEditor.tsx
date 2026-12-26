@@ -87,7 +87,7 @@ function Finishes({ options, value, onChoose, label }: { options: CabinOption[];
       role="radiogroup"
       aria-label={label}
       onKeyDown={(e) => rovingRadioKeyDown(e, options.length, current, (i) => onChoose(options[i].id))}
-      className="flex gap-2 overflow-x-auto overscroll-x-contain px-4 py-1 [scrollbar-width:none] lg:grid lg:max-h-[176px] lg:grid-cols-4 lg:overflow-y-auto lg:overscroll-contain lg:px-3 lg:[scrollbar-width:thin]"
+      className="flex gap-2 overflow-x-auto overscroll-x-contain px-4 py-1 [scrollbar-width:none] lg:grid lg:max-h-[196px] lg:grid-cols-4 lg:overflow-y-auto lg:overscroll-contain lg:px-3 lg:[scrollbar-width:thin]"
     >
       {options.map((o, i) => {
         const on = o.id === value;
@@ -101,7 +101,7 @@ function Finishes({ options, value, onChoose, label }: { options: CabinOption[];
             title={nameOf(o)}
             tabIndex={rovingTabIndex(i, current)}
             onClick={() => onChoose(o.id)}
-            className="group w-[68px] shrink-0 rounded-md text-start outline-none lg:w-auto"
+            className="group w-19 shrink-0 rounded-md text-start outline-none lg:w-auto"
           >
             <SwatchFace
               option={o}
@@ -116,7 +116,7 @@ function Finishes({ options, value, onChoose, label }: { options: CabinOption[];
                 </span>
               )}
             </SwatchFace>
-            <span className={cn("mt-1 block truncate text-xs leading-4", on ? "font-semibold text-foreground" : "text-muted-foreground")}>{nameOf(o)}</span>
+            <span className={cn("mt-1 line-clamp-2 h-8 text-xs leading-4", on ? "font-semibold text-foreground" : "text-muted-foreground")}>{nameOf(o)}</span>
           </button>
         );
       })}

@@ -691,7 +691,8 @@
    "ar": "جهاز إعادة فتح الباب بقي يعمل أطول من المسموح",
    "en": "A door re-opening device stayed active too long",
    "guides": [
-    "أبواب-المصعد-لا-تغلق"
+    "أبواب-المصعد-لا-تغلق",
+    "أبواب-المصعد"
    ],
    "categories": [
     "photocells-and-light-curtains",
@@ -761,7 +762,7 @@
    "ar": "حرارة زيت المصعد الهيدروليك مرتفعة",
    "en": "Hydraulic oil temperature",
    "guides": [
-    "محرك-المصعد"
+    "المصعد-الهيدروليك"
    ],
    "categories": [
     "hydraulic-units",
@@ -927,8 +928,9 @@
    "ar": "تجاوز نهاية المشوار",
    "en": "System overrun",
    "guides": [
+    "حساسات-المصعد",
     "دائرة-الأمان",
-    "حساسات-المصعد"
+    "فرامل-المصعد"
    ],
    "categories": [
     "limit-switches",
@@ -953,7 +955,8 @@
    "ar": "إعادة ضبط المستوى أخذت وقتًا أطول من المسموح",
    "en": "Re-levelling timeout",
    "guides": [
-    "حساسات-المصعد"
+    "حساسات-المصعد",
+    "المصعد-الهيدروليك"
    ],
    "categories": [
     "magnetic-switches",
@@ -1026,7 +1029,8 @@
    "ar": "حركة غير مقصودة للكابينة",
    "en": "Uncontrolled movement of the car",
    "guides": [
-    "فرامل-المصعد"
+    "فرامل-المصعد",
+    "المصعد-الهيدروليك"
    ],
    "categories": [
     "safety-components"
@@ -1048,7 +1052,8 @@
    "ar": "خطأ في مراقبة الفرامل أو صمام النزول رقم 1",
    "en": "Brake switch or second descent valve check 1 failed",
    "guides": [
-    "فرامل-المصعد"
+    "فرامل-المصعد",
+    "المصعد-الهيدروليك"
    ],
    "categories": [
     "safety-components"
@@ -1072,7 +1077,8 @@
    "ar": "خطأ في مراقبة الفرامل أو صمام النزول رقم 2",
    "en": "Brake switch or second descent valve check 2 failed",
    "guides": [
-    "فرامل-المصعد"
+    "فرامل-المصعد",
+    "المصعد-الهيدروليك"
    ],
    "categories": [
     "safety-components"
@@ -1096,6 +1102,7 @@
    "ar": "دخول البئر أو خروج من وضع الصيانة في مصعد بمساحة علوية أو سفلية مخفضة",
    "en": "Shaft access (lifts with reduced headroom or pit)",
    "guides": [
+    "حفرة-المصعد",
     "فحوص-زيارة-الصيانة"
    ],
    "categories": [],
@@ -1115,7 +1122,8 @@
    "ar": "فشل اختبار الحماية من الحركة غير المقصودة",
    "en": "Unintended-movement protection check failed",
    "guides": [
-    "فرامل-المصعد"
+    "فرامل-المصعد",
+    "المصعد-الهيدروليك"
    ],
    "categories": [
     "safety-components"

@@ -74,6 +74,6 @@ export const counterweightParts: CategoryContent = {
       a: "في أغلب الأنظمة لا، لأن المكبس يرفع الكابينة مباشرة. لذلك يستهلك طاقة أكبر في الصعود.",
     },
   ],
-  relatedGuides: ["محرك-المصعد", "المصعد-يهتز", "الأوفرلود"],
+  relatedGuides: ["ثقل-الموازنة", "حبال-المصعد", "المصعد-يهتز"],
   relatedCategories: ["guide-rails", "rope-attachments", "steel-wire-ropes", "rails-and-frame"],
 };

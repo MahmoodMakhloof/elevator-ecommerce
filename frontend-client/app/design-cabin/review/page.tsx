@@ -8,20 +8,25 @@ import { toast } from "sonner";
 import { AlertOctagon, AlertTriangle, ArrowLeft, Loader2, CheckCircle2, Clock, DraftingCompass, Factory } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { useI18n } from "@/lib/i18n";
 import { apiClient } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { QUOTE_THROTTLED, useCabinDesignStore } from "@/lib/store/cabinDesign.store";
-import { isStaleDesignError } from "@/lib/cabin/saved-designs";
+import { appearanceOf } from "@/lib/cabin/appearance";
+import { readLook } from "@/lib/cabin/design-look";
+import { designHash, isStaleDesignError } from "@/lib/cabin/saved-designs";
+import { groupForSlot } from "@/lib/cabin/slots";
 import { CabinDesignSummary, type CabinSummaryData } from "@/components/cabin/CabinDesignSummary";
+import { CabinIllustration } from "@/components/cabin/CabinIllustration";
 import { ELEVATOR_TYPES } from "@/components/studio/tools";
 import { useEngineering } from "@/components/studio/useEngineering";
 import { useStoresHydrated } from "@/components/studio/useStoresHydrated";
 import { useStudioText } from "@/lib/cabin/studio-i18n";
 import { cabinCarriesDoorLeaves } from "@/lib/cabin/geometry";
-import type { DoorOpening } from "@/lib/cabin/types";
+import type { CabinRenderSlot, DoorOpening } from "@/lib/cabin/types";
 import { isInMontraApp, postToApp } from "@/lib/studio/app-bridge";
 
 /** Where "Fix in Studio" lands: Pro, with the engineering checks open. */
@@ -36,7 +41,7 @@ export default function ReviewCabinPage() {
 
 function ReviewSkeleton() {
   return (
-    <div className="container mx-auto max-w-4xl px-3 py-7 sm:px-5 lg:px-8 lg:py-14" aria-busy="true">
+    <div className="mx-auto w-full max-w-4xl px-3 py-7 sm:px-5 lg:px-8 lg:py-14" aria-busy="true">
       <Skeleton className="mb-2 h-4 w-28" />
       <Skeleton className="mb-6 h-8 w-56" />
       <Skeleton className="h-72 w-full rounded-xl" />
@@ -65,9 +70,11 @@ function ReviewCabin() {
   const validate = useCabinDesignStore((s) => s.validate);
   const reset = useCabinDesignStore((s) => s.reset);
   const designName = useCabinDesignStore((s) => s.designName);
+  const setDesignName = useCabinDesignStore((s) => s.setDesignName);
   const elevatorType = useCabinDesignStore((s) => s.elevatorType);
   const ratedLoadKg = useCabinDesignStore((s) => s.ratedLoadKg);
   const defaultOpening = useCabinDesignStore((s) => s.profile().defaults.opening);
+  const selections = useCabinDesignStore((s) => s.selections);
 
   const engineering = useEngineering();
   const errors = engineering.checks.filter((c) => c.level === "error");
@@ -99,25 +106,35 @@ function ReviewCabin() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [catalog]);
 
-  /** The design as chosen, in catalog order, with each line's charge attached. */
+  /** The design as chosen, in catalog order; with a price, each line carries its charge. */
   const summary: CabinSummaryData | null = useMemo(() => {
-    if (!quote) return null;
-    return {
-      elevatorType,
-      dimensions,
-      doors,
-      cop,
-      currency: quote.currency,
-      rows: quote.lines.map((line) => ({
-        groupCode: line.groupCode,
-        groupName: line.groupName,
-        groupNameAr: line.groupNameAr,
-        optionName: line.optionName,
-        optionNameAr: line.optionNameAr,
-        amount: line.amount,
-      })),
-    };
-  }, [quote, elevatorType, dimensions, doors, cop]);
+    if (!catalog) return null;
+    const all = new Map(catalog.groups.flatMap((g) => g.options.map((o) => [o.id, o] as const)));
+    const colorOf = (id: string) => (all.has(id) ? appearanceOf(all.get(id)!).color : undefined);
+    const rows = quote?.lines.length
+      ? quote.lines.map((line) => ({
+          groupCode: line.groupCode,
+          groupName: line.groupName,
+          groupNameAr: line.groupNameAr,
+          optionName: line.optionName,
+          optionNameAr: line.optionNameAr,
+          color: colorOf(line.optionId),
+          amount: line.amount,
+        }))
+      : catalog.groups.flatMap((g) =>
+          g.options
+            .filter((o) => selections[g.id]?.includes(o.id))
+            .map((o) => ({ groupCode: g.code, groupName: g.name, groupNameAr: g.nameAr, optionName: o.name, optionNameAr: o.nameAr, color: colorOf(o.id) })),
+        );
+    return { elevatorType, dimensions, doors, cop, currency: quote?.currency, rows };
+  }, [quote, catalog, selections, elevatorType, dimensions, doors, cop]);
+
+  /** The picture taken as the customer left the studio; else the design drawn from its finishes. */
+  const look = useMemo(() => readLook(designHash(buildInput(), "")), [buildInput]);
+  const chosen = (slot: Exclude<CabinRenderSlot, "NONE">) => {
+    const group = groupForSlot(catalog, slot);
+    return group?.options.find((o) => selections[group.id]?.includes(o.id)) ?? null;
+  };
 
   const [asking, setAsking] = useState(false);
 
@@ -187,7 +204,7 @@ function ReviewCabin() {
   };
 
   return (
-    <div className="container mx-auto max-w-4xl px-3 py-7 sm:px-5 lg:px-8 lg:py-14">
+    <div className="mx-auto w-full max-w-4xl px-3 py-7 sm:px-5 lg:px-8 lg:py-14">
       <div className="mb-6 flex items-center justify-between">
         <div>
           <p className="mb-2 text-[13px] font-medium text-text-muted">
@@ -231,44 +248,30 @@ function ReviewCabin() {
         </Card>
       )}
 
-      {quoteError && (
-        quoteErrorRaw === QUOTE_THROTTLED ? (
-          <Card className="border-destructive/30 bg-destructive-soft">
-            <CardContent className="p-4 text-sm text-destructive">{quoteError}</CardContent>
-          </Card>
-        ) : (
-          // No automatic price (no factory prices this design yet): the factories quote it instead.
-          <Card>
-            <CardContent className="flex flex-col gap-3 p-4">
-              <p className="m-0 text-[15px] font-semibold text-foreground">
-                {L("لا يوجد سعر فوري لهذا التصميم الآن", "No instant price for this design right now")}
-              </p>
-              <p className="m-0 text-sm leading-relaxed text-muted-foreground">
-                {L(
-                  "أرسله إلى مصانع الكبائن الموثّقة، وكل مصنع يرسل لك سعره وموعد التسليم، فتقارن وتختار. الطلب مجاني.",
-                  "Send it to the verified cabin factories: each sends you its price and delivery date, and you compare and choose. It is free.",
-                )}
-              </p>
-              <div className="flex flex-col gap-2 sm:flex-row">
-                <Button variant="electric" size="lg" disabled={asking || blocked} onClick={handleQuotes} className="sm:flex-1">
-                  {asking ? <Loader2 className="size-4 animate-spin" /> : <Factory className="size-4" />}
-                  {user ? L("اطلب عروض أسعار من المصانع", "Ask factories for quotes") : L("سجّل الدخول واطلب عروض الأسعار", "Log in to ask for quotes")}
-                </Button>
-                <Button asChild variant="outline" size="lg">
-                  <Link href="/studio">{L("عدّل اختياراتك", "Change your choices")}</Link>
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        )
-      )}
+      {!summary && <Skeleton className="h-72 w-full rounded-xl" />}
 
-      {!quote && !quoteError && <Skeleton className="h-72 w-full rounded-xl" />}
-
-      {summary && quote && (
+      {summary && (
         <div className="space-y-4">
           <DesignFacts
-            name={designName.trim() || t("design.untitled")}
+            picture={
+              look ? (
+                <img src={look} alt={L("صورة تصميمك", "Your design")} className="size-full object-cover" />
+              ) : (
+                <CabinIllustration
+                  widthMm={dimensions.widthMm}
+                  depthMm={dimensions.depthMm}
+                  heightMm={dimensions.heightMm}
+                  wall={chosen("WALL")}
+                  floor={chosen("FLOOR")}
+                  ceiling={chosen("CEILING")}
+                  handrail={chosen("HANDRAIL")}
+                  mirror={chosen("MIRROR")}
+                  className="size-full"
+                />
+              )
+            }
+            name={designName}
+            onName={setDesignName}
             type={elevatorType}
             loadKg={ratedLoadKg ?? engineering.recommendedLoadKg}
             autoLoad={ratedLoadKg === null}
@@ -276,6 +279,40 @@ function ReviewCabin() {
             openings={[...new Set(doors.map((d) => d.opening ?? defaultOpening))]}
             doorCount={doors.length}
           />
+
+          {quoteError && (
+            quoteErrorRaw === QUOTE_THROTTLED ? (
+              <Card className="border-destructive/30 bg-destructive-soft">
+                <CardContent className="p-4 text-sm text-destructive">{quoteError}</CardContent>
+              </Card>
+            ) : (
+              // No automatic price (no factory prices this design yet): the factories quote it instead.
+              <Card>
+                <CardContent className="flex flex-col gap-3 p-4">
+                  <p className="m-0 text-[15px] font-semibold text-foreground">
+                    {L("لا يوجد سعر فوري لهذا التصميم الآن", "No instant price for this design right now")}
+                  </p>
+                  <p className="m-0 text-sm leading-relaxed text-muted-foreground">
+                    {L(
+                      "أرسله إلى مصانع الكبائن الموثّقة، وكل مصنع يرسل لك سعره وموعد التسليم، فتقارن وتختار. الطلب مجاني.",
+                      "Send it to the verified cabin factories: each sends you its price and delivery date, and you compare and choose. It is free.",
+                    )}
+                  </p>
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <Button variant="electric" size="lg" disabled={asking || blocked} onClick={handleQuotes} className="sm:flex-1">
+                      {asking ? <Loader2 className="size-4 animate-spin" /> : <Factory className="size-4" />}
+                      {user ? L("اطلب عروض أسعار من المصانع", "Ask factories for quotes") : L("سجّل الدخول واطلب عروض الأسعار", "Log in to ask for quotes")}
+                    </Button>
+                    <Button asChild variant="outline" size="lg">
+                      <Link href="/studio">{L("عدّل اختياراتك", "Change your choices")}</Link>
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            )
+          )}
+
+          {!quote && !quoteError && <Skeleton className="h-24 w-full rounded-xl" />}
 
           {warnings.length > 0 && (
             <Card className="border-warning/30 bg-warning-soft">
@@ -301,6 +338,8 @@ function ReviewCabin() {
             </CardContent>
           </Card>
 
+          {quote && (
+            <>
           <Card>
             <CardContent className="space-y-3 p-4">
               <label className="block">
@@ -379,6 +418,8 @@ function ReviewCabin() {
               </div>
             </CardContent>
           </Card>
+            </>
+          )}
         </div>
       )}
     </div>
@@ -387,7 +428,9 @@ function ReviewCabin() {
 
 /** The design at a glance: what the customer is about to order. */
 function DesignFacts({
+  picture,
   name,
+  onName,
   type,
   loadKg,
   autoLoad,
@@ -395,7 +438,9 @@ function DesignFacts({
   openings,
   doorCount,
 }: {
+  picture: ReactNode;
   name: string;
+  onName: (name: string) => void;
   type: (typeof ELEVATOR_TYPES)[number]["id"];
   loadKg: number;
   autoLoad: boolean;
@@ -423,7 +468,7 @@ function DesignFacts({
       label: L("الحمولة المقرّرة", "Rated load"),
       value: (
         <span>
-          <span dir="ltr" className="tabular-nums">
+          <span className="tabular-nums">
             {loadKg} {t("unit.kg")}
           </span>
           {autoLoad && <span className="ms-1.5 text-xs font-normal text-muted-foreground">({t("eng.auto")})</span>}
@@ -453,18 +498,30 @@ function DesignFacts({
   ];
 
   return (
-    <Card>
-      <CardContent className="p-4">
-        <p className="text-xs font-medium text-text-muted">{L("اسم التصميم", "Design name")}</p>
-        <h2 className="mt-1 text-lg font-bold text-foreground">{name}</h2>
-        <dl className="mt-4 grid grid-cols-1 gap-x-6 gap-y-4 border-t border-border pt-4 sm:grid-cols-2 lg:grid-cols-4">
-          {facts.map((f) => (
-            <div key={f.label}>
-              <dt className="text-xs text-muted-foreground">{f.label}</dt>
-              <dd className="mt-1 text-sm font-medium text-foreground">{f.value}</dd>
-            </div>
-          ))}
-        </dl>
+    <Card className="overflow-hidden">
+      <CardContent className="grid p-0 sm:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+        <div className="aspect-[4/3] overflow-hidden bg-surface">{picture}</div>
+        <div className="p-4 sm:p-5">
+          <h2 className="sr-only">{name.trim() || t("design.untitled")}</h2>
+          <label className="block">
+            <span className="text-xs font-medium text-text-muted">{L("اسم التصميم (اختياري)", "Design name (optional)")}</span>
+            <Input
+              value={name}
+              onChange={(e) => onName(e.target.value)}
+              maxLength={120}
+              placeholder={L("مثال: كابينة عمارة النيل", "For example: Nile building cabin")}
+              className="mt-1.5"
+            />
+          </label>
+          <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-border pt-4">
+            {facts.map((f) => (
+              <div key={f.label}>
+                <dt className="text-xs text-muted-foreground">{f.label}</dt>
+                <dd className="mt-1 text-sm font-medium text-foreground">{f.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
       </CardContent>
     </Card>
   );

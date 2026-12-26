@@ -75,6 +75,6 @@ export const railsAndFrame: CategoryContent = {
       a: "يتغير مع سعر الحديد والمقاس والمنشأ والكمية. اكتب ارتفاع البئر وحمولة المصعد في طلب عرض السعر لتصلك كمية وسعر للمشروع كاملًا.",
     },
   ],
-  relatedGuides: ["المصعد-يهتز", "المصعد-يصدر-صوت-عالي", "اشتراطات-الصيانة"],
+  relatedGuides: ["دلائل-المصعد", "ثقل-الموازنة", "المصعد-يهتز", "المصعد-يصدر-صوت-عالي"],
   relatedCategories: ["guide-rails", "rail-brackets-and-fishplates", "counterweight-parts", "bolts-beams-and-fixings"],
 };

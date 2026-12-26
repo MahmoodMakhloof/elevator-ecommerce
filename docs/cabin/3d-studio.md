@@ -16,6 +16,21 @@ Performance: one renderer, scene and PMREM environment per mount; a design edit 
 - A wall's finish goes to that wall or to all of them (`setAllWallsFinish`, one undo step).
 - On phones the sheet rests on its tool chips only (`lib/studio/sheet-snap.ts`), so the cabin has the screen; asking for a panel (`panelAsks`) raises it to half.
 
+## From the first screen to the order
+
+- Simple mode asks two things (the type, a ready design), then shows the cabin. Nothing is laid over the tools: one line on
+  the cabin says to tap a part, until the first tap. The tour runs on request only (shortcuts, search, the phone's «المزيد»).
+- The tools carry their names (a rail on desktop, chips on phones) and, in Simple mode, a tick when their step is done.
+- One bar under the panel (`NextBar`, `components/studio/ease/Guidance.tsx`): how many the car takes, how far the design is,
+  and the one next step; when all five are done its button is the order.
+- Phones: undo, redo and «اطلب» are on the top row, never in a menu; the price is on the sheet's line; Simple / Pro is in «…».
+- **The price** (`StudioPrice.tsx`) is the amount, «being priced», «couldn't, retry», or, when no factory prices the design
+  automatically, «السعر من عروض المصانع». The server's own sentence for that last case is never shown.
+- **The review** (`/design-cabin/review`) shows the design with or without a price: a picture taken from the customer's own
+  3D view as they press «اطلب» (`lib/cabin/design-look.ts`, kept for the session, only for that very design; otherwise the
+  design is drawn from its finishes), its facts, every finish, then the way to order or to ask the factories.
+- Numbers with a unit follow the page's direction («1.54 م²»); only the number itself is isolated left to right.
+
 ## Material assets
 
 `frontend-client/public/materials/cabin/` contains walnut, brushed steel, Carrara marble and granite WebP textures (about 386 KB combined). Generated with the built-in imagegen tool, then resized and compressed. Representative visual samples, not supplier-certified photographs. Gold and rose-gold are tinted brushed-metal previews; reflective finishes use a studio environment, not ray-traced interior reflections. Unknown catalog options remain selectable and priced, with a neutral visual fallback.

@@ -78,6 +78,6 @@ export const governorsAndSafetyGear: CategoryContent = {
       a: "نظرة سريعة ونظافة في الزيارات الدورية، واختبار كامل على فترات تحددها تعليمات المصنّع واشتراطات الجهة المختصة.",
     },
   ],
-  relatedGuides: ["منظم-السرعة", "فرامل-المصعد", "اشتراطات-الصيانة"],
+  relatedGuides: ["منظم-السرعة", "باراشوت-المصعد", "فرامل-المصعد", "اشتراطات-الصيانة"],
   relatedCategories: ["guide-rails", "limit-switches", "steel-wire-ropes", "guide-shoes-and-liners"],
 };

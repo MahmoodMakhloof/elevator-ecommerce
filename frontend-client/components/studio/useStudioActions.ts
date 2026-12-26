@@ -42,15 +42,13 @@ export interface StudioActions {
 }
 
 /**
- * Inside the Montra app, what the studio's Order buttons run instead of
- * opening /design-cabin/review (StudioWorkspace provides it there). Null on
- * the website: the buttons keep navigating.
+ * What the studio's Order buttons run (StudioWorkspace provides it): on the website, the review page with a
+ * picture of the cabin as it stands; inside the Montra app, `orderInApp`.
  */
-export const StudioAppOrderContext = createContext<(() => void) | null>(null);
+export const StudioOrderContext = createContext<() => void>(() => {});
 
-/** The app's order action, or null on the website. */
-export function useStudioAppOrder(): (() => void) | null {
-  return useContext(StudioAppOrderContext);
+export function useStudioOrder(): () => void {
+  return useContext(StudioOrderContext);
 }
 
 /** A design's public link, and which saved design it belongs to (for Stop sharing). */

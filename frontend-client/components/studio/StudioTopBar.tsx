@@ -1,9 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import {
-  AlertTriangle,
   ArrowRight,
   Check,
   Copy,
@@ -14,7 +13,6 @@ import {
   Moon,
   Pencil,
   Redo2,
-  RotateCw,
   Save,
   Share2,
   Sun,
@@ -38,16 +36,17 @@ import { useI18n } from "@/lib/i18n";
 import { useStudioText } from "@/lib/cabin/studio-i18n";
 import { useTheme } from "@/lib/theme";
 import type { ElevatorType } from "@/lib/cabin/types";
-import { QUOTE_FAILED, QUOTE_THROTTLED, useCabinDesignStore } from "@/lib/store/cabinDesign.store";
+import { useCabinDesignStore } from "@/lib/store/cabinDesign.store";
 import { designHash } from "@/lib/cabin/saved-designs";
 import { useStudioUiStore, type StudioMode } from "@/lib/store/studioUi.store";
 import { useInMontraApp } from "@/lib/studio/app-bridge";
-import { cn, formatCurrency } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { ELEVATOR_TYPES } from "./tools";
 import { ExportMenu, ExportSubMenu, type ExportKind } from "./ExportMenu";
+import { StudioPrice } from "./StudioPrice";
 import { Tip } from "./Tip";
 import { useEngineering } from "./useEngineering";
-import { useStudioAppOrder } from "./useStudioActions";
+import { useStudioOrder } from "./useStudioActions";
 
 export interface StudioTopBarProps {
   readOnly?: boolean;
@@ -68,15 +67,6 @@ export interface StudioTopBarProps {
 
 const noop = () => {};
 
-/** A money amount: numbers always read left-to-right. */
-function Amount({ value, currency, locale }: { value: number; currency: string; locale: "ar" | "en" }) {
-  return (
-    <span dir="ltr" className="tabular-nums">
-      {formatCurrency(value, locale, currency)}
-    </span>
-  );
-}
-
 function Divider({ className }: { className?: string }) {
   return <span aria-hidden className={cn("h-6 w-px shrink-0 bg-border", className)} />;
 }
@@ -94,7 +84,6 @@ export function StudioTopBar({
   const t = useStudioText();
   const { locale, setLocale } = useI18n();
   const { isDark, toggle: toggleTheme } = useTheme();
-  const router = useRouter();
   const toggleLocale = () => setLocale(locale === "ar" ? "en" : "ar");
 
   const elevatorType = useCabinDesignStore((s) => s.elevatorType);
@@ -109,19 +98,6 @@ export function StudioTopBar({
   const saved = useCabinDesignStore(
     (s) => s.savedHash !== null && s.savedHash === designHash(s.buildInput(), s.designName),
   );
-  const quote = useCabinDesignStore((s) => s.quote);
-  const quoteLoading = useCabinDesignStore((s) => s.quoteLoading);
-  const quoteErrorRaw = useCabinDesignStore((s) => s.quoteError);
-  // A rate-limited quote shows localized "retrying shortly" text, never the raw 429 message.
-  const quoteError =
-    quoteErrorRaw === QUOTE_THROTTLED
-      ? t("price.throttled")
-      : quoteErrorRaw === QUOTE_FAILED
-        ? t("price.failed")
-        : quoteErrorRaw;
-  // No usable answer (offline, stalled, 5xx, timed out): the customer can ask again.
-  const quoteRetry = quoteErrorRaw === QUOTE_FAILED;
-  const refreshQuote = useCabinDesignStore((s) => s.refreshQuote);
 
   const mode = useStudioUiStore((s) => s.mode);
   const setMode = useStudioUiStore((s) => s.setMode);
@@ -130,13 +106,15 @@ export function StudioTopBar({
   const { worst } = useEngineering();
   const blocked = worst === "error";
 
-  // Inside the Montra app the order is confirmed natively (save, then `order-request`).
-  const appOrder = useStudioAppOrder();
+  const order = useStudioOrder();
   const inApp = useInMontraApp();
   const goOrder = () => {
-    if (blocked) return;
-    if (appOrder) appOrder();
-    else router.push("/design-cabin/review");
+    if (blocked) {
+      // Touch has no tooltip: say why.
+      toast(t("order.blocked"), { position: "bottom-center" });
+      return;
+    }
+    order();
   };
   // The shell mounts client-side only (see StudioShell), so reading the platform here is hydration-safe.
   const mod = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
@@ -184,8 +162,6 @@ export function StudioTopBar({
             onClick={() => setMode(m)}
             className={cn(
               "h-8 rounded-[calc(var(--radius)-2px)] px-3 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              // Phones: the touch area reaches 44px tall.
-              "max-lg:relative max-lg:after:absolute max-lg:after:-inset-y-1.5 max-lg:after:inset-x-0",
               on ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
             )}
           >
@@ -199,12 +175,12 @@ export function StudioTopBar({
   const history = (
     <div className="flex items-center gap-0.5">
       <Tip label={`${t("action.undo")} · ${mod} Z`}>
-        <Button variant="ghost" size="icon" className="size-9" aria-label={t("action.undo")} disabled={!canUndo} onClick={undo}>
+        <Button variant="ghost" size="icon" className="size-9 max-lg:size-11" aria-label={t("action.undo")} disabled={!canUndo} onClick={undo}>
           <Undo2 className="rtl:-scale-x-100" />
         </Button>
       </Tip>
       <Tip label={`${t("action.redo")} · ${mod} ⇧ Z`}>
-        <Button variant="ghost" size="icon" className="size-9" aria-label={t("action.redo")} disabled={!canRedo} onClick={redo}>
+        <Button variant="ghost" size="icon" className="size-9 max-lg:size-11" aria-label={t("action.redo")} disabled={!canRedo} onClick={redo}>
           <Redo2 className="rtl:-scale-x-100" />
         </Button>
       </Tip>
@@ -229,64 +205,6 @@ export function StudioTopBar({
         {designName || t("design.untitled")}
       </span>
     );
-
-  // Phones keep the row for what is there: no amount and nothing in flight → no chip (no «⚠ —» placeholder).
-  // A price that could not be fetched is something to say (with Retry), so it stays.
-  const priceEmpty = !quote && !quoteLoading && !quoteRetry;
-  const price = (
-    <div
-      className={cn(
-        "flex h-9 shrink-0 items-center gap-2 rounded-full border border-border bg-surface ps-3 pe-3.5",
-        priceEmpty && "max-lg:hidden",
-      )}
-      aria-live="polite"
-    >
-      <span className="text-xs font-medium text-muted-foreground max-sm:sr-only">{t("price.label")}</span>
-      {quoteError && !quoteLoading && quoteRetry ? (
-        // Nothing came back: say so in words and offer Retry (never an endless spinner).
-        // Compact in the bar (⚠ + Retry); the sentence is spoken, shown on wide screens and in the tooltip.
-        <span className="flex items-center gap-1" data-testid="studio-price-failed">
-          <Tip label={quoteError} align="end">
-            <span tabIndex={0} className="flex items-center gap-1 outline-none">
-              <AlertTriangle className="size-4 shrink-0 text-warning" aria-hidden />
-              <span className="whitespace-nowrap text-sm font-medium text-foreground max-2xl:sr-only">{quoteError}</span>
-            </span>
-          </Tip>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="-me-2 h-8 gap-1 px-2 text-sm font-semibold text-electric"
-            onClick={() => void refreshQuote()}
-          >
-            <RotateCw className="size-3.5" aria-hidden />
-            {t("price.retry")}
-          </Button>
-        </span>
-      ) : quoteError && !quoteLoading ? (
-        // The server's message names what to change; the generic text is the fallback.
-        <Tip label={quoteError || t("price.error")} align="end">
-          <span tabIndex={0} className="flex items-center gap-1.5 text-sm font-semibold text-warning outline-none">
-            <AlertTriangle className="size-4" aria-hidden />
-            <span className="sr-only">{quoteError || t("price.error")}</span>
-            {quote ? <Amount value={quote.total} currency={quote.currency} locale={locale} /> : "—"}
-          </span>
-        </Tip>
-      ) : quote ? (
-        <span className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
-          {quoteLoading && <Loader2 className="size-3.5 animate-spin text-muted-foreground" aria-label={t("price.loading")} />}
-          <Amount value={quote.total} currency={quote.currency} locale={locale} />
-        </span>
-      ) : quoteLoading ? (
-        <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
-          <Loader2 className="size-3.5 animate-spin" aria-hidden />
-          {t("price.pending")}
-        </span>
-      ) : (
-        // No quote and nothing in flight (catalog failed, design not quotable yet).
-        <span className="text-sm font-semibold text-muted-foreground">—</span>
-      )}
-    </div>
-  );
 
   // The site's own preferences: same locale and theme stores as the header.
   const themeLabel = t(isDark ? "pref.light" : "pref.dark");
@@ -328,14 +246,14 @@ export function StudioTopBar({
       // reason in the tooltip is reachable by keyboard.
       aria-disabled={blocked || undefined}
       aria-describedby={blocked ? "studio-order-reason" : undefined}
-      className={cn(blocked && "cursor-not-allowed opacity-50 shadow-none hover:bg-electric active:translate-y-0")}
+      className={cn("max-lg:relative max-lg:px-4 max-lg:after:absolute max-lg:after:-inset-y-1.5 max-lg:after:inset-x-0", blocked && "cursor-not-allowed opacity-50 shadow-none hover:bg-electric active:translate-y-0")}
       onClick={goOrder}
     >
       {t("action.order")}
-      <ArrowRight className="rtl:rotate-180" />
+      <ArrowRight className="rtl:rotate-180 max-lg:hidden" />
     </Button>
   );
-  const order = blocked ? (
+  const orderAction = blocked ? (
     <Tip label={t("order.blocked")} align="end" id="studio-order-reason">
       {orderButton}
     </Tip>
@@ -397,16 +315,17 @@ export function StudioTopBar({
       <Divider className="max-lg:hidden" />
       {/* Phones: the type moves into the «…» menu (a shared view shows none). */}
       <div className="max-lg:hidden">{typeSelect}</div>
-      {!readOnly && modeSwitch}
+      {!readOnly && <div className="max-lg:hidden">{modeSwitch}</div>}
 
       {!readOnly && (
         <>
           <Divider className="max-lg:hidden" />
-          <div className="hidden lg:block">{history}</div>
+          {history}
         </>
       )}
 
-      <div className="hidden min-w-0 flex-1 items-center lg:flex">{name}</div>
+      {/* Simple mode: a name nobody gave is not worth the room (it is typed in Pro, or when saving). */}
+      <div className="hidden min-w-0 flex-1 items-center lg:flex">{(pro || readOnly || designName.trim()) && name}</div>
       <div className="flex-1 lg:hidden" />
 
       {!readOnly && (
@@ -435,9 +354,13 @@ export function StudioTopBar({
         </div>
       )}
       {prefs}
-      {/* A shared design is shown without a price: the payload has none. */}
-      {!readOnly && price}
-      {!readOnly && <div className="hidden lg:block">{order}</div>}
+      {/* A shared design is shown without a price: the payload has none. Phones: it is in the sheet's status line. */}
+      {!readOnly && (
+        <div className="max-lg:hidden">
+          <StudioPrice />
+        </div>
+      )}
+      {!readOnly && orderAction}
       {readOnly && (
         <Button variant="electric" size="sm" onClick={onOpenCopy}>
           <Copy className="max-sm:hidden" />
@@ -458,21 +381,6 @@ export function StudioTopBar({
             // Touch rows (44px) and a scroll when the phone is short.
             className="max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-56 overflow-y-auto [&_[role^=menuitem]]:min-h-11"
           >
-            <DropdownMenuItem disabled={blocked} onSelect={goOrder} className="font-semibold text-electric">
-              <ArrowRight className="me-2 size-4 rtl:rotate-180" />
-              {t("action.order")}
-            </DropdownMenuItem>
-            {blocked && <p className="px-3 pb-2 text-xs text-muted-foreground">{t("order.blocked")}</p>}
-            <DropdownMenuSeparator />
-            <DropdownMenuItem disabled={!canUndo} onSelect={undo}>
-              <Undo2 className="me-2 size-4 rtl:-scale-x-100" />
-              {t("action.undo")}
-            </DropdownMenuItem>
-            <DropdownMenuItem disabled={!canRedo} onSelect={redo}>
-              <Redo2 className="me-2 size-4 rtl:-scale-x-100" />
-              {t("action.redo")}
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={onSave} disabled={saving}>
               {saved ? <Check className="me-2 size-4 text-success" /> : <Save className="me-2 size-4" />}
               {t(saving ? "action.saving" : saved ? "action.saved" : "action.save")}
@@ -488,6 +396,15 @@ export function StudioTopBar({
                 {t("action.myDesigns")}
               </Link>
             </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel className="text-xs font-semibold text-muted-foreground">{t("studio.mode")}</DropdownMenuLabel>
+            <DropdownMenuRadioGroup value={mode} onValueChange={(v) => setMode(v as StudioMode)}>
+              {modes.map((m) => (
+                <DropdownMenuRadioItem key={m} value={m}>
+                  {t(m === "simple" ? "mode.simple" : "mode.pro")}
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
             <DropdownMenuSeparator />
             <DropdownMenuLabel className="text-xs font-semibold text-muted-foreground">{t("studio.type")}</DropdownMenuLabel>
             <DropdownMenuRadioGroup value={elevatorType} onValueChange={(v) => setElevatorType(v as ElevatorType)}>

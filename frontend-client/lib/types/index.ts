@@ -102,6 +102,8 @@ export interface Item {
     id: string;
     name: string;
     nameAr?: string;
+    /** The shelf it stands on (its page's address). */
+    slug?: string;
   };
   brand?: string;
   /** The manufacturer's brand page, when the product is linked to one. */

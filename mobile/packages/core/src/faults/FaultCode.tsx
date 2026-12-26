@@ -3,11 +3,14 @@
  * card's display, what it means, the guides and parts it points to, its source, and the codes around it.
  * The customer app adds «اطلب القطعة» and «اطلب فنيًا»; a trader's app only reads.
  */
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Linking, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getFaultCode, type FaultCodeDetail } from '../api/faultCodes';
 import { config } from '../config';
+import { spotOn } from '../guides/content/places';
+import { partCard } from '../guides/guideNames';
 import { useApi } from '../hooks/useApi';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
@@ -20,6 +23,7 @@ import { DetailSkeleton } from '../ui/Skeleton';
 import { Text } from '../ui/Text';
 import { useTheme } from '../ui/theme';
 import { useFaultText, type FaultRef } from './FaultLibrary';
+import { CodePlace } from './CodePlace';
 import { SegmentDisplay, SegmentTile } from './SegmentDisplay';
 import { topicLabel, type FaultShape } from './reader';
 
@@ -32,7 +36,7 @@ export interface FaultPart {
 export interface FaultCodeScreenProps extends FaultRef {
   /** Another code of the same card. */
   onOpen: (codeSlug: string) => void;
-  onOpenGuide: (slug: string) => void;
+  onOpenGuide: (slug: string, tab?: string) => void;
   /** Buttons under the meaning; `first` is the part to ask for, when the code names one. */
   actions?: (code: FaultCodeDetail, board: string, first: FaultPart | null) => ReactNode;
   /** Makes the related parts tappable. */
@@ -47,6 +51,7 @@ export function FaultCodeScreen({ brand, model, code, onOpen, onOpenGuide, actio
   const en = lang === 'en';
   const res = useApi((signal) => getFaultCode(brand, model, code, signal), [brand, model, code]);
   const d = res.data;
+  const [all, setAll] = useState(false);
 
   if (res.loading) return <DetailSkeleton />;
   if (res.error && !d) return <ErrorState error={res.error} onRetry={res.retry} />;
@@ -68,6 +73,9 @@ export function FaultCodeScreen({ brand, model, code, onOpen, onOpenGuide, actio
   const drawn = row.some((x) => x.segments);
   const seen = drawn && (!!d.segments || !!note(d));
   const path = steps.length ? null : guides.find((g) => g.checksAr?.length);
+  // The place card already leads to the first guide that is a part of the lift.
+  const placed = guides.find((g) => spotOn(g.slug));
+  const more = guides.filter((g) => g !== placed);
   const share = () => {
     const url = `${config.webUrl}/fault-codes/${[d.brand.slug, d.model.slug, d.codeSlug].map(encodeURIComponent).join('/')}`;
     void Share.share({ message: `${t('common.faults.codeOn', { code: d.code, board })}: ${meaning(d)}\n${url}` }).catch(() => undefined);
@@ -115,6 +123,8 @@ export function FaultCodeScreen({ brand, model, code, onOpen, onOpenGuide, actio
           </View>
         </Card>
 
+        {placed ? <CodePlace slug={placed.slug} onOpen={() => onOpenGuide(placed.slug, 'faults')} /> : null}
+
         {causes.length ? (
           <Section title={t('common.faults.causes')}>
             {causes.map((x) => (
@@ -161,30 +171,37 @@ export function FaultCodeScreen({ brand, model, code, onOpen, onOpenGuide, actio
           </Section>
         ) : null}
 
-        {guides.length ? (
+        {more.length ? (
           <Section title={t('common.faults.guides')}>
             {steps.length || path ? null : warn}
             <Card padded={false}>
-              {guides.map((g, i) => (
-                <View key={g.slug}>
-                  {i > 0 ? <Divider inset={48} /> : null}
-                  <Pressable
-                    onPress={() => onOpenGuide(g.slug)}
-                    accessibilityRole="button"
-                    accessibilityLabel={g.titleAr}
-                    style={({ pressed }) => [styles.guide, pressed && { backgroundColor: c.muted }]}
-                  >
-                    <Icon name="book-outline" size={20} color={c.actionText} />
-                    <View style={styles.flex}>
-                      <Text variant="bodyStrong">{g.titleAr}</Text>
-                      <Text variant="caption" tone="muted" numberOfLines={2}>
-                        {g.summaryAr}
-                      </Text>
-                    </View>
-                    <Icon name="chevron-forward" size={18} color={c.textMuted} flipRTL />
-                  </Pressable>
-                </View>
-              ))}
+              {more.map((g, i) => {
+                const part = partCard(g.slug);
+                return (
+                  <View key={g.slug}>
+                    {i > 0 ? <Divider inset={16} /> : null}
+                    <Pressable
+                      onPress={() => onOpenGuide(g.slug)}
+                      accessibilityRole="button"
+                      accessibilityLabel={g.titleAr}
+                      style={({ pressed }) => [styles.guide, pressed && { backgroundColor: c.muted }]}
+                    >
+                      {part ? (
+                        <Image source={{ uri: part.thumb }} style={[styles.thumb, { backgroundColor: c.photo, borderRadius: theme.radius.sm }]} contentFit="contain" cachePolicy="disk" />
+                      ) : (
+                        <Icon name="book-outline" size={20} color={c.actionText} />
+                      )}
+                      <View style={styles.flex}>
+                        <Text variant="bodyStrong">{g.titleAr}</Text>
+                        <Text variant="caption" tone="muted" numberOfLines={2}>
+                          {g.summaryAr}
+                        </Text>
+                      </View>
+                      <Icon name="chevron-forward" size={18} color={c.textMuted} flipRTL />
+                    </Pressable>
+                  </View>
+                );
+              })}
             </Card>
           </Section>
         ) : null}
@@ -220,9 +237,10 @@ export function FaultCodeScreen({ brand, model, code, onOpen, onOpenGuide, actio
               {prev ? <Button label={`${t('common.faults.prev')} ${prev.code}`} variant="outline" onPress={() => onOpen(prev.codeSlug)} style={styles.flex} /> : null}
               {next ? <Button label={`${t('common.faults.next')} ${next.code}`} variant="outline" onPress={() => onOpen(next.codeSlug)} style={styles.flex} /> : null}
             </View>
-            <View style={styles.wrap}>
+            <Button label={t('common.faults.allCodes', { count: row.length })} icon={all ? 'chevron-up' : 'chevron-down'} variant="ghost" onPress={() => setAll(!all)} />
+            <View style={[styles.wrap, all ? null : styles.away]}>
               {row
-                .filter((x) => x.codeSlug !== d.codeSlug)
+                .filter((x) => all && x.codeSlug !== d.codeSlug)
                 .map((x) => (
                   <Pressable
                     key={x.codeSlug}
@@ -263,11 +281,13 @@ const styles = StyleSheet.create({
   number: { fontSize: 44 },
   body: { padding: 16, gap: 24 },
   card: { gap: 4 },
-  actions: { marginTop: 16, gap: 8 },
+  actions: { marginTop: 16, gap: 4 },
   section: { gap: 12 },
   line: { flexDirection: 'row', gap: 8, alignItems: 'flex-start' },
   warn: { flexDirection: 'row', gap: 8, padding: 12, alignItems: 'flex-start' },
   guide: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, minHeight: 64 },
+  thumb: { width: 64, height: 48 },
+  away: { display: 'none' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   pair: { flexDirection: 'row', gap: 8 },
   source: { padding: 12, gap: 8 },

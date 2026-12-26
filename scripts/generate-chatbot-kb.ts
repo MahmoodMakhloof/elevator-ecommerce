@@ -36,9 +36,10 @@ const lookup = ALL_GUIDES.map((g) => ({
   partKeywords: g.relatedPartKeywords ?? [],
 }))
 
-// Condensed prompt block: one line per guide mapping symptoms → component + link.
+// Condensed prompt block: one line per guide mapping symptoms → component + link. The name is the slug's own words, not the
+// title: every character here is paid for in each conversation (backend/src/chat/prompt-budget.spec.ts).
 const kbLines = lookup
-  .map((g) => `- ${g.titleAr}: ${g.symptoms.length ? `الأعراض — ${g.symptoms.join(' / ')}. ` : ''}${g.partCategories.length ? `الفئات: ${g.partCategories.join('، ')}. ` : ''}الدليل: ${g.url}`)
+  .map((g) => `- ${g.slug.replace(/-/g, ' ')}: ${g.symptoms.length ? `الأعراض — ${g.symptoms.join(' / ')}. ` : ''}${g.partCategories.length ? `الفئات: ${g.partCategories.join('، ')}. ` : ''}${g.url}`)
   .join('\n')
 
 const kb = `أدلّة صيانة المصاعد (لتشخيص الأعطال واقتراح خطوات الإصلاح وقطع الغيار؛ slug كل دليل هو آخر رابطه):\n${kbLines}`

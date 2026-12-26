@@ -5,6 +5,7 @@
  */
 export const EASE_EN = {
   "tool.compliance": "Standards check",
+  "tool.complianceShort": "Standards",
   "hint.compliance": "Accessibility and load checks, with one-click fixes.",
 
   // Themes
@@ -18,15 +19,12 @@ export const EASE_EN = {
   "themes.partial": "Some parts aren't in the catalog yet, so they stayed as they were.",
 
   // Next steps checklist
-  "next.title": "Your steps",
   "next.size": "Car size",
   "next.doors": "Door placement",
   "next.walls": "Wall finish",
   "next.floor": "Flooring",
   "next.ceiling": "Ceiling & light",
   "next.order": "Review & order",
-  "next.done": "done",
-  "next.todo": "to do",
   "next.progress": "{n} of 5 done",
   "next.go": "Next: {step}",
   "next.ready": "Ready to order",
@@ -52,8 +50,8 @@ export const EASE_EN = {
   "tour.rail.body": "Size, doors, walls, floor, ceiling… each one opens its own panel.",
   "tour.themes.title": "Ready styles",
   "tour.themes.body": "Short on time? One tap applies a whole matching look.",
-  "tour.next.title": "Your steps",
-  "tour.next.body": "Ticks fill in as you go. Tap any step to jump to it.",
+  "tour.next.title": "What is next",
+  "tour.next.body": "The bar fills as you go, and its button always opens the next step.",
   "tour.order.title": "Price and order",
   "tour.order.body": "The price updates by itself. When you like it, press Order.",
 
@@ -103,7 +101,7 @@ export const EASE_EN = {
   "keys.planMove": "Top view: move the selected door or fixture",
   "keys.planFine": "Fine (1 mm) / coarse (100 mm) steps",
   "keys.planDelete": "Top view: remove it",
-  "keys.tour": "Take the tour again",
+  "keys.tour": "Quick tour of the studio",
   "keys.walkSoon": "Walk-in view is coming soon.",
   "keys.duplicated": "Now editing a copy: “{name}”. Save to keep it.",
   "keys.copy": "copy",
@@ -137,6 +135,7 @@ export const EASE_EN = {
 
 export const EASE_AR: Record<keyof typeof EASE_EN, string> = {
   "tool.compliance": "مطابقة المعايير",
+  "tool.complianceShort": "المعايير",
   "hint.compliance": "فحص سهولة الاستخدام والحمولة، مع إصلاح بضغطة واحدة.",
 
   "themes.title": "أنماط جاهزة",
@@ -148,15 +147,12 @@ export const EASE_AR: Record<keyof typeof EASE_EN, string> = {
   "themes.surprised": "هذا شكل جديد. لم يعجبك؟ اضغط مرة أخرى أو تراجع.",
   "themes.partial": "بعض العناصر غير متوفرة في الكتالوج حاليًا، فتركناها كما هي.",
 
-  "next.title": "خطواتك",
   "next.size": "المقاس",
   "next.doors": "الأبواب",
   "next.walls": "الجدران",
   "next.floor": "الأرضية",
   "next.ceiling": "السقف والإضاءة",
   "next.order": "راجع واطلب",
-  "next.done": "تم",
-  "next.todo": "لم يتم بعد",
   "next.progress": "تم إنجاز {n} من 5",
   "next.go": "التالي: {step}",
   "next.ready": "جاهز للطلب",
@@ -180,8 +176,8 @@ export const EASE_AR: Record<keyof typeof EASE_EN, string> = {
   "tour.rail.body": "المقاس والأبواب والجدران والأرضية والسقف… لكل منها لوحته.",
   "tour.themes.title": "أنماط جاهزة",
   "tour.themes.body": "مستعجل؟ ضغطة واحدة تُطبّق شكلًا كاملًا متناسقًا.",
-  "tour.next.title": "خطواتك",
-  "tour.next.body": "تُحدَّث العلامات أثناء تقدّمك. اضغط على أي خطوة للانتقال إليها.",
+  "tour.next.title": "خطوتك التالية",
+  "tour.next.body": "يمتلئ الشريط كلما تقدّمت، وزرّه يفتح لك الخطوة التالية دائمًا.",
   "tour.order.title": "السعر والطلب",
   "tour.order.body": "يتحدّث السعر تلقائيًا. عندما يعجبك التصميم اضغط «اطلب».",
 
@@ -228,7 +224,7 @@ export const EASE_AR: Record<keyof typeof EASE_EN, string> = {
   "keys.planMove": "المسقط: حرّك الباب أو الإكسسوار المختار",
   "keys.planFine": "خطوة صغيرة (1 مم) / كبيرة (100 مم)",
   "keys.planDelete": "المسقط: احذفه",
-  "keys.tour": "اعرض الجولة مرة أخرى",
+  "keys.tour": "جولة سريعة في الاستوديو",
   "keys.walkSoon": "خاصية التجوّل داخل الكابينة قادمة قريبًا.",
   "keys.duplicated": "أنت تعدّل نسخة الآن: «{name}». احفظ لتبقى.",
   "keys.copy": "نسخة",
