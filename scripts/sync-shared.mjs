@@ -99,6 +99,21 @@ const MANIFEST = [
     ],
   },
   {
+    // What a lift costs from the admin's price list: one arithmetic for the server and every screen.
+    src: "packages/elevator-price/price.ts",
+    targets: [
+      { to: "backend/src/calculator/price.ts" },
+      { to: "frontend-client/lib/calculator/price.ts" },
+      { to: "frontend-admin/lib/calculator/price.ts" },
+      { to: "mobile/packages/core/src/calculator/price.ts" },
+    ],
+  },
+  {
+    // The lift a visitor's choices come to, on the site's and the app's calculator.
+    src: "packages/elevator-price/wish.ts",
+    targets: [{ to: "frontend-client/lib/calculator/wish.ts" }, { to: "mobile/packages/core/src/calculator/wish.ts" }],
+  },
+  {
     // Base design tokens (docs/MONTRA_DESIGN_SYSTEM.md). tokens.css is built from
     // packages/tokens/tokens.json by scripts/build-tokens.mjs (run that first).
     src: "packages/tokens/tokens.css",

@@ -3,9 +3,9 @@ import { allGuideSlugs } from "../guides";
 import { ALL_CATEGORY_CONTENT } from "../categories";
 import { validateCategoryContent } from "../categories/types";
 import { pricesHub } from "../pages/prices-hub.data";
-import { clampFloors } from "@/lib/calculator/estimate";
-import { CAPACITIES, CAPACITY_PERSONS, TIERS } from "@/lib/calculator/types";
+import { LIFT_CAPACITIES, LIFT_PERSONS, LIFT_TIERS } from "@/lib/calculator/price";
 import { TABLE_FLOORS } from "@/lib/calculator/price-table";
+import { clampLiftFloors } from "@/lib/calculator/wish";
 import { PRICE_SCENARIOS, calculatorPage, floorsPath, personsPath } from ".";
 import { HAND_TYPED_MONEY, uniqueArabicWords } from "./types";
 
@@ -29,16 +29,16 @@ describe("calculator content", () => {
 
   it("presets are valid calculator inputs", () => {
     for (const c of ALL) {
-      expect(TIERS).toContain(c.preset.tier);
-      expect(CAPACITIES).toContain(c.preset.capacity);
-      expect(clampFloors(c.preset.floors, c.preset.buildingType)).toBe(c.preset.floors);
+      expect(LIFT_TIERS).toContain(c.preset.tier);
+      expect(LIFT_CAPACITIES).toContain(c.preset.capacity);
+      expect(clampLiftFloors(c.preset.floors, c.preset.building)).toBe(c.preset.floors);
     }
   });
 
   it("the price table's rows and columns lead to their own page, or nowhere", () => {
     expect(TABLE_FLOORS.map((f) => [f, floorsPath(f)]).filter(([, path]) => !path)).toEqual([[2, null]]);
     expect(floorsPath(6)).toBe("/elevator-price/6-floors-building");
-    expect(CAPACITIES.map((c) => personsPath(CAPACITY_PERSONS[c]))).toEqual(["/elevator-price/4-persons", "/elevator-price/6-persons", null, null]);
+    expect(LIFT_CAPACITIES.map((c) => personsPath(LIFT_PERSONS[c]))).toEqual(["/elevator-price/4-persons", "/elevator-price/6-persons", null, null]);
   });
 
   it("the money guard catches typed figures", () => {

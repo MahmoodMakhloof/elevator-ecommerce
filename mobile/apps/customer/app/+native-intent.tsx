@@ -22,6 +22,7 @@
  *   https://montralift.com/guides[/<slug>]        → /guides[/<slug>]  (native maintenance guide; Arabic slug, encoded or not)
  *   https://montralift.com/fault-codes[/<brand>/<model>/<code>] → the same path  (native code page; not claimed as an app link yet)
  *   https://montralift.com/invite/<code>         → /invite  (a friend's invite; _layout keeps the code via captureAppAttribution)
+ *   https://montralift.com/elevator-price-calculator#floors=6&cabin=450… → /project/calculator?floors=6&cabin=450…  (a price someone sent; not claimed as an app link yet)
  *
  * Anything else passes through unchanged (montra:// links already use app routes).
  * Parsed with a regex: React Native's URL polyfill does not implement pathname/hostname everywhere.
@@ -69,6 +70,7 @@ export function redirectSystemPath({ path }: { path: string; initial: boolean })
   try {
     const m = WEB_URL.exec(path);
     if (!m) return path;
+    if ((m[1] ?? '').replace(/\/$/, '') === '/elevator-price-calculator') return `/project/calculator${/#[\w=&]{1,200}$/.test(path) ? path.slice(path.indexOf('#')).replace('#', '?') : ''}`;
     return appPathForWebPath(m[1] ?? '/') ?? path;
   } catch {
     return path;

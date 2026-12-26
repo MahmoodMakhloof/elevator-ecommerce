@@ -47,6 +47,7 @@ declare module 'react-native' {
   export const Switch: any;
   export const Animated: any;
   export const Easing: any;
+  export const PanResponder: any;
   export const AccessibilityInfo: {
     isReduceMotionEnabled: () => Promise<boolean>;
     addEventListener: (type: 'reduceMotionChanged' | 'screenReaderChanged', listener: (enabled: boolean) => void) => { remove: () => void };

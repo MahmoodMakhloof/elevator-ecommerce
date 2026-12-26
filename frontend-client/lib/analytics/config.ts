@@ -58,9 +58,10 @@ export const CONVERSION_EVENTS = {
   phoneClick: "phone_click",
   cabinDesignStarted: "cabin_design_started",
   studioExport: "studio_export",
-  // Elevator price calculator: a settled estimate, and the "book a final quote" click.
+  // Elevator price calculator: a settled estimate, the click that asks companies for offers, and a price sent to someone.
   calculatorEstimate: "calculator_estimate",
   calculatorCta: "calculator_cta",
+  calculatorShare: "calculator_share",
 } as const;
 
 export type ConversionEvent =

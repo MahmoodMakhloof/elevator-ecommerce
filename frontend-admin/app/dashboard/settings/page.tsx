@@ -12,7 +12,6 @@ import { OrderDepositRulesCard } from "@/components/settings/OrderDepositRulesCa
 import { PricingTab } from "@/components/settings/tabs/PricingTab";
 import { ShippingTab } from "@/components/settings/tabs/ShippingTab";
 import { SystemTab } from "@/components/settings/tabs/SystemTab";
-import { CalculatorTab } from "@/components/settings/tabs/CalculatorTab";
 import { SystemSettingsGroups } from "@/components/settings/SystemSettingsGroups";
 import { UnifiedSettings } from "@/components/settings/UnifiedSettings";
 import { PageHeader, LoadingState, ErrorState } from "@/components/admin";
@@ -25,7 +24,6 @@ import {
   Settings as SettingsIcon,
   Wrench,
   GitBranch,
-  Calculator,
   BadgeCheck,
   Gavel,
   Recycle,
@@ -50,7 +48,6 @@ const TABS = [
   { id: "tenders", label: "المناقصات", icon: Gavel },
   { id: "usedMarket", label: "سوق المستعمل", icon: Recycle },
   { id: "analytics", label: "تتبّع الاستخدام", icon: Activity },
-  { id: "calculator", label: "حاسبة الأسعار", icon: Calculator },
   { id: "system", label: "النظام", icon: SettingsIcon },
 ] as const;
 
@@ -256,14 +253,6 @@ function SettingsScreen() {
           <TabsContent value="assignment" className="mt-6" forceMount>
             <div hidden={activeTab !== "assignment"}>
               <SystemSettingsGroups includeCategory={isAssignmentCategory} />
-            </div>
-          </TabsContent>
-        ) : null}
-
-        {visited.has("calculator") ? (
-          <TabsContent value="calculator" className="mt-6" forceMount>
-            <div hidden={activeTab !== "calculator"}>
-              <CalculatorTab />
             </div>
           </TabsContent>
         ) : null}

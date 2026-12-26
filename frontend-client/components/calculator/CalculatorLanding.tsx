@@ -6,34 +6,30 @@ import { CategoryGuide } from "@/components/catalog/CategoryGuide";
 import { BreadcrumbJsonLd } from "@/components/seo/BreadcrumbJsonLd";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { PageContainer } from "@/components/layout/PageContainer";
-import { FeatureScene } from "@/components/motion/FeatureScene";
 import { PRICE_SCENARIOS, calculatorPage, scenarioPath } from "@/content/calculator";
 import type { CalculatorPageContent } from "@/content/calculator/types";
 import { SITE_URL } from "@/lib/seo/site";
-import type { CalculatorConfig } from "@/lib/calculator/types";
-import { initialEstimateQuery } from "@/lib/calculator/estimate";
-import { fetchCalculatorEstimate } from "@/lib/calculator/server";
+import { fetchPriceList } from "@/lib/calculator/server";
 
 export const CALCULATOR_PATH = "/elevator-price-calculator";
 
 /**
  * Server shell shared by the calculator page and its scenario pages: H1 and
- * lead, the (client) calculator prefilled with the page's preset, the
- * authored explainer + FAQ, and links across the scenario set.
+ * lead, the (client) calculator prefilled with the page's preset and priced
+ * from the owner's list, the authored explainer + FAQ, and links across the
+ * scenario set.
  */
 export async function CalculatorLanding({
   content,
   path,
-  config,
   siblingNames,
 }: {
   content: CalculatorPageContent;
   path: string;
-  config: CalculatorConfig;
   siblingNames: Record<string, string>;
 }) {
   const url = `${SITE_URL}${path}`;
-  const initial = config.enabled ? await fetchCalculatorEstimate(initialEstimateQuery(config, content.preset)) : null;
+  const { list } = await fetchPriceList();
   const isHub = content.slug === calculatorPage.slug;
   const year = new Date().getFullYear();
   const trail = [
@@ -85,18 +81,14 @@ export async function CalculatorLanding({
         </ol>
       </nav>
 
-      <header className="mb-6 grid items-center gap-6 md:grid-cols-[minmax(0,1fr)_340px]">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight md:text-4xl">
-            {content.h1Ar} {year}
-          </h1>
-          <p className="mt-3 max-w-3xl text-muted-foreground">{content.leadAr}</p>
-        </div>
-        {/* Client island, lazy: the floors → materials → price range scene. */}
-        <FeatureScene scene="bom" className="max-md:hidden" />
+      <header className="mb-6">
+        <h1 className="text-2xl font-bold tracking-tight md:text-4xl">
+          {content.h1Ar} {year}
+        </h1>
+        <p className="mt-3 max-w-3xl text-muted-foreground">{content.leadAr}</p>
       </header>
 
-      <ElevatorCalculator config={config} preset={content.preset} initial={initial} />
+      <ElevatorCalculator list={list} preset={content.preset} />
 
       {content.preset.mode === "elevator" && <PriceTable content={content} />}
 
@@ -131,12 +123,13 @@ export async function CalculatorLanding({
 
 /** The table that answers the page's own question, next to the calculator. */
 function PriceTable({ content }: { content: CalculatorPageContent }) {
-  const { buildingType, floors, capacity } = content.preset;
+  const { building, floors, capacity } = content.preset;
   const by = comparedBy(content);
-  const villa = buildingType === "VILLA";
+  const villa = building === "VILLA";
   return (
     <ElevatorPriceTable
-      buildingType={buildingType}
+      building={building}
+      calculatorHere
       floors={villa ? [1, 2, 3, 4] : undefined}
       focusFloors={by === "building" ? floors : undefined}
       focusCapacity={by === "capacity" ? capacity : undefined}

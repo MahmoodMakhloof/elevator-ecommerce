@@ -9,7 +9,7 @@ export const building3Floors: CalculatorPageContent = {
     "تكلفة تركيب أسانسير 3 أدوار في مصر لبيت عائلة أو عمارة صغيرة: جدول أسعار حسب الحمولة والفئة، والفرق بين الجر والهيدروليك، ومساحة البئر المطلوبة.",
   leadAr:
     "أرضي وثلاثة أدوار تعني أربع وقفات فقط، وهي أصغر حالة يظهر فيها المصعد الكامل. الجدول والحاسبة مضبوطان على بيت عائلة بحمولة أربعة أفراد، وتستطيع تغيير أي اختيار.",
-  preset: { mode: "elevator", buildingType: "RESIDENTIAL", floors: 3, capacity: 320, tier: "ECONOMY" },
+  preset: { mode: "elevator", building: "RESIDENTIAL", floors: 3, capacity: "320", tier: "ECONOMY" },
   sections: [
     {
       headingAr: "لماذا لا ينخفض السعر كثيرًا في الثلاثة أدوار؟",

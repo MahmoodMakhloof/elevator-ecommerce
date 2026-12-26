@@ -82,7 +82,7 @@ export default defineConfig({
       // project that needs httpCredentials).
       name: "chromium",
       use: { ...devices["Desktop Chrome"] },
-      testIgnore: [/admin-(smoke|localization|pictures)\.spec\.ts$/, CRITICAL_SPEC],
+      testIgnore: [/admin-(smoke|localization|pictures|lift-prices)\.spec\.ts$/, CRITICAL_SPEC],
     },
     {
       // A `next start` (prod) admin build enforces the ADMIN_BASIC_AUTH_USER/
@@ -97,7 +97,7 @@ export default defineConfig({
         ...devices["Desktop Chrome"],
         ...adminHttpCredentials,
       },
-      testMatch: /admin-(smoke|localization|pictures)\.spec\.ts$/,
+      testMatch: /admin-(smoke|localization|pictures|lift-prices)\.spec\.ts$/,
     },
     // Write-heavy money flows (checkout, receipts, settlements, fulfilment,
     // returns, quotes) exist only when the isolated stack says so: the

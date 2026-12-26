@@ -9,7 +9,7 @@ export const persons4: CalculatorPageContent = {
     "سعر أسانسير 4 أفراد في مصر من دورين إلى 12 دورًا بجدول واضح، ومعه الفرق بين أسانسير فردين و3 أفراد و4 أفراد في المقاس والحمولة ومساحة البئر.",
   leadAr:
     "أسانسير 4 أفراد حمولته 320 كجم، وهو أصغر مقاس يُركّب عادة في العمارات. الجدول يعرض سعره بالتركيب حسب عدد الأدوار، وبعده توضيح لحالات الفردين والثلاثة.",
-  preset: { mode: "elevator", buildingType: "RESIDENTIAL", floors: 5, capacity: 320, tier: "ECONOMY" },
+  preset: { mode: "elevator", building: "RESIDENTIAL", floors: 5, capacity: "320", tier: "ECONOMY" },
   priceTable: "capacity",
   sections: [
     {

@@ -2,14 +2,14 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CalculatorLanding } from "@/components/calculator/CalculatorLanding";
 import { PRICE_SCENARIOS, scenarioBySlug, scenarioPath } from "@/content/calculator";
-import { fetchCalculatorConfig, fetchHeadline } from "@/lib/calculator/server";
+import { fetchHeadline } from "@/lib/calculator/server";
 import { fetchAllCategories } from "@/lib/catalog/server";
 import { SITE_URL } from "@/lib/seo/site";
 
 /**
  * Scenario pages ("سعر اسانسير عمارة 4 أدوار", "تكلفة صيانة الاسانسير
  * الشهرية"…): authored explainer + the calculator prefilled for the case,
- * priced live from the admin's rate card.
+ * priced live from the owner's price list.
  */
 export const revalidate = 300;
 export const dynamicParams = false;
@@ -36,14 +36,7 @@ export default async function ElevatorPriceScenarioPage({ params }: { params: Pr
   const { slug } = await params;
   const content = scenarioBySlug(decodeURIComponent(slug));
   if (!content) notFound();
-  const [config, categories] = await Promise.all([fetchCalculatorConfig(), fetchAllCategories()]);
+  const categories = await fetchAllCategories();
   const siblingNames = Object.fromEntries(categories.map((c) => [c.slug, c.nameAr || c.name]));
-  return (
-    <CalculatorLanding
-      content={content}
-      path={scenarioPath(content.slug)}
-      config={config}
-      siblingNames={siblingNames}
-    />
-  );
+  return <CalculatorLanding content={content} path={scenarioPath(content.slug)} siblingNames={siblingNames} />;
 }

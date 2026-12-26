@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { PRICE_SCENARIOS, calculatorPage } from "@/content/calculator";
 import { REVIEWED_WITHIN_DAYS, arThousands, headlineFloors, isReviewed, priceHeadline } from "./headline";
-import { TABLE_FLOORS } from "./price-table";
-import { CAPACITIES, TIERS, type PriceTableRow } from "./types";
+import { TABLE_FLOORS, type PriceRow } from "./price-table";
+import { LIFT_CAPACITIES, LIFT_TIERS } from "./price";
 
 /** A rate card like the live one: 28,000 a floor, more for a larger cabin and a better tier. */
-const card = (floors: number[], scale = 1): PriceTableRow[] =>
+const card = (floors: number[], scale = 1): PriceRow[] =>
   floors.flatMap((f) =>
-    CAPACITIES.flatMap((c, ci) =>
-      TIERS.map((tier, ti) => {
+    LIFT_CAPACITIES.flatMap((c, ci) =>
+      LIFT_TIERS.map((tier, ti) => {
         const low = (234_000 + f * 28_000 + ci * 42_000 + ti * 60_000) * scale;
-        return { floors: f, stops: f + 1, tier, capacity: `${c}` as const, doorType: "SEMI_AUTOMATIC", machineType: "GEARED", low, high: Math.round(low * 1.1) };
+        return { floors: f, tier, capacity: c, doors: "SEMI_AUTOMATIC", machine: "GEARED", low, high: Math.round(low * 1.1) };
       }),
     ),
   );
@@ -27,6 +27,14 @@ describe("priceHeadline", () => {
       description: "سعر أسانسير 5 أدوار لستة أفراد من 476 إلى 524 ألف جنيه بالتوريد والتركيب. جدول حسب الحمولة والفئة، وحاسبة تعطيك سعر عمارتك في دقيقة دون رقم هاتف.",
     });
     expect(of("12-floors-building").title).toBe("تكلفة تركيب أسانسير 12 دور 2026: من 570 ألف جنيه | مونترا");
+  });
+
+  it("a building too tall for six people speaks of its own cabin", () => {
+    const content = scenario("12-floors-building");
+    const tall = card([12]).filter((r) => r.capacity !== "320" && r.capacity !== "450");
+    const { title, description } = priceHeadline(content, tall, 2026);
+    expect(title).toBe("تكلفة تركيب أسانسير 12 دور 2026: من 654 ألف جنيه | مونترا");
+    expect(description).toContain("سعر أسانسير 12 دورًا لعدد 8 أفراد من 714 إلى 785 ألف جنيه");
   });
 
   it("the calculator says the least of all, and the usual building", () => {

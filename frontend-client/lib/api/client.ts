@@ -23,7 +23,6 @@ import type {
   CabinStyle,
   SharedCabinDesign,
 } from "@/lib/cabin/types";
-import type { EstimateResponse } from "@/lib/calculator/types";
 import type { BomEstimate, BomPreviewLine, GuestBomLine, TenderPrefill } from "@/lib/projects/bom-tool";
 import type { ChatTurn, ChatResponse, ChatActionResult, ChatAgentContext, RecentProduct } from "@/lib/chat/types";
 import type { MaintenanceSubscription } from "@/lib/maintenance/types";
@@ -672,12 +671,6 @@ class ApiClient {
 
   // Services (installation / maintenance inspections)
   /** Fees, deposit percent and emergency phone. Anonymous — no payment details here. */
-  /** Price calculator total range for one set of choices (anonymous; no breakdown). */
-  async getCalculatorEstimate(search: string, signal?: AbortSignal): Promise<EstimateResponse> {
-    const response = await this.client.get(`/client/calculator/estimate?${search}`, { signal });
-    return response.data;
-  }
-
   async getServicesConfig(): Promise<ServicesConfig> {
     const response = await this.client.get("/public/services/config");
     return response.data;

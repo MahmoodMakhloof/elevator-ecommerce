@@ -30,6 +30,9 @@ export const SERVICE_TYPE_SLUG: Record<ServiceType, OfferService> = {
 };
 
 export type OfferDoorType = "AUTOMATIC" | "SEMI_AUTOMATIC";
+/** The calculator's machine and package. */
+const MACHINE_TYPES = ["GEARED", "GEARLESS"] as const;
+const TIERS = ["ECONOMY", "STANDARD", "PREMIUM"] as const;
 
 /** Elevator kinds the request form offers (app/technicians/_lib/labels.ts ELEVATOR_LABEL). */
 const ELEVATOR_KINDS = ["PASSENGER", "FREIGHT", "HOME", "HOSPITAL", "ESCALATOR", "OTHER"] as const;
@@ -45,6 +48,8 @@ export interface OfferPrefill {
   buildingType?: string;
   capacityKg?: number;
   doorType?: OfferDoorType;
+  machineType?: (typeof MACHINE_TYPES)[number];
+  tier?: (typeof TIERS)[number];
   /** Free text, only when a caller has a better line than the default. */
   title?: string;
 }
@@ -76,6 +81,8 @@ export function offerRequestHref(service?: OfferService, extra: Omit<OfferPrefil
   if (extra.buildingType && (BUILDING_TYPES as readonly string[]).includes(extra.buildingType)) p.set("buildingType", extra.buildingType);
   if (extra.capacityKg != null && intIn(String(extra.capacityKg), 100, 5000) !== undefined) p.set("capacityKg", String(extra.capacityKg));
   if (extra.doorType) p.set("doorType", extra.doorType);
+  if (extra.machineType) p.set("machineType", extra.machineType);
+  if (extra.tier) p.set("tier", extra.tier);
   const title = extra.title?.trim();
   if (title) p.set("title", title.slice(0, 200));
   const qs = p.toString();
@@ -110,6 +117,10 @@ export function parseOfferPrefill(params: ParamsLike): OfferPrefill {
   if (capacity !== undefined) out.capacityKg = capacity;
   const door = doorFrom(params.get("doorType"));
   if (door) out.doorType = door;
+  const machine = MACHINE_TYPES.find((m) => m === params.get("machineType"));
+  if (machine) out.machineType = machine;
+  const tier = TIERS.find((t) => t === params.get("tier"));
+  if (tier) out.tier = tier;
   const title = params.get("title")?.trim();
   if (title) out.title = title.slice(0, 200);
   return out;
@@ -158,6 +169,12 @@ const BUILDING_LABEL: Record<string, [string, string]> = {
   HOTEL: ["فندق", "Hotel"],
 };
 
+const TIER_LABEL: Record<(typeof TIERS)[number], [string, string]> = {
+  ECONOMY: ["الفئة الاقتصادية (مكونات صينية ومحلية)", "Economy package (Chinese and local parts)"],
+  STANDARD: ["الفئة المتوسطة (مكونات تركية)", "Standard package (Turkish parts)"],
+  PREMIUM: ["الفئة الفاخرة (مكونات إيطالية وأوروبية)", "Premium package (Italian and European parts)"],
+};
+
 /** The facts the calculator already knows, as one line for the details box ("" when there are none). */
 export function prefillDetails(p: OfferPrefill, L: Pick2): string {
   const parts: string[] = [];
@@ -166,5 +183,8 @@ export function prefillDetails(p: OfferPrefill, L: Pick2): string {
   if (p.capacityKg) parts.push(L(`الحمولة ${p.capacityKg} كجم`, `Capacity ${p.capacityKg} kg`));
   if (p.doorType === "AUTOMATIC") parts.push(L("باب أوتوماتيك", "Automatic door"));
   if (p.doorType === "SEMI_AUTOMATIC") parts.push(L("باب نصف أوتوماتيك", "Semi-automatic door"));
+  if (p.machineType === "GEARED") parts.push(L("ماكينة جير", "Geared machine"));
+  if (p.machineType === "GEARLESS") parts.push(L("ماكينة جيرلس", "Gearless machine"));
+  if (p.tier) parts.push(L(...TIER_LABEL[p.tier]));
   return parts.join(" · ");
 }

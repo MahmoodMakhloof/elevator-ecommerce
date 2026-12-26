@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import { CALCULATOR_PATH, CalculatorLanding } from "@/components/calculator/CalculatorLanding";
 import { calculatorPage } from "@/content/calculator";
-import { fetchCalculatorConfig, fetchHeadline } from "@/lib/calculator/server";
+import { fetchHeadline } from "@/lib/calculator/server";
 import { fetchAllCategories } from "@/lib/catalog/server";
 import { SITE_URL } from "@/lib/seo/site";
 
 /**
  * "سعر اسانسير" / "تكلفة تركيب اسانسير" — the price calculator. Prices come
- * from the admin's rate card (5-minute revalidation), never from this file.
+ * from the owner's price list (5-minute revalidation), never from this file.
  */
 export const revalidate = 300;
 
@@ -24,9 +24,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function ElevatorPriceCalculatorPage() {
-  const [config, categories] = await Promise.all([fetchCalculatorConfig(), fetchAllCategories()]);
+  const categories = await fetchAllCategories();
   const siblingNames = Object.fromEntries(categories.map((c) => [c.slug, c.nameAr || c.name]));
-  return (
-    <CalculatorLanding content={calculatorPage} path={CALCULATOR_PATH} config={config} siblingNames={siblingNames} />
-  );
+  return <CalculatorLanding content={calculatorPage} path={CALCULATOR_PATH} siblingNames={siblingNames} />;
 }

@@ -9,7 +9,7 @@ export const building7Floors: CalculatorPageContent = {
     "تكلفة تركيب أسانسير عمارة 7 أدوار في مصر: جدول أسعار حسب الحمولة والفئة، والسرعة المناسبة، ومتى تختار جيرلس، وكيف تقسم الدفعات مع شركة التركيب.",
   leadAr:
     "أرضي وسبعة طوابق: ثماني وقفات وعشرات السكان يعتمدون على المصعد كل يوم. الأسعار هنا لحمولة ستة أفراد بالفئة المتوسطة، وتتغير فورًا مع كل اختيار.",
-  preset: { mode: "elevator", buildingType: "RESIDENTIAL", floors: 7, capacity: 450, tier: "STANDARD" },
+  preset: { mode: "elevator", building: "RESIDENTIAL", floors: 7, capacity: "450", tier: "STANDARD" },
   sections: [
     {
       headingAr: "السبعة أدوار: الحد الفاصل بين عمارة صغيرة وبرج",

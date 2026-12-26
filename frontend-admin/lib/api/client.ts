@@ -1,4 +1,5 @@
 import { arabicErrorCode, arabicErrorMessage } from "@/lib/i18n";
+import type { LiftPriceList } from "@/lib/calculator/price";
 import axios, { AxiosError, AxiosInstance } from "axios";
 import {
   ApiError,
@@ -705,6 +706,12 @@ class ApiClient {
     settings: Array<{ key: string; value: string; expectedUpdatedAt?: string | null }>,
   ) {
     const response = await this.client.patch("/admin/settings", settings);
+    return response.data;
+  }
+
+  /** The lift price list as the site and the app read it: an older card is already in today's shape. */
+  async getLiftPriceList(): Promise<{ enabled: false } | ({ enabled: true; updatedAt: string | null } & LiftPriceList)> {
+    const response = await this.client.get("/client/calculator/price-list");
     return response.data;
   }
 

@@ -5,37 +5,42 @@ import { PrismaService } from "../prisma/prisma.service";
 import {
   PublicCalculatorConfig,
   PublicEstimate,
-  PublicPriceTable,
+  PublicPriceList,
   parseEstimateQuery,
-  parsePriceTableQuery,
   publicCalculatorConfig,
   publicEstimate,
-  publicPriceTable,
+  publicPriceList,
 } from "./elevator-estimate";
 import { ELEVATOR_RATES_KEY, parseStoredElevatorRates } from "./elevator-rates";
 
 /**
- * Anonymous by design: the price calculator shows a range without asking for
- * a phone number or a login. The admin's rate card stays on the server —
- * `config` says which choices are priced (`{ enabled: false }` until an admin
- * fills the card), `estimate` turns one set of choices into a total range,
- * `table` gives those same ranges for a list of floor counts at once.
+ * Anonymous by design: the price calculator shows a range without asking for a phone number or a login. `price-list` is
+ * the owner's published list, which the site and the app work every price out of; `config` (which choices are priced) and
+ * `estimate` (one total range) answer apps that have not been updated from the same list. All say `enabled: false` until
+ * an admin writes a price.
  */
 @ApiTags("public")
 @Controller("client/calculator")
 export class CalculatorController {
   constructor(private readonly prisma: PrismaService) {}
 
-  private async storedCard(): Promise<string | undefined> {
-    const row = await this.prisma.systemSetting.findUnique({ where: { key: ELEVATOR_RATES_KEY } });
-    return row?.value;
+  private stored() {
+    return this.prisma.systemSetting.findUnique({ where: { key: ELEVATOR_RATES_KEY }, select: { value: true, updatedAt: true } });
+  }
+
+  @Public()
+  @Get("price-list")
+  @ApiOperation({ summary: "The published lift price list: packages, cabins, floors, doors and machine (prices of whole lifts only)" })
+  async getPriceList(): Promise<PublicPriceList> {
+    const row = await this.stored();
+    return publicPriceList(parseStoredElevatorRates(row?.value), row?.updatedAt ?? null);
   }
 
   @Public()
   @Get("config")
   @ApiOperation({ summary: "Which price calculator choices are priced (enabled:false until an admin fills the card)" })
   async getConfig(): Promise<PublicCalculatorConfig> {
-    return publicCalculatorConfig(await this.storedCard());
+    return publicCalculatorConfig((await this.stored())?.value);
   }
 
   @Public()
@@ -48,20 +53,6 @@ export class CalculatorController {
     } catch (e) {
       throw new BadRequestException((e as Error).message);
     }
-    return publicEstimate(parsed, parseStoredElevatorRates(await this.storedCard()));
-  }
-
-  @Public()
-  @Get("table")
-  @ApiOperation({ summary: "Price calculator total ranges for a list of floor counts (every priced tier and capacity)" })
-  async getTable(@Query() query: Record<string, unknown>): Promise<PublicPriceTable> {
-    let parsed;
-    try {
-      parsed = parsePriceTableQuery(query);
-    } catch (e) {
-      throw new BadRequestException((e as Error).message);
-    }
-    const row = await this.prisma.systemSetting.findUnique({ where: { key: ELEVATOR_RATES_KEY } });
-    return publicPriceTable(parsed, parseStoredElevatorRates(row?.value), row?.updatedAt ?? null);
+    return publicEstimate(parsed, parseStoredElevatorRates((await this.stored())?.value));
   }
 }

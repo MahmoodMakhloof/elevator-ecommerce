@@ -83,7 +83,6 @@ export const ALLOWLIST = {
   "frontend-admin/components/market/market-reviews.tsx": ["offgrid","palette"],
   "frontend-admin/components/orders/OrderTimelineCard.tsx": ["offgrid","palette"],
   "frontend-admin/components/orders/SubOrderControls.tsx": ["offgrid","palette","tinytext"],
-  "frontend-admin/components/settings/tabs/CalculatorTab.tsx": ["offgrid"],
   "frontend-admin/components/shell/CommandPalette.tsx": ["tinytext"],
   "frontend-admin/components/shell/NotificationBell.tsx": ["tinytext"],
   "frontend-admin/components/shell/Topbar.tsx": ["offgrid","tinytext"],

@@ -43,6 +43,9 @@ export const ELEVATOR_KINDS = ['PASSENGER', 'FREIGHT', 'HOME', 'HOSPITAL', 'ESCA
 /** Building types the calculator (and the web's old booking links) send. */
 export const BUILDING_TYPES = ['RESIDENTIAL', 'VILLA', 'COMMERCIAL', 'MEDICAL', 'HOSPITAL', 'HOTEL', 'OTHER'] as const;
 export type DoorType = 'AUTOMATIC' | 'SEMI_AUTOMATIC';
+/** The price calculator's machine and package. */
+const MACHINE_TYPES = ['GEARED', 'GEARLESS'] as const;
+const TIERS = ['ECONOMY', 'STANDARD', 'PREMIUM'] as const;
 
 export interface TechnicianRequestOptions {
   /** Category slug to pre-select (`installation`, `maintenance`…). */
@@ -57,6 +60,8 @@ export interface TechnicianRequestOptions {
   buildingType?: string;
   capacityKg?: number;
   doorType?: DoorType;
+  machineType?: (typeof MACHINE_TYPES)[number];
+  tier?: (typeof TIERS)[number];
 }
 
 function intIn(raw: unknown, min: number, max: number): number | undefined {
@@ -100,6 +105,10 @@ export function technicianRequestHref(opts: TechnicianRequestOptions = {}) {
   if (capacity !== undefined) params.capacityKg = String(capacity);
   const door = doorFrom(opts.doorType);
   if (door) params.doorType = door;
+  const machine = oneOf(opts.machineType, MACHINE_TYPES);
+  if (machine) params.machineType = machine;
+  const tier = oneOf(opts.tier, TIERS);
+  if (tier) params.tier = tier;
   return { pathname: '/technicians/request' as const, params };
 }
 
@@ -112,6 +121,8 @@ export interface TechnicianPrefill {
   buildingType?: (typeof BUILDING_TYPES)[number];
   capacityKg?: number;
   doorType?: DoorType;
+  machineType?: (typeof MACHINE_TYPES)[number];
+  tier?: (typeof TIERS)[number];
 }
 
 type RawParams = Record<string, string | string[] | undefined>;
@@ -142,6 +153,10 @@ export function parseTechnicianPrefill(params: RawParams): TechnicianPrefill {
   if (capacity !== undefined) out.capacityKg = capacity;
   const door = doorFrom(params.doorType);
   if (door) out.doorType = door;
+  const machine = oneOf(params.machineType, MACHINE_TYPES);
+  if (machine) out.machineType = machine;
+  const tier = oneOf(params.tier, TIERS);
+  if (tier) out.tier = tier;
   return out;
 }
 
@@ -156,5 +171,7 @@ export function prefillDetailParts(p: TechnicianPrefill): Array<{ key: string; p
   }
   if (p.capacityKg) parts.push({ key: 'services.request.prefill.capacity', params: { kg: p.capacityKg } });
   if (p.doorType) parts.push({ key: `services.request.prefill.door.${p.doorType}` });
+  if (p.machineType) parts.push({ key: `services.request.prefill.machine.${p.machineType}` });
+  if (p.tier) parts.push({ key: `services.request.prefill.tier.${p.tier}` });
   return parts;
 }
