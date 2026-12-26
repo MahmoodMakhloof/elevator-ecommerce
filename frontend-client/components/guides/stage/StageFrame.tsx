@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Maximize2, Minimize2, Minus, Pause, Play, Plus, RotateCcw, Rotate3d, type LucideIcon } from 'lucide-react'
+import { apart } from '@/content/guides/apart'
 import type { GuideView } from '@/content/guides/views'
 import type { Spot } from '@/lib/guide3d/viewer'
 import { nodesOf } from '@/lib/guide3d/motion'
@@ -36,6 +37,11 @@ function Tool({ icon: Icon, label, text, on, onClick, className }: { icon: Lucid
     </button>
   )
 }
+
+/** Between two numbers, middle to middle (CSS px): each can be read and tapped. */
+const GAP = 28
+/** A phone's width, for the numbers on the picture: placed before the page knows its own. */
+const PHONE = 390
 
 /** The picture's own shape inside whatever frame it is given. */
 const boxed = (aspect: number): React.CSSProperties => ({ width: `min(100cqw, calc(100cqh * ${aspect}))`, aspectRatio: aspect })
@@ -81,15 +87,24 @@ export function StageFrame({
   const closeUp = stage.view ? view.viewSpots?.[stage.view] : undefined
   const at = stage.open && view.openSpots ? view.openSpots : (closeUp ?? view.spots)
   const names = useMemo(() => Object.keys(at), [at])
-  const src = `/images/guides/3d/${model.key}${stage.open && view.openSpots ? '-parts' : closeUp ? `-${stage.view}` : ''}.webp?v=${view.v}`
+  const picture = (size = '') => `/images/guides/3d/${model.key}${stage.open && view.openSpots ? '-parts' : closeUp ? `-${stage.view}` : ''}${size}.webp?v=${view.v}`
   const shape = closeUp ? 4 / 3 : aspect
   const pinKeys = pins.map((p) => p.key).join()
+  /** On the picture: each number's place, and how far it steps aside for its neighbours. */
+  const marks = useMemo(() => {
+    const on = pins.flatMap((p) => {
+      const s = at[nodesOf(names, p.key)[0]]
+      return s ? [{ p, s, x: s[0] * PHONE, y: (s[1] * PHONE) / shape }] : []
+    })
+    return apart(on, GAP).map((m, i) => ({ p: m.p, left: `calc(${m.s[0] * 100}% + ${(m.x - on[i].x).toFixed(1)}px)`, top: `calc(${m.s[1] * 100}% + ${(m.y - on[i].y).toFixed(1)}px)` }))
+  }, [pins, at, names, shape])
 
   // The live numbers follow the model without rendering the page.
   const place = useCallback((all: Spot[]) => {
     const el = layer.current
     if (!el) return
     const by = new Map(all.map((s) => [s.key, s]))
+    const seen: { b: HTMLElement; x: number; y: number }[] = []
     for (const b of el.querySelectorAll<HTMLElement>('[data-spot]')) {
       let s: Spot | undefined
       for (const k of nodesOf(by.keys(), b.dataset.spot!)) {
@@ -98,8 +113,10 @@ export function StageFrame({
       }
       b.style.opacity = s ? String(s.shown) : '0'
       b.style.pointerEvents = s?.shown ? '' : 'none'
-      if (s) b.style.transform = `translate(${s.x}px, ${s.y}px) translate(-50%, -50%)`
+      if (s?.shown) seen.push({ b, x: s.x, y: s.y })
+      else if (s) b.style.transform = `translate(${s.x}px, ${s.y}px) translate(-50%, -50%)`
     }
+    for (const { b, x, y } of apart(seen, GAP)) b.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`
   }, [])
   const covered = !!children
   useEffect(() => (covered ? undefined : onSpots(place)), [onSpots, place, covered])
@@ -155,13 +172,19 @@ export function StageFrame({
     >
       <div className={cn('absolute inset-0 grid place-items-center transition-opacity duration-300', live && 'pointer-events-none opacity-0')}>
         <div className="relative" style={boxed(shape)}>
-          <img src={src} alt={model.altAr} width={shape >= 1 ? 1200 : 900} height={shape >= 1 ? 900 : 1200} fetchPriority="high" className="absolute inset-0 size-full object-contain" />
+          <img
+            src={picture()}
+            srcSet={`${picture('-m')} ${shape >= 1 ? 800 : 720}w, ${picture()} ${shape >= 1 ? 1200 : 900}w`}
+            sizes={full ? '100vw' : shape >= 1 ? '(min-width: 1024px) 700px, 100vw' : '(min-width: 1024px) 500px, 94vw'}
+            alt={model.altAr}
+            width={shape >= 1 ? 1200 : 900}
+            height={shape >= 1 ? 900 : 1200}
+            fetchPriority="high"
+            className="absolute inset-0 size-full object-contain"
+          />
           {!live && !children && (
             <div dir="ltr" className="absolute inset-0">
-              {pins.map((p) => {
-                const s = at[nodesOf(names, p.key)[0]]
-                return s ? dot(p, { left: `${s[0] * 100}%`, top: `${s[1] * 100}%`, transform: 'translate(-50%, -50%)' }) : null
-              })}
+              {marks.map(({ p, left, top }) => dot(p, { left, top, transform: 'translate(-50%, -50%)' }))}
             </div>
           )}
         </div>

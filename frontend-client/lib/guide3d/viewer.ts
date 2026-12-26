@@ -8,6 +8,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import LIBRARY from './materials.json'
 import { clipPoses, fovFor, nodesOf, smooth } from './motion'
+import { Occluder } from './occluder'
 import type { ModelData, Shot, Vec3 } from './types'
 
 type Finish = { color: string; metal: number; rough: number; coat?: number; alpha?: number; glow?: number; bump?: string; amount?: number }
@@ -20,12 +21,33 @@ const BLUE = new THREE.Color('#0a6fe8')
 const AMBER = new THREE.Color('#ff9f1f')
 const WIDE = 4 / 3
 
+/* ------------------------------------------------- a start that lets the page breathe */
+
+/** Gives the page a turn: a tap or a scroll in the middle of the preparation is answered. */
+const pause = (ms = 0) => new Promise<void>((done) => setTimeout(done, ms))
+
+/** Waits until the graphics chip has done what it was given. Asking it anything before that would hold the whole page. */
+async function settled(renderer: THREE.WebGLRenderer) {
+  const gl = renderer.getContext() as WebGL2RenderingContext
+  const mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+  gl.flush()
+  if (!mark) return pause()
+  for (let i = 0; i < 250; i++) {
+    await pause(i ? 16 : 0)
+    if (gl.clientWaitSync(mark, 0, 0) !== gl.TIMEOUT_EXPIRED) break
+  }
+  gl.deleteSync(mark)
+}
+
 /* ------------------------------------------------------------- finishes */
 
+const GRAIN_PX = 256
+/** Kept from one part to the next. */
+const grains = new Map<string, Uint8Array<ArrayBuffer>>()
+
 /** Small tileable normal maps for the grain of each finish. */
-function grain(kind: string): THREE.Texture | null {
-  if (typeof document === 'undefined') return null
-  const n = 256
+function grainPixels(kind: string): Uint8Array<ArrayBuffer> {
+  const n = GRAIN_PX
   const h = new Float32Array(n * n)
   let seed = 7
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
@@ -37,14 +59,13 @@ function grain(kind: string): THREE.Texture | null {
     for (const [cells, amp] of oct) {
       const cx = kind === 'brushed' ? 4 : cells
       const grid = Array.from({ length: cx * cells }, rnd)
-      for (let y = 0; y < n; y++)
+      for (let y = 0; y < n; y++) {
+        const gy = (y / n) * cells, iy = Math.floor(gy), fy = smooth(gy - iy), a = iy * cx, b = ((iy + 1) % cells) * cx
         for (let x = 0; x < n; x++) {
-          const gx = (x / n) * cx, gy = (y / n) * cells
-          const ix = Math.floor(gx), iy = Math.floor(gy)
-          const fx = smooth(gx - ix), fy = smooth(gy - iy)
-          const at = (i: number, j: number) => grid[((j + cells) % cells) * cx + ((i + cx) % cx)]
-          h[y * n + x] += amp * ((at(ix, iy) * (1 - fx) + at(ix + 1, iy) * fx) * (1 - fy) + (at(ix, iy + 1) * (1 - fx) + at(ix + 1, iy + 1) * fx) * fy)
+          const gx = (x / n) * cx, ix = Math.floor(gx), fx = smooth(gx - ix), next = (ix + 1) % cx
+          h[y * n + x] += amp * ((grid[a + ix] * (1 - fx) + grid[a + next] * fx) * (1 - fy) + (grid[b + ix] * (1 - fx) + grid[b + next] * fx) * fy)
         }
+      }
     }
   }
   const px = new Uint8Array(n * n * 4)
@@ -53,10 +74,18 @@ function grain(kind: string): THREE.Texture | null {
     for (let x = 0; x < n; x++) {
       const dx = (h[y * n + ((x + 1) % n)] - h[y * n + ((x - 1 + n) % n)]) * k
       const dy = (h[((y + 1) % n) * n + x] - h[((y - 1 + n) % n) * n + x]) * k
-      const l = 1 / Math.hypot(dx, dy, 1)
-      px.set([(-dx * l * 0.5 + 0.5) * 255, (-dy * l * 0.5 + 0.5) * 255, (l * 0.5 + 0.5) * 255, 255], (y * n + x) * 4)
+      const l = 1 / Math.sqrt(dx * dx + dy * dy + 1), at = (y * n + x) * 4
+      px[at] = (-dx * l * 0.5 + 0.5) * 255
+      px[at + 1] = (-dy * l * 0.5 + 0.5) * 255
+      px[at + 2] = (l * 0.5 + 0.5) * 255
+      px[at + 3] = 255
     }
-  const t = new THREE.DataTexture(px, n, n)
+  return px
+}
+
+function grain(kind: string): THREE.Texture {
+  if (!grains.has(kind)) grains.set(kind, grainPixels(kind))
+  const t = new THREE.DataTexture(grains.get(kind)!, GRAIN_PX, GRAIN_PX)
   t.wrapS = t.wrapT = THREE.RepeatWrapping
   if (kind === 'rope') t.repeat.set(GRAIN, GRAIN)
   t.generateMipmaps = true
@@ -74,19 +103,20 @@ function grain(kind: string): THREE.Texture | null {
 function projectGrain(m: THREE.MeshPhysicalMaterial, perUnit: number) {
   m.onBeforeCompile = (sh) => {
     const vary = '#include <common>\nvarying vec3 vGrainP;\nvarying vec3 vGrainN;'
+    sh.uniforms.grainPerUnit = { value: perUnit }
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', vary)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGrainP = position * length( modelMatrix[ 0 ].xyz );\nvGrainN = normal;')
     const own = (chunk: string) => chunk.replaceAll('vNormalMapUv', 'grainUv')
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', vary)
+      .replace('#include <common>', `${vary}\nuniform float grainPerUnit;`)
       .replace(
         '#include <normal_fragment_begin>',
-        `vec3 gn = abs( vGrainN );\nvec2 grainUv = ( gn.x > gn.y && gn.x > gn.z ? vGrainP.zy : gn.y > gn.z ? vGrainP.xz : vGrainP.xy ) * ${perUnit.toFixed(2)};\n${own(THREE.ShaderChunk.normal_fragment_begin)}`,
+        `vec3 gn = abs( vGrainN );\nvec2 grainUv = ( gn.x > gn.y && gn.x > gn.z ? vGrainP.zy : gn.y > gn.z ? vGrainP.xz : vGrainP.xy ) * grainPerUnit;\n${own(THREE.ShaderChunk.normal_fragment_begin)}`,
       )
       .replace('#include <normal_fragment_maps>', own(THREE.ShaderChunk.normal_fragment_maps))
   }
-  m.customProgramCacheKey = () => `grain${perUnit}`
+  m.customProgramCacheKey = () => 'grain'
 }
 
 /** A light room with the same soft boxes as the pictures, so the canvas takes over from the picture unnoticed. */
@@ -113,7 +143,8 @@ function room(renderer: THREE.WebGLRenderer, azimuth: number): THREE.Texture {
   soft(-62, 24, 4, 11, 4.4, '#edf4ff')
   soft(165, 40, 11, 4, 5.6, '#fff7ea')
   const gen = new THREE.PMREMGenerator(renderer)
-  const tex = gen.fromScene(s, 0.02).texture
+  // Half the usual size: its blur (0.02 rad) already holds less than that shows, and it costs a phone a third.
+  const tex = gen.fromScene(s, 0.02, 0.1, 100, { size: 128 }).texture
   gen.dispose()
   s.traverse((o) => {
     if (o instanceof THREE.Mesh) {
@@ -251,6 +282,11 @@ export class PartViewer {
   private hidden = new Map<string, number>()
   private checkAt = 0
   private still = true
+  /** A finger is on the model: a still frame is not the end of the turn. */
+  private held = false
+  private ready = false
+  private meshes: THREE.Mesh[] = []
+  private trees = new Map<THREE.BufferGeometry, Occluder>()
   private readonly big: boolean
   private disposed = false
   private readonly calm = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -284,7 +320,8 @@ export class PartViewer {
     c.maxDistance = Math.max(far(model.camera), model.open ? far(model.open) : 0) * 1.4
     c.enableZoom = false
     c.addEventListener('change', () => this.touch())
-    c.addEventListener('start', () => (this.flight = null))
+    c.addEventListener('start', () => { this.flight = null; this.held = true })
+    c.addEventListener('end', () => { this.held = false; this.touch() })
     host.appendChild(r.domElement)
     r.domElement.style.cssText = 'display:block;width:100%;height:100%;outline:none'
     // One finger up or down still scrolls the page.
@@ -306,15 +343,23 @@ export class PartViewer {
     const v = new PartViewer(host, model, on)
     ao.flipY = false
     ao.colorSpace = THREE.NoColorSpace
-    v.stage(gltf.scene, ao)
+    try {
+      await v.stage(gltf.scene, ao)
+    } catch (e) {
+      v.dispose()
+      throw e
+    }
     return v
   }
 
-  private stage(root: THREE.Group, ao: THREE.Texture) {
+  /** In steps, with the page let through between them. The picture is on the screen until the last one is done. */
+  private async stage(root: THREE.Group, ao: THREE.Texture) {
     const { model, scene, renderer } = this
+    this.resize()
     const az = Math.atan2(-(model.camera.pos[2] - model.camera.target[2]), model.camera.pos[0] - model.camera.target[0])
     scene.environment = room(renderer, az)
-    const grains = new Map<string, THREE.Texture | null>()
+    await settled(renderer)
+    const bumps = new Map<string, THREE.Texture>()
     const made = new Map<string, THREE.MeshPhysicalMaterial>()
     const finish = (name: string) => {
       const hit = made.get(name)
@@ -330,8 +375,8 @@ export class PartViewer {
       m.transparent = true
       if (f.alpha) { m.opacity = f.alpha; m.depthWrite = false; m.side = THREE.DoubleSide; m.aoMap = null }
       if (f.bump) {
-        if (!grains.has(f.bump)) grains.set(f.bump, grain(f.bump))
-        m.normalMap = grains.get(f.bump) ?? null
+        if (!bumps.has(f.bump)) bumps.set(f.bump, grain(f.bump))
+        m.normalMap = bumps.get(f.bump)!
         const k = f.bump === 'rope' ? 1.1 : (f.amount ?? 0.3) * (f.bump === 'fine' ? 0.2 : 0.28)
         m.normalScale.set(k, k)
         if (f.bump !== 'rope') projectGrain(m, (f.bump === 'cast' ? 1.1 : f.bump === 'fine' ? 4.5 : 2) * (0.01 / (model.scale ?? 0.01)))
@@ -339,6 +384,7 @@ export class PartViewer {
       made.set(name, m)
       return m
     }
+    let turn = performance.now()
     for (const key of Object.keys(model.parts)) {
       const o = root.getObjectByName(key)
       if (!o) continue
@@ -357,9 +403,11 @@ export class PartViewer {
         c.receiveShadow = !clear
         if (clear) c.renderOrder = 2
       })
+      if (performance.now() - turn > 12) { await pause(); turn = performance.now() }
     }
     // Children first claimed by their own part, not the parent's traversal.
     for (const [key, o] of this.nodes) o.traverse((c) => { if (c instanceof THREE.Mesh) { let p: THREE.Object3D | null = c; while (p && !this.nodes.has(p.name)) p = p.parent; c.userData.node = p?.name ?? key } })
+    root.traverse((c) => { if (c instanceof THREE.Mesh && c.userData.node) this.meshes.push(c) })
     scene.add(root)
     const lo = v3(model.min), hi = v3(model.max)
     const size = hi.clone().sub(lo), mid = lo.clone().add(hi).multiplyScalar(0.5), reach = size.length()
@@ -381,9 +429,18 @@ export class PartViewer {
     this.shadow = new FloorShadow(Math.max(size.x, size.z) * 2.1, size.y * 0.55)
     this.shadow.place(mid.x, lo.y - reach * 0.0006, mid.z)
     scene.add(this.shadow.plane)
-    this.resize()
     this.controls.update()
+    turn = performance.now()
+    for (const { geometry } of this.meshes) {
+      if (!this.trees.has(geometry)) this.trees.set(geometry, new Occluder(geometry))
+      if (performance.now() - turn > 12) { await pause(); turn = performance.now() }
+    }
+    await Promise.race([renderer.compileAsync(scene, this.camera), pause(6000)])
+    this.shadow.draw(renderer, scene)
+    await settled(renderer)
+    this.ready = true
     this.draw(performance.now())
+    await settled(renderer)
   }
 
   /* ---- what the page asks for */
@@ -505,7 +562,7 @@ export class PartViewer {
   /* ---- drawing */
 
   private touch() {
-    if (!this.raf && !this.disposed) this.raf = requestAnimationFrame(this.frame)
+    if (!this.raf && this.ready && !this.disposed) this.raf = requestAnimationFrame(this.frame)
   }
 
   private frame = (now: number) => {
@@ -558,7 +615,7 @@ export class PartViewer {
       else busy = true
       this.on.tick?.(this.time, this.running)
     }
-    this.still = !busy
+    this.still = !busy && !this.held
     this.draw(now)
     if (busy) this.touch()
     else this.last = 0
@@ -616,21 +673,23 @@ export class PartViewer {
   private sendSpots(now: number) {
     const el = this.renderer.domElement, w = el.clientWidth, h = el.clientHeight
     const v = new THREE.Vector3(), eye = this.camera.position
-    const check = this.still || now - this.checkAt > (this.big ? 420 : 180)
+    const check = !this.lit && (this.still || now - this.checkAt > 100)
     if (check) this.checkAt = now
     const out: Spot[] = []
-    const solid = check && !this.lit ? [...this.nodes.values()] : []
+    // What can hide a number, each with the eye seen from its own space.
+    const solid = check
+      ? this.meshes.flatMap((m) => {
+          const look = m.material as THREE.Material
+          if (!m.visible || look.opacity <= 0.5) return []
+          const inside = m.matrixWorld.clone().invert()
+          return [{ node: m.userData.node as string, tree: this.trees.get(m.geometry)!, front: look.side === THREE.FrontSide, inside, eye: eye.clone().applyMatrix4(inside) }]
+        })
+      : []
     for (const [key, node] of this.nodes) {
       if (this.pins && !this.pins.has(key)) continue
       const world = node.localToWorld(v3(this.model.parts[key].anchor))
-      if (check && !this.lit) {
-        // Hidden behind something else? A little slack keeps a number from flickering on its own surface.
-        const dir = world.clone().sub(eye), far = dir.length()
-        this.ray.set(eye, dir.normalize())
-        this.ray.far = far * 0.985
-        const hit = this.ray.intersectObjects(solid, true).find((i) => i.object.userData.node !== key && i.object.visible && ((i.object as THREE.Mesh).material as THREE.Material).opacity > 0.5)
-        this.hidden.set(key, hit ? 0 : 1)
-      }
+      // Hidden behind something else? A little slack keeps a number from flickering on its own surface.
+      if (check) this.hidden.set(key, solid.some((s) => s.node !== key && s.tree.blocks(s.eye, v.copy(world).applyMatrix4(s.inside).sub(s.eye).multiplyScalar(0.985), s.front)) ? 0 : 1)
       v.copy(world).project(this.camera)
       const inside = v.z < 1 && Math.abs(v.x) < 1.02 && Math.abs(v.y) < 1.02
       out.push({ key, x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h, shown: inside ? (this.lit ? 1 : (this.hidden.get(key) ?? 1)) : 0 })
@@ -641,7 +700,8 @@ export class PartViewer {
   private resize() {
     const w = this.host.clientWidth, h = this.host.clientHeight
     if (!w || !h) return
-    this.renderer.setSize(w, h, false)
+    const now = this.renderer.getSize(new THREE.Vector2())
+    if (now.x !== w || now.y !== h) this.renderer.setSize(w, h, false)
     this.camera.aspect = w / h
     // A frame narrower than the shot was fitted to steps back, so nothing is cut.
     this.setFit(this.fit)

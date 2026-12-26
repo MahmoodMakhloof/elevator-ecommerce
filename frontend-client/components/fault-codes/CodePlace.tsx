@@ -19,7 +19,7 @@ export function CodePlace({ guides, title, open }: { guides: string[]; title: st
     <Link href={`${guideHref(slug)}#faults`} dir="rtl" lang="ar" className="focus-ring group flex items-stretch overflow-hidden rounded-xl border border-border bg-card hover:border-action/50">
       <span className="relative block aspect-[4/3] w-36 shrink-0 bg-photo sm:w-52">
         {/* A small fixed file of the guide's own build. */}
-        <img src={partPicture(ELEVATOR_MODEL.key, `-${at.place.key}`)} alt={`${part.nameAr}: ${at.place.nameAr}`} width={208} height={156} className="absolute inset-0 size-full object-contain" />
+        <img src={partPicture(ELEVATOR_MODEL.key, `-${at.place.key}-m`)} alt={`${part.nameAr}: ${at.place.nameAr}`} width={208} height={156} className="absolute inset-0 size-full object-contain" />
         <span aria-hidden style={{ left: `${spot[0] * 100}%`, top: `${spot[1] * 100}%` }} className="absolute size-7 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-action bg-action/25 shadow-2" />
       </span>
       <span className="flex min-w-0 flex-1 flex-col justify-center gap-1 px-4 py-3">

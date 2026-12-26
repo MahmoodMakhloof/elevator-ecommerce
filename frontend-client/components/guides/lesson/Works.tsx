@@ -34,7 +34,7 @@ export function Works({ lesson, stage }: { lesson: Pick<GuideLesson, 'ideaAr' | 
         <section aria-label="خطوات العمل">
           <div className="flex items-center justify-between gap-3">
             <h3 className="font-bold">خطوة بخطوة</h3>
-            <button type="button" onClick={() => stage.play()} className="focus-ring inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-primary hover:bg-accent">
+            <button type="button" onClick={() => stage.play()} className="focus-ring inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-card px-3 text-sm font-semibold text-primary hover:bg-accent">
               <Play className="size-4 rtl:-scale-x-100" aria-hidden />
               {motion.labelAr}
             </button>

@@ -21,11 +21,11 @@ export function LessonView({ lesson, view, checks, safety }: { lesson: GuideLess
   const stage = useStage(lesson.model, view.v)
   const pins = useMemo<Pin[]>(() => lesson.model.items.map((it, i) => ({ key: it.key, label: it.nameAr, n: i + 1 })), [lesson])
   const tabs: LessonTab[] = [
-    { key: 'work', label: 'كيف يعمل', panel: <Works lesson={lesson} stage={stage} /> },
-    { key: 'parts', label: 'الأجزاء', panel: <Pieces items={lesson.model.items} stage={stage} /> },
-    { key: 'faults', label: 'الأعطال', panel: <Faults faults={lesson.faults} stage={stage} /> },
-    { key: 'check', label: 'الفحص', panel: <Checks steps={checks} values={lesson.values} safety={safety} /> },
-    { key: 'quiz', label: 'اختبر نفسك', panel: <Quiz questions={lesson.quiz} stage={stage} /> },
+    { key: 'work', label: 'كيف يعمل', title: `طريقة عمل ${lesson.nameAr}`, panel: <Works lesson={lesson} stage={stage} /> },
+    { key: 'parts', label: 'الأجزاء', title: `أجزاء ${lesson.nameAr} ووظيفة كل جزء`, panel: <Pieces items={lesson.model.items} stage={stage} /> },
+    { key: 'faults', label: 'الأعطال', title: `أعطال ${lesson.nameAr} وأسبابها`, panel: <Faults faults={lesson.faults} stage={stage} /> },
+    { key: 'check', label: 'الفحص', title: `فحص ${lesson.nameAr} خطوة بخطوة`, panel: <Checks steps={checks} values={lesson.values} safety={safety} /> },
+    { key: 'quiz', label: 'اختبر نفسك', title: `أسئلة تختبر فهمك: ${lesson.nameAr}`, panel: <Quiz questions={lesson.quiz} stage={stage} /> },
   ]
   const [tab, setTab] = useTab(tabs.map((t) => t.key), 'work')
   /** Each tab starts from a clean model; the pieces are easier to tell apart when they stand apart. */

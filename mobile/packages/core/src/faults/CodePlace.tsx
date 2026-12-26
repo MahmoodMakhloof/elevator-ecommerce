@@ -36,7 +36,7 @@ export function CodePlace({ slug, onOpen }: { slug: string; onOpen: () => void }
         style={({ pressed }) => [styles.row, { borderRadius: theme.radius.lg, opacity: pressed ? 0.8 : 1 }]}
       >
         <View style={[styles.picture, { backgroundColor: c.photo }]}>
-          <Image source={{ uri: partPicture(ELEVATOR_MODEL.key, `-${at.place.key}`) }} style={StyleSheet.absoluteFill} contentFit="contain" cachePolicy="disk" />
+          <Image source={{ uri: partPicture(ELEVATOR_MODEL.key, `-${at.place.key}-m`) }} style={StyleSheet.absoluteFill} contentFit="contain" cachePolicy="disk" />
           <View style={[styles.ring, { start: spot[0] * WIDE - RING / 2, top: spot[1] * TALL - RING / 2, borderColor: c.action }]} />
         </View>
         <View style={styles.words}>

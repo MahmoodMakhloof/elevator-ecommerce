@@ -61,7 +61,9 @@ describe('what the lessons say about the 3D parts', () => {
     expect(new Set(keys).size).toBe(keys.length)
     for (const k of keys) {
       for (const f of [`${k}.glb`, `${k}-ao.webp`]) expect([f, existsSync(join(dir, f))]).toEqual([f, true])
-      for (const f of [`${k}.webp`, `${k}-s.webp`]) expect([f, existsSync(join(process.cwd(), 'public/images/guides/3d', f))]).toEqual([f, true])
+      const v = GUIDE_VIEWS[k]
+      const kinds = ['', ...(v?.openSpots ? ['-parts'] : []), ...Object.keys(v?.viewSpots ?? {}).map((x) => `-${x}`)]
+      for (const f of [`${k}-s.webp`, ...kinds.flatMap((x) => [`${k}${x}.webp`, `${k}${x}-m.webp`])]) expect([f, existsSync(join(process.cwd(), 'public/images/guides/3d', f))]).toEqual([f, true])
       expect([k, GUIDE_VIEWS[k]?.v]).toEqual([k, model(k).v])
     }
     // Nothing shipped that no page shows.

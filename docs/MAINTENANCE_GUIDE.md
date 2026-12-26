@@ -40,12 +40,17 @@ Each model gives:
 | File | Used for |
 | --- | --- |
 | `public/models/guides/<key>.glb`, `-ao.webp`, `.json` | the live model: mesh, soft shading, parts, movements, camera |
-| `public/images/guides/3d/<key>.webp`, `-parts.webp`, `-s.webp` | the first picture, taken apart, and the small one in lists |
+| `public/images/guides/3d/<key>.webp`, `-parts.webp`, `-m.webp`, `-s.webp` | the first picture, taken apart, each at a phone's size (`-m`), and the small one in lists |
 | `public/images/guides/og/<key>.jpg` | the picture a shared link shows (`cards.py`) |
 | `packages/guides/views.ts` | the files' version, and where each part's number sits on the pictures |
 
 The page shows the picture at once with its numbers, and the live model takes its place when it is on screen and ready
 (`lib/guide3d/viewer.ts`). Without WebGL, or on a slow line, the pictures stay and everything still reads.
+
+The model prepares in short steps and waits for the graphics chip without holding the page (`settled`, `pause`), so a tap or
+a scroll in the meantime is answered. Which numbers are hidden behind something is asked of `lib/guide3d/occluder.ts`, not of
+three's raycast: that one costs a phone more than the drawing. Numbers on pieces that touch step aside for each other
+(`packages/guides/apart.ts`), on the picture, on the model and in the apps.
 The files carry their version (`?v=`) and are cached for a year (`next.config.ts`).
 
 **Adding a part:** write `tools/guide-models/parts/<name>.py`; build it; write its lesson (the item keys are the model's

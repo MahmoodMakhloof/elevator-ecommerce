@@ -13,14 +13,16 @@ import type { IconName } from '../../ui/iconMap';
 import { Text } from '../../ui/Text';
 import { elevation, useTheme } from '../../ui/theme';
 import { openExternal } from '../ArticleParts';
+import { apart as spaced } from '../content/apart';
 import { GUIDE_VIEWS, type GuideSpots } from '../content/views';
 import { useGuideNav } from '../nav';
-import { modelPage, partPicture } from './pictures';
+import { modelPage, partPoster } from './pictures';
 import type { Pin } from './protocol';
 import type { Stage } from './useStage';
 
 const WIDE = 4 / 3;
 const TOOL = 40;
+const MARK = 28;
 
 /** The numbers of a piece: `lining` also stands for lining_l and lining_r. */
 const spotOf = (spots: GuideSpots, key: string) => spots[key] ?? spots[Object.keys(spots).find((k) => k.startsWith(`${key}_`)) ?? ''];
@@ -91,7 +93,18 @@ export function StageView({
   const pw = Math.min(box.w, box.h * shape);
   const ph = pw / shape;
   const words = full || always ? caption?.(full) : null;
-  const marks = !stage.there && box.w > 0 ? (onPlace && !stage.view ? onPlace.items : pins) : [];
+  const named = !!onPlace && !stage.view;
+  // Numbers on pieces that touch step aside for each other.
+  const marks =
+    !stage.there && box.w > 0
+      ? spaced(
+          (named ? onPlace.items : pins).flatMap((p) => {
+            const at = spotOf(spots, p.key);
+            return at ? [{ p, x: (box.w - pw) / 2 + at[0] * pw, y: (box.h - ph) / 2 + at[1] * ph }] : [];
+          }),
+          MARK + 2,
+        )
+      : [];
 
   return (
     <View
@@ -99,7 +112,7 @@ export function StageView({
       onLayout={(e: LayoutChangeEvent) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
     >
       <Image
-        source={{ uri: partPicture(model.key, apart ? '-parts' : close ? `-${stage.view}` : '') }}
+        source={{ uri: partPoster(model.key, apart ? '-parts' : close ? `-${stage.view}` : '') }}
         style={StyleSheet.absoluteFill}
         contentFit="contain"
         cachePolicy="disk"
@@ -108,11 +121,8 @@ export function StageView({
       />
       {/* Positions are measured from the left on the picture whatever the language. */}
       <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, styles.ltr]}>
-        {marks.map((p) => {
-          const at = spotOf(spots, p.key);
-          if (!at) return null;
+        {marks.map(({ p, x, y }) => {
           const on = stage.picked === p.key;
-          const named = marks !== pins;
           return (
             <Pressable
               key={p.key}
@@ -121,7 +131,7 @@ export function StageView({
               accessibilityState={{ selected: on }}
               accessibilityLabel={named ? p.label : `${p.n}. ${p.label}`}
               hitSlop={8}
-              style={[styles.mark, { start: (box.w - pw) / 2 + at[0] * pw - 14, top: (box.h - ph) / 2 + at[1] * ph - 14, backgroundColor: on ? c.action : c.ink, borderColor: c.photo }]}
+              style={[styles.mark, { start: x - MARK / 2, top: y - MARK / 2, backgroundColor: on ? c.action : c.ink, borderColor: c.photo }]}
             >
               <Text variant="small" tabular style={{ color: c.onInk, fontWeight: '700' }}>
                 {String(p.n)}
@@ -193,7 +203,7 @@ function Tool({ icon, text, label, onPress }: { icon: IconName; text?: string; l
 const styles = StyleSheet.create({
   full: { zIndex: 20, elevation: 20 },
   ltr: { direction: 'ltr' },
-  mark: { position: 'absolute', width: 28, height: 28, borderRadius: 14, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  mark: { position: 'absolute', width: MARK, height: MARK, borderRadius: MARK / 2, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   tools: { position: 'absolute', top: 8, end: 8, gap: 8 },
   tool: { minWidth: TOOL, height: TOOL, paddingHorizontal: 9, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderWidth: 1 },
   caption: { position: 'absolute', start: 8, end: 8 },

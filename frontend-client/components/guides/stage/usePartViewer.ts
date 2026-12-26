@@ -6,6 +6,16 @@ import type { PartViewer, Spot } from '@/lib/guide3d/viewer'
 /** idle: the picture; loading; ready: the canvas; off: no WebGL here, the picture stays. */
 export type Phase = 'idle' | 'loading' | 'ready' | 'off'
 
+/** When the page has nothing better to do: the picture is already there. */
+function whenIdle(f: () => void): () => void {
+  if (typeof window.requestIdleCallback !== 'function') {
+    const id = window.setTimeout(f, 350)
+    return () => window.clearTimeout(id)
+  }
+  const id = window.requestIdleCallback(f, { timeout: 1500 })
+  return () => window.cancelIdleCallback(id)
+}
+
 /**
  * Brings the 3D part in when its place on the page comes near the screen (or at once when asked), and takes it
  * away with the page. On a metered connection it waits for a tap.
@@ -52,13 +62,12 @@ export function usePartViewer(
     }
     start.current = load
     const saving = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData
-    let idle = 0
+    let calledOff = () => {}
     const seen = new IntersectionObserver(
       ([e]) => {
         if (!e.isIntersecting) return
         seen.disconnect()
-        // After the page has settled: the picture is already there.
-        idle = window.setTimeout(load, 350)
+        calledOff = whenIdle(load)
       },
       { rootMargin: '120px' },
     )
@@ -68,7 +77,7 @@ export function usePartViewer(
     return () => {
       gone = true
       start.current = () => undefined
-      window.clearTimeout(idle)
+      calledOff()
       seen.disconnect()
       viewer.current?.dispose()
       viewer.current = null

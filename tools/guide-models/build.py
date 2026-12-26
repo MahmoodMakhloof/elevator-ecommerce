@@ -264,6 +264,7 @@ def build(key, draft=False, only=None):
             webp(f'{TMP}/{key}.png', f'{OUT_IMAGES}/{key}-s.webp', size=dims(aspect, 320), q=74)
             for s, a in [('', aspect)] + ([('-parts', aspect)] if 'open' in e else []) + [(f'-{n}', vw.get('aspect', 4 / 3)) for n, vw in model.views.items()]:
                 webp(f'{TMP}/{key}{s}.png', f'{OUT_IMAGES}/{key}{s}.webp', size=dims(a, 1200))
+                webp(f'{TMP}/{key}{s}.png', f'{OUT_IMAGES}/{key}{s}-m.webp', size=dims(a, 800 if a >= 1 else 960), q=80)  # a phone's
         view = {f: e.pop(f) for f in ('spots', 'openSpots', 'viewSpots') if f in e}
         kb = e.pop('kb', None)
         json.dump(e, open(mine, 'w'), separators=(',', ':'))

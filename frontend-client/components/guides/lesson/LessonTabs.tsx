@@ -6,6 +6,8 @@ import { cn } from '@/lib/utils'
 export interface LessonTab {
   key: string
   label: string
+  /** What the panel answers, in words people search for: for screen readers, search engines and paper. */
+  title: string
   panel: React.ReactNode
 }
 
@@ -64,6 +66,7 @@ export function LessonTabs({ tabs, active, onChange, label }: { tabs: LessonTab[
       </div>
       {tabs.map((t) => (
         <div key={t.key} id={`panel-${t.key}`} role="tabpanel" aria-labelledby={`tab-${t.key}`} hidden={t.key !== active} className="pt-5 print:block">
+          <h2 className="sr-only print:not-sr-only print:mb-3 print:text-xl print:font-bold">{t.title}</h2>
           {t.panel}
         </div>
       ))}

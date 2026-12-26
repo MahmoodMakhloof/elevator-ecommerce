@@ -22,12 +22,12 @@ export function SafetyLesson({ view, checks, safety }: { view: GuideView; checks
   const stage = useStage(lesson.model, view.v, { focus: true })
   const pins = useMemo<Pin[]>(() => lesson.model.items.map((it, i) => ({ key: it.key, label: it.nameAr, n: i + 1 })), [lesson])
   const tabs: LessonTab[] = [
-    { key: 'work', label: 'كيف تعمل', panel: <Works lesson={lesson} stage={stage} /> },
-    { key: 'parts', label: 'النقاط', panel: <><p className="mb-3 text-sm leading-6 text-muted-foreground">ترتيب شائع من غرفة الماكينة إلى الكوالين. الترتيب الفعلي من مخطط المصعد.</p><Pieces items={lesson.model.items} stage={stage} /></> },
-    { key: 'drill', label: 'تدريب', panel: <ChainDrill stage={stage} /> },
-    { key: 'faults', label: 'الأعطال', panel: <Faults faults={lesson.faults} stage={stage} /> },
-    { key: 'check', label: 'الفحص', panel: <Checks steps={checks} safety={safety} /> },
-    { key: 'quiz', label: 'اختبر نفسك', panel: <Quiz questions={lesson.quiz} stage={stage} /> },
+    { key: 'work', label: 'كيف تعمل', title: 'طريقة عمل دائرة الأمان', panel: <Works lesson={lesson} stage={stage} /> },
+    { key: 'parts', label: 'النقاط', title: 'نقاط دائرة الأمان وترتيبها', panel: <><p className="mb-3 text-sm leading-6 text-muted-foreground">ترتيب شائع من غرفة الماكينة إلى الكوالين. الترتيب الفعلي من مخطط المصعد.</p><Pieces items={lesson.model.items} stage={stage} /></> },
+    { key: 'drill', label: 'تدريب', title: 'تدريب: أين انقطعت دائرة الأمان؟', panel: <ChainDrill stage={stage} /> },
+    { key: 'faults', label: 'الأعطال', title: 'أعطال دائرة الأمان وأسبابها', panel: <Faults faults={lesson.faults} stage={stage} /> },
+    { key: 'check', label: 'الفحص', title: 'فحص دائرة الأمان خطوة بخطوة', panel: <Checks steps={checks} safety={safety} /> },
+    { key: 'quiz', label: 'اختبر نفسك', title: 'أسئلة تختبر فهمك: دائرة الأمان', panel: <Quiz questions={lesson.quiz} stage={stage} /> },
   ]
   const [tab, setTab] = useTab(tabs.map((t) => t.key), 'work')
   const change = (key: string) => {
