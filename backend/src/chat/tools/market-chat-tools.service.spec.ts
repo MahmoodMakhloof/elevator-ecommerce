@@ -22,10 +22,10 @@ describe('MarketChatToolsService.prepareQuote', () => {
     prisma.item.findMany.mockResolvedValue([]);
   });
 
-  it('one catalogue product: the request is for that product, and its section is not asked', async () => {
+  it('one catalogue product: the request is for that product by its own name, and its section is not asked', async () => {
     prisma.item.findMany.mockResolvedValue([lock]);
     const res: any = await prepare({ lines: [{ name: 'كالون', itemId: 'i1', quantity: 3, notes: 'فتحة يمين' }], city: 'طنطا' });
-    expect(res).toMatchObject({ ok: true, draftId: 'd1', summary: { lines: ['كالون × 3'], category: 'كوالين', city: 'طنطا', country: 'مصر' } });
+    expect(res).toMatchObject({ ok: true, draftId: 'd1', summary: { lines: ['كالون باب × 3'], category: 'كوالين', city: 'طنطا', country: 'مصر' } });
     expect(payload()).toMatchObject({ storeItemId: 'i1', quantity: 3, customerNote: 'فتحة يمين', countryCode: 'EG', city: 'طنطا', source: 'WHATSAPP' });
     expect(payload().lines).toBeUndefined();
   });
@@ -36,13 +36,13 @@ describe('MarketChatToolsService.prepareQuote', () => {
     expect(payload()).toMatchObject({ storeItemId: 'i1', quantity: 1 });
   });
 
-  it('several catalogue products: each line brings its own section', async () => {
+  it('several catalogue products: each line brings its own name and section', async () => {
     prisma.item.findMany.mockResolvedValue([wire, lock]);
     expect(await prepare({ lines: [{ name: 'كالون باب', quantity: 2 }, { name: 'واير', itemId: 'واير-8', quantity: 50 }] })).toMatchObject({ ok: true });
     expect(payload().storeItemId).toBeUndefined();
     expect(payload().lines).toEqual([
       expect.objectContaining({ kind: 'PART', name: 'كالون باب', quantity: 2, categoryId: 'c-lock' }),
-      expect.objectContaining({ kind: 'PART', name: 'واير', quantity: 50, categoryId: 'c-rope' }),
+      expect.objectContaining({ kind: 'PART', name: 'واير 8 مم', quantity: 50, categoryId: 'c-rope' }),
     ]);
     expect(payload().lines[1].itemId).toBeUndefined();
   });

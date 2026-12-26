@@ -156,15 +156,17 @@ export class MarketChatToolsService {
   }
 
   async prepareQuote(chatId: string, userId: string, args: any, now = new Date()) {
-    const lines = cleanQuoteLines(args.lines);
-    if (!lines.length) return { ok: false, needs: ['lines'], message: 'اسأل العميل عن اسم كل قطعة والكمية.' };
+    const said = cleanQuoteLines(args.lines);
+    if (!said.length) return { ok: false, needs: ['lines'], message: 'اسأل العميل عن اسم كل قطعة والكمية.' };
     const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { countryCode: true } });
     const countries = await this.enabledCountries();
     const countryCode = cleanCountry(args.countryCode, user?.countryCode);
     if (!countryCode || !countries.some((c) => c.code === countryCode)) {
       return { ok: false, needs: ['countryCode'], countries: countries.map((c) => ({ code: c.code, name: c.nameAr })), message: 'اسأل العميل القطعة هتتسلّم في أنهي دولة.' };
     }
-    const known = await this.catalogueOf(lines);
+    const known = await this.catalogueOf(said);
+    // A product of the catalogue goes by its own name: what the customer approves is what traders receive.
+    const lines = said.map((l, i) => ({ ...l, name: known[i]?.nameAr || known[i]?.name || l.name }));
     // One product of the catalogue: its name, pictures and category come from there, so nothing is asked about it.
     const only = lines.length === 1 ? known[0] : null;
     let categoryId: string | undefined;

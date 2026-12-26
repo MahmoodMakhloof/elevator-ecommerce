@@ -58,15 +58,10 @@ describe('formatBotReply', () => {
     expect(formatBotReply('<b>أهلاً</b>', [], base)).toBe('*أهلاً*');
   });
 
-  it('appends parts with an Arabic name, price and a slug link', () => {
+  it('appends parts with an Arabic name, price and a short link (an Arabic address is all % signs in a chat)', () => {
     const out = formatBotReply('لقيتلك دي:', [part(1, { slug: 'موتور-كوني' })], base);
-    expect(out).toContain('• قطعة 1 — 1,000 ج.م');
-    expect(out).toContain(`${base}/items/${encodeURIComponent('موتور-كوني')}`);
-  });
-
-  it('falls back to the item id when there is no slug', () => {
-    const out = formatBotReply('x', [part(2)], base);
-    expect(out).toContain(`${base}/items/id-2`);
+    expect(out).toContain(`• قطعة 1 — 1,000 ج.م\n  ${base}/items/id-1`);
+    expect(out).not.toContain('%');
   });
 
   it('falls back to the English name when there is no Arabic name', () => {
@@ -228,8 +223,8 @@ describe('formatBotReply — the prod كوالين reply', () => {
     expect(out).toContain('• *كامة تي تي أي رفيعة - تركي*');
     expect(out).toContain('• *كالون باب نصف أوتوماتيك*');
     expect(out).toContain('صفحة الكوالين: https://montralift.com/categories/kalon');
-    expect(out).toContain(`• كامة تي تي أي رفيعة - تركي — السعر عند الطلب\n  ${base}/items/${encodeURIComponent('كامة-تركي')}`);
-    expect(out).toContain(`• كالون باب نصف أوتوماتيك — السعر عند الطلب\n  ${base}/items/${encodeURIComponent('كالون-نصف-اوتوماتيك')}`);
+    expect(out).toContain(`• كامة تي تي أي رفيعة - تركي — السعر عند الطلب\n  ${base}/items/k1`);
+    expect(out).toContain(`• كالون باب نصف أوتوماتيك — السعر عند الطلب\n  ${base}/items/k2`);
   });
 
   it('says "السعر عند الطلب" for an unpriced part', () => {
@@ -239,7 +234,7 @@ describe('formatBotReply — the prod كوالين reply', () => {
   });
 
   it('still prints the price of a priced part', () => {
-    const out = formatBotReply('x', [{ itemId: 'm', name: 'Motor', nameAr: 'موتور', price: 9000, slug: null }], base);
+    const out = formatBotReply('x', [{ itemId: 'm', name: 'Motor', nameAr: 'موتور', price: 9000 }], base);
     expect(out).toContain('• موتور — 9,000 ج.م');
   });
 });
